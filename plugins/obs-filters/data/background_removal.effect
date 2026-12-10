@@ -1,0 +1,117 @@
+uniform float4x4 ViewProj;
+uniform texture2d image;
+uniform texture2d mask_tex;
+uniform float2 texel_size;
+uniform float threshold;
+uniform float feather;
+uniform float blur_radius;
+uniform float spill_reduce;
+uniform float4 bg_color;
+uniform int bg_mode;
+
+sampler_state def_sampler {
+	Filter   = Linear;
+	AddressU = Clamp;
+	AddressV = Clamp;
+};
+
+struct VertInOut {
+	float4 pos : POSITION;
+	float2 uv  : TEXCOORD0;
+};
+
+VertInOut VSDefault(VertInOut vert_in)
+{
+	VertInOut vert_out;
+	vert_out.pos = mul(float4(vert_in.pos.xyz, 1.0), ViewProj);
+	vert_out.uv  = vert_in.uv;
+	return vert_out;
+}
+
+float luma(float3 c)
+{
+	return dot(c, float3(0.2126, 0.7152, 0.0722));
+}
+
+/* Asymmetric Hair-Preserving Guided Upsampling:
+ * Never erodes dark hair or bright screen-lit forehead edges across high luma contrast */
+float refinedMask(float2 uv, float3 center_rgb)
+{
+	float m0 = mask_tex.Sample(def_sampler, uv).r;
+	float center_luma = luma(center_rgb);
+	float sum_w = 1.0;
+	float sum_m = m0;
+	float max_nb = m0;
+	float2 step_uv = texel_size * 2.2;
+
+	for (int y = -2; y <= 2; y++) {
+		for (int x = -2; x <= 2; x++) {
+			if (x == 0 && y == 0)
+				continue;
+			float2 off = float2(float(x), float(y)) * step_uv;
+			float2 suv = clamp(uv + off, float2(0.0, 0.0), float2(1.0, 1.0));
+			float3 s_rgb = image.Sample(def_sampler, suv).rgb;
+			float s_mask = mask_tex.Sample(def_sampler, suv).r;
+			max_nb = max(max_nb, s_mask);
+
+			float d_spatial = float(x * x + y * y) * 0.16;
+			/* Use gentle color sensitivity when neighbor has stronger foreground confidence (protects dark hair & bright forehead) */
+			float c_scale = (s_mask > m0) ? 2.2 : 7.5;
+			float d_color = abs(luma(s_rgb) - center_luma) * c_scale + length(s_rgb - center_rgb) * (c_scale * 0.45);
+			float w = exp(-(d_spatial + d_color));
+			sum_w += w;
+			sum_m += w * s_mask;
+		}
+	}
+	float m = sum_m / sum_w;
+	/* Blend subtle hair-halo recovery so wispy dark hairs stay intact */
+	m = lerp(m, max(m, max_nb * 0.92), 0.25);
+
+	float lo = clamp(threshold - feather * 0.55, 0.0, 0.96);
+	float hi = clamp(threshold + feather * 0.45 + 0.01, lo + 0.01, 1.0);
+	return smoothstep(lo, hi, m);
+}
+
+float4 bokehBlur(float2 uv)
+{
+	float4 acc = float4(0.0, 0.0, 0.0, 0.0);
+	float total = 0.0;
+	float2 rad = texel_size * blur_radius;
+	for (int y = -3; y <= 3; y++) {
+		for (int x = -3; x <= 3; x++) {
+			float r2 = float(x * x + y * y);
+			if (r2 > 10.5)
+				continue;
+			float w = exp(-r2 * 0.22);
+			float2 suv = clamp(uv + float2(float(x), float(y)) * rad * 0.35, float2(0.0, 0.0), float2(1.0, 1.0));
+			acc += image.Sample(def_sampler, suv) * w;
+			total += w;
+		}
+	}
+	return (total > 0.0) ? (acc / total) : image.Sample(def_sampler, uv);
+}
+
+float4 PSDraw(VertInOut vert_in) : TARGET
+{
+	float4 src = image.Sample(def_sampler, vert_in.uv);
+	float alpha = refinedMask(vert_in.uv, src.rgb);
+	float edge = 4.0 * alpha * (1.0 - alpha);
+	float3 fg = lerp(src.rgb, src.rgb * (1.0 + 0.06 * spill_reduce), edge * spill_reduce);
+
+	if (bg_mode == 1) {
+		float4 bg = bokehBlur(vert_in.uv);
+		return float4(lerp(bg.rgb, fg, alpha), src.a);
+	} else if (bg_mode == 2) {
+		return float4(lerp(bg_color.rgb, fg, alpha), src.a);
+	}
+	return float4(fg, src.a * alpha);
+}
+
+technique Draw
+{
+	pass
+	{
+		vertex_shader = VSDefault(vert_in);
+		pixel_shader  = PSDraw(vert_in);
+	}
+}

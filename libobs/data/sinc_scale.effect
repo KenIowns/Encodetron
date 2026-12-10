@@ -1,0 +1,307 @@
+#include "color.effect"
+
+uniform float4x4 ViewProj;
+uniform texture2d image;
+uniform float2 base_dimension;
+uniform float2 base_dimension_i;
+uniform float undistort_factor = 1.0;
+uniform float multiplier;
+
+sampler_state textureSampler
+{
+	AddressU  = Clamp;
+	AddressV  = Clamp;
+	Filter    = Linear;
+};
+
+struct VertData {
+	float4 pos : POSITION;
+	float2 uv  : TEXCOORD0;
+};
+
+struct VertOut {
+	float2 uv  : TEXCOORD0;
+	float4 pos : POSITION;
+};
+
+struct FragData {
+	float2 uv : TEXCOORD0;
+};
+
+VertOut VSDefault(VertData v_in)
+{
+	VertOut vert_out;
+	vert_out.uv  = v_in.uv * base_dimension;
+	vert_out.pos = mul(float4(v_in.pos.xyz, 1.0), ViewProj);
+	return vert_out;
+}
+
+float w_sinc(float x) { float ax = abs(x); if (ax < 1e-5) return 1.0; float xp = ax * 3.141592654; return sin(xp) / xp; }
+
+float AspectUndistortX(float x, float a)
+{
+	return (1.0 - a) * (x * x * x * x * x) + a * x;
+}
+
+float AspectUndistortU(float u)
+{
+	return AspectUndistortX((u - 0.5) * 2.0, undistort_factor) * 0.5 + 0.5;
+}
+
+float4 undistort_pixel(float xpos, float ypos, bool undistort)
+{
+	float2 coord = undistort ? float2(AspectUndistortU(xpos), ypos) : float2(xpos, ypos);
+	return image.Sample(textureSampler, coord);
+}
+
+float4 DrawScale(FragData f_in, bool undistort)
+{
+	float2 pos = f_in.uv;
+	float2 pos2 = floor(pos - 0.5) + 0.5;
+	float2 f_neg = pos2 - pos;
+	float4 total = float4(0.0, 0.0, 0.0, 0.0);
+	float norm = 1.0 / ((w_sinc(f_neg.x + -3.0) + w_sinc(f_neg.x + -2.0) + w_sinc(f_neg.x + -1.0) + w_sinc(f_neg.x + 0.0) + w_sinc(f_neg.x + 1.0) + w_sinc(f_neg.x + 2.0) + w_sinc(f_neg.x + 3.0) + w_sinc(f_neg.x + 4.0)) * (w_sinc(f_neg.y + -3.0) + w_sinc(f_neg.y + -2.0) + w_sinc(f_neg.y + -1.0) + w_sinc(f_neg.y + 0.0) + w_sinc(f_neg.y + 1.0) + w_sinc(f_neg.y + 2.0) + w_sinc(f_neg.y + 3.0) + w_sinc(f_neg.y + 4.0)));
+	float wy0_0 = w_sinc(f_neg.y + -3.0);
+	float wy1_0 = w_sinc(f_neg.y + -2.0);
+	float wys_0 = wy0_0 + wy1_0;
+	float v_0 = (pos2.y + -3.0 + (wy1_0 / max(abs(wys_0), 1e-6) * sign(wys_0))) * base_dimension_i.y;
+	{
+	float4 row = float4(0.0, 0.0, 0.0, 0.0);
+	float wx0_0 = w_sinc(f_neg.x + -3.0);
+	float wx1_0 = w_sinc(f_neg.x + -2.0);
+	float wxs_0 = wx0_0 + wx1_0;
+	float u_0 = (pos2.x + -3.0 + (wx1_0 / max(abs(wxs_0), 1e-6) * sign(wxs_0))) * base_dimension_i.x;
+	row += undistort_pixel(u_0, v_0, undistort) * wxs_0;
+	float wx0_1 = w_sinc(f_neg.x + -1.0);
+	float wx1_1 = w_sinc(f_neg.x + 0.0);
+	float wxs_1 = wx0_1 + wx1_1;
+	float u_1 = (pos2.x + -1.0 + (wx1_1 / max(abs(wxs_1), 1e-6) * sign(wxs_1))) * base_dimension_i.x;
+	row += undistort_pixel(u_1, v_0, undistort) * wxs_1;
+	float wx0_2 = w_sinc(f_neg.x + 1.0);
+	float wx1_2 = w_sinc(f_neg.x + 2.0);
+	float wxs_2 = wx0_2 + wx1_2;
+	float u_2 = (pos2.x + 1.0 + (wx1_2 / max(abs(wxs_2), 1e-6) * sign(wxs_2))) * base_dimension_i.x;
+	row += undistort_pixel(u_2, v_0, undistort) * wxs_2;
+	float wx0_3 = w_sinc(f_neg.x + 3.0);
+	float wx1_3 = w_sinc(f_neg.x + 4.0);
+	float wxs_3 = wx0_3 + wx1_3;
+	float u_3 = (pos2.x + 3.0 + (wx1_3 / max(abs(wxs_3), 1e-6) * sign(wxs_3))) * base_dimension_i.x;
+	row += undistort_pixel(u_3, v_0, undistort) * wxs_3;
+	total += row * wys_0;
+	}
+	float wy0_1 = w_sinc(f_neg.y + -1.0);
+	float wy1_1 = w_sinc(f_neg.y + 0.0);
+	float wys_1 = wy0_1 + wy1_1;
+	float v_1 = (pos2.y + -1.0 + (wy1_1 / max(abs(wys_1), 1e-6) * sign(wys_1))) * base_dimension_i.y;
+	{
+	float4 row = float4(0.0, 0.0, 0.0, 0.0);
+	float wx0_0 = w_sinc(f_neg.x + -3.0);
+	float wx1_0 = w_sinc(f_neg.x + -2.0);
+	float wxs_0 = wx0_0 + wx1_0;
+	float u_0 = (pos2.x + -3.0 + (wx1_0 / max(abs(wxs_0), 1e-6) * sign(wxs_0))) * base_dimension_i.x;
+	row += undistort_pixel(u_0, v_1, undistort) * wxs_0;
+	float wx0_1 = w_sinc(f_neg.x + -1.0);
+	float wx1_1 = w_sinc(f_neg.x + 0.0);
+	float wxs_1 = wx0_1 + wx1_1;
+	float u_1 = (pos2.x + -1.0 + (wx1_1 / max(abs(wxs_1), 1e-6) * sign(wxs_1))) * base_dimension_i.x;
+	row += undistort_pixel(u_1, v_1, undistort) * wxs_1;
+	float wx0_2 = w_sinc(f_neg.x + 1.0);
+	float wx1_2 = w_sinc(f_neg.x + 2.0);
+	float wxs_2 = wx0_2 + wx1_2;
+	float u_2 = (pos2.x + 1.0 + (wx1_2 / max(abs(wxs_2), 1e-6) * sign(wxs_2))) * base_dimension_i.x;
+	row += undistort_pixel(u_2, v_1, undistort) * wxs_2;
+	float wx0_3 = w_sinc(f_neg.x + 3.0);
+	float wx1_3 = w_sinc(f_neg.x + 4.0);
+	float wxs_3 = wx0_3 + wx1_3;
+	float u_3 = (pos2.x + 3.0 + (wx1_3 / max(abs(wxs_3), 1e-6) * sign(wxs_3))) * base_dimension_i.x;
+	row += undistort_pixel(u_3, v_1, undistort) * wxs_3;
+	total += row * wys_1;
+	}
+	float wy0_2 = w_sinc(f_neg.y + 1.0);
+	float wy1_2 = w_sinc(f_neg.y + 2.0);
+	float wys_2 = wy0_2 + wy1_2;
+	float v_2 = (pos2.y + 1.0 + (wy1_2 / max(abs(wys_2), 1e-6) * sign(wys_2))) * base_dimension_i.y;
+	{
+	float4 row = float4(0.0, 0.0, 0.0, 0.0);
+	float wx0_0 = w_sinc(f_neg.x + -3.0);
+	float wx1_0 = w_sinc(f_neg.x + -2.0);
+	float wxs_0 = wx0_0 + wx1_0;
+	float u_0 = (pos2.x + -3.0 + (wx1_0 / max(abs(wxs_0), 1e-6) * sign(wxs_0))) * base_dimension_i.x;
+	row += undistort_pixel(u_0, v_2, undistort) * wxs_0;
+	float wx0_1 = w_sinc(f_neg.x + -1.0);
+	float wx1_1 = w_sinc(f_neg.x + 0.0);
+	float wxs_1 = wx0_1 + wx1_1;
+	float u_1 = (pos2.x + -1.0 + (wx1_1 / max(abs(wxs_1), 1e-6) * sign(wxs_1))) * base_dimension_i.x;
+	row += undistort_pixel(u_1, v_2, undistort) * wxs_1;
+	float wx0_2 = w_sinc(f_neg.x + 1.0);
+	float wx1_2 = w_sinc(f_neg.x + 2.0);
+	float wxs_2 = wx0_2 + wx1_2;
+	float u_2 = (pos2.x + 1.0 + (wx1_2 / max(abs(wxs_2), 1e-6) * sign(wxs_2))) * base_dimension_i.x;
+	row += undistort_pixel(u_2, v_2, undistort) * wxs_2;
+	float wx0_3 = w_sinc(f_neg.x + 3.0);
+	float wx1_3 = w_sinc(f_neg.x + 4.0);
+	float wxs_3 = wx0_3 + wx1_3;
+	float u_3 = (pos2.x + 3.0 + (wx1_3 / max(abs(wxs_3), 1e-6) * sign(wxs_3))) * base_dimension_i.x;
+	row += undistort_pixel(u_3, v_2, undistort) * wxs_3;
+	total += row * wys_2;
+	}
+	float wy0_3 = w_sinc(f_neg.y + 3.0);
+	float wy1_3 = w_sinc(f_neg.y + 4.0);
+	float wys_3 = wy0_3 + wy1_3;
+	float v_3 = (pos2.y + 3.0 + (wy1_3 / max(abs(wys_3), 1e-6) * sign(wys_3))) * base_dimension_i.y;
+	{
+	float4 row = float4(0.0, 0.0, 0.0, 0.0);
+	float wx0_0 = w_sinc(f_neg.x + -3.0);
+	float wx1_0 = w_sinc(f_neg.x + -2.0);
+	float wxs_0 = wx0_0 + wx1_0;
+	float u_0 = (pos2.x + -3.0 + (wx1_0 / max(abs(wxs_0), 1e-6) * sign(wxs_0))) * base_dimension_i.x;
+	row += undistort_pixel(u_0, v_3, undistort) * wxs_0;
+	float wx0_1 = w_sinc(f_neg.x + -1.0);
+	float wx1_1 = w_sinc(f_neg.x + 0.0);
+	float wxs_1 = wx0_1 + wx1_1;
+	float u_1 = (pos2.x + -1.0 + (wx1_1 / max(abs(wxs_1), 1e-6) * sign(wxs_1))) * base_dimension_i.x;
+	row += undistort_pixel(u_1, v_3, undistort) * wxs_1;
+	float wx0_2 = w_sinc(f_neg.x + 1.0);
+	float wx1_2 = w_sinc(f_neg.x + 2.0);
+	float wxs_2 = wx0_2 + wx1_2;
+	float u_2 = (pos2.x + 1.0 + (wx1_2 / max(abs(wxs_2), 1e-6) * sign(wxs_2))) * base_dimension_i.x;
+	row += undistort_pixel(u_2, v_3, undistort) * wxs_2;
+	float wx0_3 = w_sinc(f_neg.x + 3.0);
+	float wx1_3 = w_sinc(f_neg.x + 4.0);
+	float wxs_3 = wx0_3 + wx1_3;
+	float u_3 = (pos2.x + 3.0 + (wx1_3 / max(abs(wxs_3), 1e-6) * sign(wxs_3))) * base_dimension_i.x;
+	row += undistort_pixel(u_3, v_3, undistort) * wxs_3;
+	total += row * wys_3;
+	}
+	return total * norm;
+}
+
+float4 PSDrawRGBA(FragData f_in) : TARGET
+{
+	return DrawScale(f_in, false);
+}
+
+float4 PSDrawRGBALinear(FragData f_in) : TARGET
+{
+	float4 rgba = DrawScale(f_in, false);
+	return float4(srgb_nonlinear_to_linear(rgba.rgb), rgba.a);
+}
+
+float4 PSDrawRGBAMultiply(FragData f_in) : TARGET
+{
+	float4 rgba = DrawScale(f_in, false);
+	return float4(rgba.rgb * multiplier, rgba.a);
+}
+
+float4 PSDrawUndistortRGBA(FragData f_in) : TARGET
+{
+	return DrawScale(f_in, true);
+}
+
+technique Draw
+{
+	pass
+	{
+		vertex_shader = VSDefault(v_in);
+		pixel_shader  = PSDrawRGBA(f_in);
+	}
+}
+
+technique DrawLinear
+{
+	pass
+	{
+		vertex_shader = VSDefault(v_in);
+		pixel_shader  = PSDrawRGBALinear(f_in);
+	}
+}
+
+technique DrawMultiply
+{
+	pass
+	{
+		vertex_shader = VSDefault(v_in);
+		pixel_shader  = PSDrawRGBAMultiply(f_in);
+	}
+}
+
+technique DrawUndistort
+{
+	pass
+	{
+		vertex_shader = VSDefault(v_in);
+		pixel_shader  = PSDrawUndistortRGBA(f_in);
+	}
+}
+
+float4 PSDrawRGBATonemap(FragData f_in) : TARGET
+{
+	float4 rgba = PSDrawRGBA(f_in);
+	rgba.rgb = rec709_to_rec2020(rgba.rgb);
+	rgba.rgb = reinhard(rgba.rgb);
+	rgba.rgb = rec2020_to_rec709(rgba.rgb);
+	return rgba;
+}
+
+float4 PSDrawRGBAMultiplyTonemap(FragData f_in) : TARGET
+{
+	float4 rgba = PSDrawRGBAMultiply(f_in);
+	rgba.rgb = rec709_to_rec2020(rgba.rgb);
+	rgba.rgb = reinhard(rgba.rgb);
+	rgba.rgb = rec2020_to_rec709(rgba.rgb);
+	return rgba;
+}
+
+float4 PSDrawUndistortRGBATonemap(FragData f_in) : TARGET
+{
+	float4 rgba = PSDrawUndistortRGBA(f_in);
+	rgba.rgb = rec709_to_rec2020(rgba.rgb);
+	rgba.rgb = reinhard(rgba.rgb);
+	rgba.rgb = rec2020_to_rec709(rgba.rgb);
+	return rgba;
+}
+
+technique DrawTonemap
+{
+	pass
+	{
+		vertex_shader = VSDefault(v_in);
+		pixel_shader  = PSDrawRGBATonemap(f_in);
+	}
+}
+
+technique DrawMultiplyTonemap
+{
+	pass
+	{
+		vertex_shader = VSDefault(v_in);
+		pixel_shader  = PSDrawRGBAMultiplyTonemap(f_in);
+	}
+}
+
+technique DrawUndistortMultiply
+{
+	pass
+	{
+		vertex_shader = VSDefault(v_in);
+		pixel_shader  = PSDrawUndistortRGBA(f_in);
+	}
+}
+
+technique DrawUndistortTonemap
+{
+	pass
+	{
+		vertex_shader = VSDefault(v_in);
+		pixel_shader  = PSDrawUndistortRGBATonemap(f_in);
+	}
+}
+
+technique DrawUndistortMultiplyTonemap
+{
+	pass
+	{
+		vertex_shader = VSDefault(v_in);
+		pixel_shader  = PSDrawUndistortRGBATonemap(f_in);
+	}
+}
