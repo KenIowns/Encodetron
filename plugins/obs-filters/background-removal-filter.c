@@ -18,8 +18,8 @@ typedef const OrtApiBase *(ORT_API_CALL *OrtGetApiBaseFn)(void);
 typedef OrtStatus *(ORT_API_CALL *OrtAppendDmlFn)(OrtSessionOptions *options, int device_id);
 typedef OrtStatus *(ORT_API_CALL *OrtAppendCoreMLFn)(OrtSessionOptions *options, uint32_t coreml_flags);
 
-#define AI_W 512
-#define AI_H 512
+#define AI_W 192
+#define AI_H 192
 
 struct bg_removal_data {
 	obs_source_t *context;
@@ -51,6 +51,7 @@ struct bg_removal_data {
 	pthread_t ai_thread;
 	pthread_mutex_t ai_mutex;
 	os_event_t *ai_event;
+        os_event_t *ai_done_event;
 	volatile bool ai_stop;
 	bool ai_thread_ok;
 	bool frame_pending;
@@ -219,7 +220,7 @@ static void try_load_ort_model(struct bg_removal_data *d)
 		return;
 	}
 	if (d->ort->SetIntraOpNumThreads) {
-		OrtStatus *s1 = d->ort->SetIntraOpNumThreads(d->ort_opts, 4);
+		OrtStatus *s1 = d->ort->SetIntraOpNumThreads(d->ort_opts, 8);
 		if (s1)
 			d->ort->ReleaseStatus(s1);
 	}
@@ -561,7 +562,7 @@ obs_data_set_default_int(settings, "gpu_backend", 0);
 obs_data_set_default_int(settings, "bg_mode", 0);
 obs_data_set_default_double(settings, "threshold", 0.48);
 obs_data_set_default_double(settings, "feather", 0.16);
-obs_data_set_default_double(settings, "temporal_smooth", 0.25);
+obs_data_set_default_double(settings, "temporal_smooth", 0.0);
 obs_data_set_default_double(settings, "blur_radius", 18.0);
 obs_data_set_default_double(settings, "spill_reduce", 0.45);
 obs_data_set_default_double(settings, "low_light_boost", 0.65);
@@ -608,6 +609,7 @@ d->rgba_work = bzalloc(AI_W * AI_H * 4);
 d->tensor_in = bzalloc(3 * 1024 * 1024 * sizeof(float));
 pthread_mutex_init(&d->ai_mutex, NULL);
 os_event_init(&d->ai_event, OS_EVENT_TYPE_AUTO);
+        os_event_init(&d->ai_done_event, OS_EVENT_TYPE_AUTO);
 char *effect_path = obs_module_file("background_removal.effect");
 obs_enter_graphics();
 if (effect_path)
@@ -695,26 +697,34 @@ uint8_t *mapped = NULL;
 uint32_t linesize = 0;
 if (gs_stagesurface_map(d->stagesurf, &mapped, &linesize)) {
 pthread_mutex_lock(&d->ai_mutex);
-if (!d->frame_pending) {
 for (int y = 0; y < AI_H; y++) {
 memcpy(d->rgba_work + (size_t)y * AI_W * 4, mapped + (size_t)y * linesize, AI_W * 4);
 }
 d->frame_pending = true;
 os_event_signal(d->ai_event);
-}
 pthread_mutex_unlock(&d->ai_mutex);
+if (d->ai_done_event)
+os_event_timedwait(d->ai_done_event, 25);
 gs_stagesurface_unmap(d->stagesurf);
 }
 pthread_mutex_lock(&d->ai_mutex);
 if (d->mask_updated) {
-float alpha_ema = 1.0f - d->temporal_smooth;
 if (!d->initialized_prev) {
 memcpy(d->mask_prev, d->mask_shared, AI_W * AI_H);
 d->initialized_prev = true;
 } else {
 for (size_t i = 0; i < AI_W * AI_H; i++) {
-float v = alpha_ema * (float)d->mask_shared[i] + (1.0f - alpha_ema) * (float)d->mask_prev[i];
-d->mask_prev[i] = (uint8_t)v;
+float curr = (float)d->mask_shared[i];
+float prev = (float)d->mask_prev[i];
+if (curr <= prev || d->temporal_smooth <= 0.001f) {
+d->mask_prev[i] = (uint8_t)curr;
+} else {
+float delta = (curr - prev) * (1.0f / 255.0f);
+float motion_keep = 1.0f - delta * 12.0f;
+if (motion_keep < 0.0f) motion_keep = 0.0f;
+float eff_smooth = d->temporal_smooth * motion_keep;
+d->mask_prev[i] = (uint8_t)((1.0f - eff_smooth) * curr + eff_smooth * prev + 0.5f);
+}
 }
 }
 d->mask_updated = false;

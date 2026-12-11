@@ -42,7 +42,7 @@ float refinedMask(float2 uv, float3 center_rgb)
 	float sum_w = 1.0;
 	float sum_m = m0;
 	float max_nb = m0;
-	float2 step_uv = texel_size * 2.2;
+	float2 step_uv = texel_size * 1.15;
 
 	for (int y = -2; y <= 2; y++) {
 		for (int x = -2; x <= 2; x++) {
@@ -56,7 +56,7 @@ float refinedMask(float2 uv, float3 center_rgb)
 
 			float d_spatial = float(x * x + y * y) * 0.16;
 			/* Use gentle color sensitivity when neighbor has stronger foreground confidence (protects dark hair & bright forehead) */
-			float c_scale = (s_mask > m0) ? 2.2 : 7.5;
+			float c_scale = (s_mask > m0) ? 5.5 : 11.0;
 			float d_color = abs(luma(s_rgb) - center_luma) * c_scale + length(s_rgb - center_rgb) * (c_scale * 0.45);
 			float w = exp(-(d_spatial + d_color));
 			sum_w += w;
