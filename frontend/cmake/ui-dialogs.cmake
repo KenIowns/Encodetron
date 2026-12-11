@@ -20,6 +20,8 @@ target_sources(
     dialogs/OAuthLogin.cpp
     dialogs/OAuthLogin.hpp
     dialogs/OBSAbout.cpp
+  dialogs/EncodetronUpdater.cpp
+  dialogs/EncodetronUpdater.hpp
     dialogs/OBSAbout.hpp
     dialogs/OBSBasicAdvAudio.cpp
     dialogs/OBSBasicAdvAudio.hpp

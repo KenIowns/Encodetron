@@ -32,6 +32,7 @@
 #endif
 #include <dialogs/NameDialog.hpp>
 #include <dialogs/OBSAbout.hpp>
+#include <dialogs/EncodetronUpdater.hpp>
 #include <dialogs/OBSBasicAdvAudio.hpp>
 #include <dialogs/OBSBasicFilters.hpp>
 #include <dialogs/OBSBasicInteraction.hpp>
@@ -137,6 +138,10 @@ OBSBasic::OBSBasic(QWidget *parent) : OBSMainWindow(parent), undo_s(ui), ui(new 
 	api = InitializeAPIInterface(this);
 
 	ui->setupUi(this);
+	{
+		QAction *updAct = ui->menuTools->addAction("Check for Encodetron Updates...");
+		connect(updAct, &QAction::triggered, this, [this]() { EncodetronUpdater::CheckForUpdates(this); });
+	}
 	ui->previewDisabledWidget->setVisible(false);
 
 	/* Set up streaming connections */

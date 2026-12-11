@@ -159,8 +159,10 @@ static void init_ort_runtime(struct bg_removal_data *d)
 		if (d->ort_lib)
 			break;
 	}
+#ifdef _WIN32
 	bfree(bin_ort);
 	bfree(mod_ort);
+#endif
 	if (!d->ort_lib) {
 		snprintf(d->active_backend, sizeof(d->active_backend), "GPU Guided Shader (Built-in)");
 		return;

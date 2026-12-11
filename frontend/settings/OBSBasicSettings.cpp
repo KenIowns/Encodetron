@@ -348,6 +348,8 @@ OBSBasicSettings::OBSBasicSettings(QWidget *parent)
 	setWindowFlags(windowFlags() & ~Qt::WindowContextHelpButtonHint);
 
 	ui->setupUi(this);
+	ui->language->hide();
+	for (QLabel *l : findChildren<QLabel *>()) { if (l->buddy() == ui->language) l->hide(); }
 
 	main->EnableOutputs(false);
 

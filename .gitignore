@@ -49,17 +49,3 @@ build-aux/flatpak-github-action-modified-*
 
 # Exclude CMake build number cache
 /cmake/.CMakeBuildNumber
-
-build*/
-*.AppImage
-*.onnx
-*.dll
-*.so*
-*.dylib
-
-build*/
-*.AppImage
-*.onnx
-*.dll
-*.so*
-*.dylib
