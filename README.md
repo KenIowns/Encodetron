@@ -13,6 +13,10 @@
 * **AI Background Removal (All GPUs):** Real-time portrait segmentation without a green screen, powered by ONNX Runtime (`MODNet` neural matting), an asynchronous background worker thread for locked 30/60 FPS rendering, and a GPU Joint-Bilateral Edge Refinement shader (`Transparent Cutout`, `DSLR Bokeh Blur`, `Solid Studio Color`, plus low-light and contour recovery). Supports **NVIDIA CUDA**, **Windows DirectML (AMD/Intel/NVIDIA)**, **AMD ROCm**, **Intel OpenVINO**, **Apple CoreML / Metal**, and multi-threaded CPU execution.
 * **Encodetron Video Studio:** Built-in post-production and media workflow integration directly inside the application.
 * **Cross-Platform Builds:** Native support for **Linux** (including portable `AppImage` packaging), **Windows** (`windows-x64`), and **macOS** (Apple Silicon & Intel).
+* - **Smart Streaming Safeguards & Enhanced Broadcasting Fallback:**
+  - **Standard Live Streaming (Unrestricted with Warning):** Manual streaming imposes zero artificial format locks — you can stream in high bit-depths (10-bit to 16-bit) or 4:2:2 / 4:4:4 chroma subsampling for private SRT, studio, or LAN workflows. If a non-`yuv420p` format is selected, Encodetron displays a non-blocking warning so you stay informed about standard platform requirements without losing control.
+  - **Enhanced Broadcasting (Automatic `yuv420p` Fallback):** When using Enhanced Broadcasting for public streaming platforms, Encodetron automatically falls back to `yuv420p` (8-bit) for the stream output while keeping your full high-bit-depth pipeline (`RGBA16` / `P010`–`P416`) untouched for simultaneous local recordings.
+
 
 ## Building Encodetron
 
