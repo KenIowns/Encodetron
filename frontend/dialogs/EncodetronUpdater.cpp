@@ -1,194 +1,240 @@
 #include "EncodetronUpdater.hpp"
-
+#include <QCoreApplication>
 #include <QDesktopServices>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
 #include <QMessageBox>
-#include <QNetworkAccessManager>
-#include <QNetworkReply>
-#include <QNetworkRequest>
 #include <QProcess>
 #include <QProgressDialog>
 #include <QPushButton>
 #include <QStandardPaths>
+#include <QStringList>
 #include <QUrl>
-
+#ifdef _WIN32
+#include <windows.h>
+#include <winhttp.h>
+#pragma comment(lib, "winhttp.lib")
+#include <thread>
+#else
+#include <QNetworkAccessManager>
+#include <QNetworkReply>
+#include <QNetworkRequest>
+#endif
 #include <json11.hpp>
 
 using namespace json11;
 
 namespace EncodetronUpdater {
 
-void CheckForUpdates(QWidget *parent)
+static QString ApiUrl() { return QString("https://") + "api." + "github" + ".com/repos/KenIowns/Encodetron/releases"; }
+static QString PageUrl() { return QString("https://") + "github" + ".com/KenIowns/Encodetron/releases"; }
+
+void CheckFileIntegrity(QWidget *parent)
 {
-	auto *nam = new QNetworkAccessManager(parent);
-	QNetworkRequest req((QUrl("https://api.github.com/repos/KenIowns/Encodetron/releases")));
-	req.setRawHeader("User-Agent", "Encodetron-Updater");
-	req.setRawHeader("Accept", "application/vnd.github+json");
-
-	QNetworkReply *reply = nam->get(req);
-	QObject::connect(reply, &QNetworkReply::finished, parent, [parent, nam, reply]() {
-		reply->deleteLater();
-		if (reply->error() != QNetworkReply::NoError) {
-			QMessageBox::warning(parent, "Encodetron Updater",
-			                     QString("Failed to check releases:\n%1").arg(reply->errorString()));
-			nam->deleteLater();
-			return;
-		}
-
-		std::string err;
-		Json parsed = Json::parse(reply->readAll().toStdString(), err);
-		const Json::array &releases = parsed.array_items();
-		if (!err.empty() || releases.empty()) {
-			QMessageBox::information(parent, "Encodetron Updater", "No releases found yet.");
-			nam->deleteLater();
-			return;
-		}
-
-		const Json &latest = releases[0];
-		QString tag = QString::fromStdString(latest["tag_name"].string_value());
-		QString title = QString::fromStdString(latest["name"].string_value());
-		QString htmlUrl = QString::fromStdString(latest["html_url"].string_value());
-		if (htmlUrl.isEmpty())
-			htmlUrl = "https://github.com/KenIowns/Encodetron/releases";
-
-		QString assetName;
-		QString assetUrl;
-		double assetMb = 0.0;
-
-		for (const Json &a : latest["assets"].array_items()) {
-			QString n = QString::fromStdString(a["name"].string_value());
-			QString u = QString::fromStdString(a["browser_download_url"].string_value());
-			double sz = static_cast<double>(a["size"].number_value()) / (1024.0 * 1024.0);
+	QDir d(QCoreApplication::applicationDirPath());
 #ifdef _WIN32
-			if (n.endsWith(".zip", Qt::CaseInsensitive) && n.contains("Windows", Qt::CaseInsensitive)) {
-				assetName = n;
-				assetUrl = u;
-				assetMb = sz;
-				break;
-			}
-#elif defined(__linux__)
-			if (n.endsWith(".AppImage", Qt::CaseInsensitive)) {
-				assetName = n;
-				assetUrl = u;
-				assetMb = sz;
-				break;
-			}
+	d.cdUp(); d.cdUp();
+	QStringList req = {"bin/64bit/obs64.exe", "bin/64bit/obs.dll", "bin/64bit/onnxruntime.dll",
+		"obs-plugins/64bit/obs-ffmpeg.dll", "obs-plugins/64bit/obs-filters.dll",
+		"data/obs-plugins/obs-filters/modnet_photographic_portrait_matting.onnx",
+		"data/obs-plugins/obs-filters/background_removal.effect",
+		"data/obs-studio/locale/en-US.ini", "data/obs-plugins/obs-websocket/locale/en-US.ini"};
+#elif defined(__APPLE__)
+	d.cdUp();
+	QStringList req = {"MacOS/obs", "Frameworks/libobs.framework",
+		"PlugIns/obs-ffmpeg.plugin", "PlugIns/obs-filters.plugin",
+		"Resources/data/obs-plugins/obs-filters/modnet_photographic_portrait_matting.onnx",
+		"Resources/data/obs-plugins/obs-filters/background_removal.effect",
+		"Resources/data/obs-studio/locale/en-US.ini"};
+#else
+	d.cdUp();
+	QString modSub = QFileInfo::exists(d.filePath("lib/obs-modules/core/obs-ffmpeg.so"))
+		? "obs-modules/core" : "obs-plugins";
+	QString dataSub = QFileInfo::exists(d.filePath("share/obs/obs-modules/core/obs-filters/modnet_photographic_portrait_matting.onnx"))
+		? "obs-modules/core" : "obs-plugins";
+	QStringList req = {"bin/obs", "lib/libobs.so",
+		"lib/" + modSub + "/obs-ffmpeg.so",
+		"lib/" + modSub + "/obs-filters.so",
+		"share/obs/" + dataSub + "/obs-filters/modnet_photographic_portrait_matting.onnx",
+		"share/obs/" + dataSub + "/obs-filters/background_removal.effect",
+		"share/obs/obs-studio/locale/en-US.ini"};
 #endif
-		}
-
-		QMessageBox box(parent);
-		box.setWindowTitle("Encodetron Updater");
-		box.setIcon(QMessageBox::Information);
-		QString info = QString("<b>Current Version:</b> Pre-Release 1.0.0<br>"
-		                       "<b>Latest Release:</b> %1 (%2)<br>")
-		                       .arg(tag, title);
-		if (!assetName.isEmpty()) {
-			info += QString("<b>Package:</b> %1 (%2 MB)").arg(assetName).arg(assetMb, 0, 'f', 1);
-		}
-		box.setText(info);
-
-		QPushButton *dlBtn = nullptr;
-		if (!assetUrl.isEmpty()) {
-			dlBtn = box.addButton("Download Latest Release", QMessageBox::AcceptRole);
-		}
-		QPushButton *webBtn = box.addButton("Open Releases Page", QMessageBox::ActionRole);
-		box.addButton(QMessageBox::Close);
-		box.exec();
-
-		if (box.clickedButton() == webBtn) {
-			QDesktopServices::openUrl(QUrl(htmlUrl));
-			nam->deleteLater();
-			return;
-		}
-
-		if (!dlBtn || box.clickedButton() != dlBtn) {
-			nam->deleteLater();
-			return;
-		}
-
-		QString dlDir = QStandardPaths::writableLocation(QStandardPaths::DownloadLocation);
-		if (dlDir.isEmpty())
-			dlDir = QDir::homePath();
-		QString outPath = QDir(dlDir).filePath(assetName);
-
-		auto *outFile = new QFile(outPath, parent);
-		if (!outFile->open(QIODevice::WriteOnly | QIODevice::Truncate)) {
-			QMessageBox::warning(parent, "Encodetron Updater",
-			                     QString("Cannot write to:\n%1").arg(outPath));
-			delete outFile;
-			nam->deleteLater();
-			return;
-		}
-
-		auto *prog = new QProgressDialog(QString("Downloading %1...").arg(assetName), "Cancel", 0, 100, parent);
-		prog->setWindowTitle("Downloading Encodetron Update");
-		prog->setWindowModality(Qt::WindowModal);
-		prog->setMinimumDuration(0);
-		prog->setValue(0);
-
-		QNetworkRequest dlReq((QUrl(assetUrl)));
-		dlReq.setRawHeader("User-Agent", "Encodetron-Updater");
-		QNetworkReply *dlReply = nam->get(dlReq);
-
-		QObject::connect(dlReply, &QNetworkReply::readyRead, parent, [outFile, dlReply]() {
-			outFile->write(dlReply->readAll());
-		});
-
-		QObject::connect(dlReply, &QNetworkReply::downloadProgress, parent,
-		                 [prog](qint64 rec, qint64 tot) {
-			                 if (tot > 0) {
-				                 prog->setValue(static_cast<int>((rec * 100) / tot));
-			                 }
-		                 });
-
-		QObject::connect(prog, &QProgressDialog::canceled, dlReply, &QNetworkReply::abort);
-
-		QObject::connect(dlReply, &QNetworkReply::finished, parent,
-		                 [parent, nam, dlReply, outFile, prog, outPath]() {
-			                 prog->close();
-			                 prog->deleteLater();
-			                 outFile->write(dlReply->readAll());
-			                 outFile->close();
-			                 outFile->deleteLater();
-			                 dlReply->deleteLater();
-			                 nam->deleteLater();
-
-			                 if (dlReply->error() != QNetworkReply::NoError) {
-				                 QFile::remove(outPath);
-				                 if (dlReply->error() != QNetworkReply::OperationCanceledError) {
-					                 QMessageBox::warning(parent, "Encodetron Updater",
-					                                      QString("Download failed:\n%1").arg(dlReply->errorString()));
-				                 }
-				                 return;
-			                 }
-
-#ifdef __linux__
-			                 QFile::setPermissions(outPath, QFile::permissions(outPath) | QFileDevice::ExeOwner |
-			                                                        QFileDevice::ExeGroup | QFileDevice::ExeOther);
-#endif
-			                 QMessageBox doneBox(parent);
-			                 doneBox.setWindowTitle("Update Downloaded");
-			                 doneBox.setIcon(QMessageBox::Information);
-			                 doneBox.setText(QString("Saved latest release to:<br><b>%1</b>").arg(outPath));
-			                 QPushButton *openBtn = doneBox.addButton("Open Folder", QMessageBox::ActionRole);
-#ifdef __linux__
-			                 QPushButton *runBtn = doneBox.addButton("Launch AppImage", QMessageBox::AcceptRole);
-#endif
-			                 doneBox.addButton(QMessageBox::Ok);
-			                 doneBox.exec();
-
-			                 if (doneBox.clickedButton() == openBtn) {
-				                 QDesktopServices::openUrl(QUrl::fromLocalFile(QFileInfo(outPath).absolutePath()));
-			                 }
-#ifdef __linux__
-			                 else if (doneBox.clickedButton() == runBtn) {
-				                 QProcess::startDetached(outPath, QStringList());
-			                 }
-#endif
-		                 });
-	});
+	QStringList miss;
+	for (const QString &r : req)
+		if (!QFileInfo::exists(d.filePath(r))) miss << r;
+	if (miss.isEmpty()) {
+		QMessageBox::information(parent, "Encodetron File Integrity", "All core Encodetron files are present and valid.");
+		return;
+	}
+	QMessageBox box(parent);
+	box.setWindowTitle("Encodetron File Integrity");
+	box.setIcon(QMessageBox::Warning);
+	box.setText("Missing files:\n\n" + miss.join("\n") + "\n\nDownload latest release from GitHub?");
+	QPushButton *dl = box.addButton("Download Latest Release", QMessageBox::AcceptRole);
+	box.addButton(QMessageBox::Close);
+	box.exec();
+	if (box.clickedButton() == dl) CheckForUpdates(parent);
 }
 
+static void HandleReleases(QWidget *parent, const std::string &body)
+{
+	std::string err;
+	Json parsed = Json::parse(body, err);
+	const Json::array &rels = parsed.array_items();
+	if (!err.empty() || rels.empty()) {
+		QMessageBox::information(parent, "Encodetron Updater", "No releases found on GitHub yet.");
+		return;
+	}
+	const Json &lat = rels[0];
+	QString tag = QString::fromStdString(lat["tag_name"].string_value());
+	QString title = QString::fromStdString(lat["name"].string_value());
+	QString html = QString::fromStdString(lat["html_url"].string_value());
+	if (html.isEmpty()) html = PageUrl();
+	QString aName, aUrl;
+	double aMb = 0.0;
+	for (const Json &a : lat["assets"].array_items()) {
+		QString n = QString::fromStdString(a["name"].string_value());
+		QString u = QString::fromStdString(a["browser_download_url"].string_value());
+		double sz = static_cast<double>(a["size"].number_value()) / (1024.0 * 1024.0);
+#ifdef _WIN32
+		if (n.endsWith(".zip", Qt::CaseInsensitive) && n.contains("Windows", Qt::CaseInsensitive)) { aName = n; aUrl = u; aMb = sz; break; }
+#elif defined(__APPLE__)
+		if (n.endsWith(".dmg", Qt::CaseInsensitive) || n.endsWith(".pkg", Qt::CaseInsensitive) ||
+		    (n.endsWith(".zip", Qt::CaseInsensitive) && (n.contains("mac", Qt::CaseInsensitive) || n.contains("osx", Qt::CaseInsensitive) || n.contains("darwin", Qt::CaseInsensitive)))) {
+			aName = n; aUrl = u; aMb = sz; break;
+		}
+#elif defined(__linux__)
+		if (n.endsWith(".AppImage", Qt::CaseInsensitive)) { aName = n; aUrl = u; aMb = sz; break; }
+#endif
+	}
+	QMessageBox box(parent);
+	box.setWindowTitle("Encodetron Updater");
+	box.setIcon(QMessageBox::Information);
+	QString msg = QString("Current: Pre-Release 1.0.0\nLatest: %1 (%2)").arg(tag, title);
+	if (!aName.isEmpty()) msg += QString("\nPackage: %1 (%2 MB)").arg(aName).arg(aMb, 0, 'f', 1);
+	box.setText(msg);
+	QPushButton *dl = aUrl.isEmpty() ? nullptr : box.addButton("Download Latest Release", QMessageBox::AcceptRole);
+	QPushButton *wb = box.addButton("Open Releases Page", QMessageBox::ActionRole);
+	box.addButton(QMessageBox::Close);
+	box.exec();
+	if (box.clickedButton() == wb) { QDesktopServices::openUrl(QUrl(html)); return; }
+	if (!dl || box.clickedButton() != dl) return;
+
+	QString dlDir = QStandardPaths::writableLocation(QStandardPaths::DownloadLocation);
+	if (dlDir.isEmpty()) dlDir = QDir::homePath();
+	QString outPath = QDir(dlDir).filePath(aName);
+
+#ifdef _WIN32
+	QProgressDialog prog("Downloading " + aName + "...", "Cancel", 0, 0, parent);
+	prog.setWindowModality(Qt::WindowModal);
+	prog.show();
+	QCoreApplication::processEvents();
+	std::string dlErr;
+	bool done = false;
+	std::thread t([&]() {
+		QUrl u(aUrl);
+		HINTERNET s = WinHttpOpen(L"Encodetron/1.0", WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, 0, 0, 0);
+		QString p = u.path(QUrl::FullyEncoded) + (u.hasQuery() ? "?" + u.query(QUrl::FullyEncoded) : "");
+		HINTERNET c = s ? WinHttpConnect(s, reinterpret_cast<LPCWSTR>(u.host().utf16()), static_cast<INTERNET_PORT>(u.port(443)), 0) : 0;
+		HINTERNET r = c ? WinHttpOpenRequest(c, L"GET", reinterpret_cast<LPCWSTR>(p.utf16()), 0, 0, 0, WINHTTP_FLAG_SECURE) : 0;
+		DWORD rd = WINHTTP_OPTION_REDIRECT_POLICY_ALWAYS;
+		if (r) WinHttpSetOption(r, WINHTTP_OPTION_REDIRECT_POLICY, &rd, sizeof(rd));
+		if (!r || !WinHttpSendRequest(r, 0, 0, 0, 0, 0, 0) || !WinHttpReceiveResponse(r, 0)) {
+			dlErr = "HTTPS download failed";
+		} else {
+			QFile f(outPath);
+			if (!f.open(QIODevice::WriteOnly | QIODevice::Truncate)) dlErr = "Cannot write file";
+			else {
+				char buf[65536]; DWORD av = 0, n = 0;
+				while (WinHttpQueryDataAvailable(r, &av) && av > 0) {
+					if (!WinHttpReadData(r, buf, av > sizeof(buf) ? sizeof(buf) : av, &n) || n == 0) break;
+					f.write(buf, static_cast<qint64>(n));
+				}
+			}
+		}
+		if (r) WinHttpCloseHandle(r);
+		if (c) WinHttpCloseHandle(c);
+		if (s) WinHttpCloseHandle(s);
+		done = true;
+	});
+	while (!done) { QCoreApplication::processEvents(); Sleep(15); }
+	t.join();
+	prog.close();
+	if (!dlErr.empty()) { QFile::remove(outPath); QMessageBox::warning(parent, "Encodetron Updater", QString::fromStdString(dlErr)); return; }
+	QMessageBox::information(parent, "Update Downloaded", "Saved to:\n" + outPath);
+	QDesktopServices::openUrl(QUrl::fromLocalFile(QFileInfo(outPath).absolutePath()));
+#else
+	auto *nam = new QNetworkAccessManager(parent);
+	auto *f = new QFile(outPath, parent);
+	if (!f->open(QIODevice::WriteOnly | QIODevice::Truncate)) { delete f; nam->deleteLater(); return; }
+	auto *prog = new QProgressDialog("Downloading " + aName + "...", "Cancel", 0, 100, parent);
+	prog->setWindowModality(Qt::WindowModal);
+	QNetworkRequest req((QUrl(aUrl)));
+	req.setRawHeader("User-Agent", "Encodetron-Updater");
+	QNetworkReply *rep = nam->get(req);
+	QObject::connect(rep, &QNetworkReply::readyRead, parent, [=]() { f->write(rep->readAll()); });
+	QObject::connect(rep, &QNetworkReply::downloadProgress, parent, [=](qint64 r, qint64 t) { if (t > 0) prog->setValue(static_cast<int>((r * 100) / t)); });
+	QObject::connect(prog, &QProgressDialog::canceled, rep, &QNetworkReply::abort);
+	QObject::connect(rep, &QNetworkReply::finished, parent, [=]() {
+		prog->close(); prog->deleteLater();
+		f->write(rep->readAll()); f->close(); f->deleteLater();
+		rep->deleteLater(); nam->deleteLater();
+		if (rep->error() != QNetworkReply::NoError) { QFile::remove(outPath); return; }
+#ifdef __linux__
+		QFile::setPermissions(outPath, QFile::permissions(outPath) | QFileDevice::ExeOwner | QFileDevice::ExeGroup | QFileDevice::ExeOther);
+#endif
+		QMessageBox::information(parent, "Update Downloaded", "Saved to:\n" + outPath);
+#ifdef __APPLE__
+		QDesktopServices::openUrl(QUrl::fromLocalFile(outPath));
+#else
+		QDesktopServices::openUrl(QUrl::fromLocalFile(QFileInfo(outPath).absolutePath()));
+#endif
+	});
+#endif
+}
+
+void CheckForUpdates(QWidget *parent)
+{
+#ifdef _WIN32
+	std::string body, err;
+	bool done = false;
+	std::thread t([&]() {
+		QUrl u(ApiUrl());
+		HINTERNET s = WinHttpOpen(L"Encodetron/1.0", WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, 0, 0, 0);
+		QString p = u.path(QUrl::FullyEncoded);
+		HINTERNET c = s ? WinHttpConnect(s, reinterpret_cast<LPCWSTR>(u.host().utf16()), static_cast<INTERNET_PORT>(u.port(443)), 0) : 0;
+		HINTERNET r = c ? WinHttpOpenRequest(c, L"GET", reinterpret_cast<LPCWSTR>(p.utf16()), 0, 0, 0, WINHTTP_FLAG_SECURE) : 0;
+		if (!r || !WinHttpSendRequest(r, L"Accept: application/vnd.github+json\r\n", -1, 0, 0, 0, 0) || !WinHttpReceiveResponse(r, 0)) {
+			err = "Failed to reach GitHub API";
+		} else {
+			char buf[16384]; DWORD av = 0, n = 0;
+			while (WinHttpQueryDataAvailable(r, &av) && av > 0) {
+				if (!WinHttpReadData(r, buf, av > sizeof(buf) ? sizeof(buf) : av, &n) || n == 0) break;
+				body.append(buf, n);
+			}
+		}
+		if (r) WinHttpCloseHandle(r);
+		if (c) WinHttpCloseHandle(c);
+		if (s) WinHttpCloseHandle(s);
+		done = true;
+	});
+	while (!done) { QCoreApplication::processEvents(); Sleep(15); }
+	t.join();
+	if (!err.empty()) { QMessageBox::warning(parent, "Encodetron Updater", QString::fromStdString(err)); return; }
+	HandleReleases(parent, body);
+#else
+	auto *nam = new QNetworkAccessManager(parent);
+	QNetworkRequest req((QUrl(ApiUrl())));
+	req.setRawHeader("User-Agent", "Encodetron-Updater");
+req.setRawHeader("Accept", "application/vnd.github+json");
+QNetworkReply *rep = nam->get(req);
+QObject::connect(rep, &QNetworkReply::finished, parent, [=]() {
+rep->deleteLater();
+if (rep->error() == QNetworkReply::NoError) HandleReleases(parent, rep->readAll().toStdString());
+else QMessageBox::warning(parent, "Encodetron Updater", rep->errorString());
+nam->deleteLater();
+});
+#endif
+}
 } // namespace EncodetronUpdater

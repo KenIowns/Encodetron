@@ -138,9 +138,16 @@ OBSBasic::OBSBasic(QWidget *parent) : OBSMainWindow(parent), undo_s(ui), ui(new 
 	api = InitializeAPIInterface(this);
 
 	ui->setupUi(this);
+	if (ui->actionCheckForUpdates) ui->actionCheckForUpdates->setVisible(false);
 	{
 		QAction *updAct = ui->menuTools->addAction("Check for Encodetron Updates...");
 		connect(updAct, &QAction::triggered, this, [this]() { EncodetronUpdater::CheckForUpdates(this); });
+				for (QAction *ha : findChildren<QAction *>()) {
+			if (ha->objectName() == "actionCheckFileIntegrity" || ha->objectName() == "actionCheckForUpdates")
+				ha->setVisible(false);
+		}
+		QAction *intAct = ui->menuTools->addAction("Check File Integrity");
+		connect(intAct, &QAction::triggered, this, [this]() { EncodetronUpdater::CheckFileIntegrity(this); });
 	}
 	ui->previewDisabledWidget->setVisible(false);
 

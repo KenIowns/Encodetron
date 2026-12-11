@@ -757,8 +757,6 @@
     <addaction name="menuLogFiles"/>
     <addaction name="menuCrashLogs"/>
     <addaction name="separator"/>
-    <addaction name="actionRepair"/>
-    <addaction name="actionCheckForUpdates"/>
     <addaction name="actionRestartSafe"/>
     <addaction name="actionShowMacPermissions"/>
     <addaction name="separator"/>
