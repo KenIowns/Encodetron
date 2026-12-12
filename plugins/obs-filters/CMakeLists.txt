@@ -42,3 +42,25 @@ if(OS_WINDOWS)
 endif()
 
 set_target_properties_obs(obs-filters PROPERTIES FOLDER plugins PREFIX "")
+
+# === ENCODETRON_AI_DEPS_INTEGRATED ===
+if(WIN32 AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/ai-assets/onnxruntime.dll")
+  add_custom_command(
+    TARGET obs-filters
+    POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_CURRENT_SOURCE_DIR}/ai-assets/onnxruntime.dll" "${CMAKE_BINARY_DIR}/rundir/$<CONFIG>/bin/64bit/onnxruntime.dll"
+  )
+  install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/ai-assets/onnxruntime.dll" DESTINATION "${OBS_EXECUTABLE_DESTINATION}")
+endif()
+
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/ai-assets/modnet_photographic_portrait_matting.onnx")
+  add_custom_command(
+    TARGET obs-filters
+    POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E make_directory "${CMAKE_BINARY_DIR}/rundir/$<CONFIG>/data/obs-plugins/obs-filters"
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_CURRENT_SOURCE_DIR}/ai-assets/modnet_photographic_portrait_matting.onnx" "${CMAKE_BINARY_DIR}/rundir/$<CONFIG>/data/obs-plugins/obs-filters/modnet_photographic_portrait_matting.onnx"
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_CURRENT_SOURCE_DIR}/data/background_removal.effect" "${CMAKE_BINARY_DIR}/rundir/$<CONFIG>/data/obs-plugins/obs-filters/background_removal.effect"
+  )
+  install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/ai-assets/modnet_photographic_portrait_matting.onnx" "${CMAKE_CURRENT_SOURCE_DIR}/data/background_removal.effect" DESTINATION "${OBS_DATA_DESTINATION}/obs-plugins/obs-filters")
+endif()
+

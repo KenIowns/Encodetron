@@ -1,4 +1,4 @@
-#include <obs-module.h>
+﻿#include <obs-module.h>
 #include <graphics/graphics.h>
 #include <graphics/vec2.h>
 #include <graphics/vec4.h>
@@ -760,3 +760,4 @@ struct obs_source_info background_removal_filter = {
 .get_properties = bg_removal_properties,
 .video_render = bg_removal_video_render,
 };
+

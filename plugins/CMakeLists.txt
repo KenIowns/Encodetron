@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.28...3.30)
+﻿cmake_minimum_required(VERSION 3.28...3.30)
 
 if(NOT TARGET libobs)
   message(FATAL_ERROR "OBS Core modules require 'libobs' target.")
@@ -105,7 +105,7 @@ add_core_module(
 )
 add_core_module(obs-webrtc)
 
-##check_obs_websocket()
+check_obs_websocket()
 
 add_core_module(obs-x264)
 add_core_module(oss-audio PLATFORMS FREEBSD OPENBSD)
@@ -118,3 +118,4 @@ add_core_module(win-dshow PLATFORMS WINDOWS)
 add_core_module(win-wasapi PLATFORMS WINDOWS)
 
 set_obs_core_modules()
+

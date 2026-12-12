@@ -1,4 +1,4 @@
-#include "EncodetronUpdater.hpp"
+﻿#include "EncodetronUpdater.hpp"
 #include <QCoreApplication>
 #include <QDesktopServices>
 #include <QDir>
@@ -32,51 +32,55 @@ static QString PageUrl() { return QString("https://") + "github" + ".com/KenIown
 
 void CheckFileIntegrity(QWidget *parent)
 {
-	QDir d(QCoreApplication::applicationDirPath());
+        QDir d(QCoreApplication::applicationDirPath());
 #ifdef _WIN32
-	d.cdUp(); d.cdUp();
-	QStringList req = {"bin/64bit/obs64.exe", "bin/64bit/obs.dll", "bin/64bit/onnxruntime.dll",
-		"obs-plugins/64bit/obs-ffmpeg.dll", "obs-plugins/64bit/obs-filters.dll",
-		"data/obs-plugins/obs-filters/modnet_photographic_portrait_matting.onnx",
-		"data/obs-plugins/obs-filters/background_removal.effect",
-		"data/obs-studio/locale/en-US.ini", "data/obs-plugins/obs-websocket/locale/en-US.ini"};
+        d.cdUp(); d.cdUp();
+        bool hasCoreDir = QFileInfo::exists(d.filePath("core/obs-ffmpeg/obs-ffmpeg.dll"));
+        QString ffmpegRel = hasCoreDir ? "core/obs-ffmpeg/obs-ffmpeg.dll" : "obs-plugins/64bit/obs-ffmpeg.dll";
+        QString filtersRel = hasCoreDir ? "core/obs-filters/obs-filters.dll" : "obs-plugins/64bit/obs-filters.dll";
+        QString winData = QFileInfo::exists(d.filePath("data/obs-modules/core/obs-filters/background_removal.effect"))
+                ? "data/obs-modules/core" : "data/obs-plugins";
+        QStringList req = {"bin/64bit/obs64.exe", "bin/64bit/obs.dll", "bin/64bit/onnxruntime.dll",
+                ffmpegRel, filtersRel,
+                "data/obs-plugins/obs-filters/modnet_photographic_portrait_matting.onnx",
+                winData + "/obs-filters/background_removal.effect",
+                "data/obs-studio/locale/en-US.ini"};
 #elif defined(__APPLE__)
-	d.cdUp();
-	QStringList req = {"MacOS/obs", "Frameworks/libobs.framework",
-		"PlugIns/obs-ffmpeg.plugin", "PlugIns/obs-filters.plugin",
-		"Resources/data/obs-plugins/obs-filters/modnet_photographic_portrait_matting.onnx",
-		"Resources/data/obs-plugins/obs-filters/background_removal.effect",
-		"Resources/data/obs-studio/locale/en-US.ini"};
+        d.cdUp();
+        QStringList req = {"MacOS/obs", "Frameworks/libobs.framework",
+                "PlugIns/obs-ffmpeg.plugin", "PlugIns/obs-filters.plugin",
+                "Resources/data/obs-plugins/obs-filters/modnet_photographic_portrait_matting.onnx",
+                "Resources/data/obs-filters/background_removal.effect",
+                "Resources/data/obs-studio/locale/en-US.ini"};
 #else
-	d.cdUp();
-	QString modSub = QFileInfo::exists(d.filePath("lib/obs-modules/core/obs-ffmpeg.so"))
-		? "obs-modules/core" : "obs-plugins";
-	QString dataSub = QFileInfo::exists(d.filePath("share/obs/obs-modules/core/obs-filters/modnet_photographic_portrait_matting.onnx"))
-		? "obs-modules/core" : "obs-plugins";
-	QStringList req = {"bin/obs", "lib/libobs.so",
-		"lib/" + modSub + "/obs-ffmpeg.so",
-		"lib/" + modSub + "/obs-filters.so",
-		"share/obs/" + dataSub + "/obs-filters/modnet_photographic_portrait_matting.onnx",
-		"share/obs/" + dataSub + "/obs-filters/background_removal.effect",
-		"share/obs/obs-studio/locale/en-US.ini"};
+        d.cdUp();
+        QString modSub = QFileInfo::exists(d.filePath("lib/obs-modules/core/obs-ffmpeg.so"))
+                ? "obs-modules/core" : "obs-plugins";
+        QString dataSub = QFileInfo::exists(d.filePath("share/obs/obs-modules/core/obs-filters/modnet_photographic_portrait_matting.onnx"))
+                ? "obs-modules/core" : "obs-plugins";
+        QStringList req = {"bin/obs", "lib/libobs.so",
+                "lib/" + modSub + "/obs-ffmpeg.so",
+                "lib/" + modSub + "/obs-filters.so",
+                "share/obs/" + dataSub + "/obs-filters/modnet_photographic_portrait_matting.onnx",
+                "share/obs/" + dataSub + "/obs-filters/background_removal.effect",
+                "share/obs/obs-studio/locale/en-US.ini"};
 #endif
-	QStringList miss;
-	for (const QString &r : req)
-		if (!QFileInfo::exists(d.filePath(r))) miss << r;
-	if (miss.isEmpty()) {
-		QMessageBox::information(parent, "Encodetron File Integrity", "All core Encodetron files are present and valid.");
-		return;
-	}
-	QMessageBox box(parent);
-	box.setWindowTitle("Encodetron File Integrity");
-	box.setIcon(QMessageBox::Warning);
-	box.setText("Missing files:\n\n" + miss.join("\n") + "\n\nDownload latest release from GitHub?");
-	QPushButton *dl = box.addButton("Download Latest Release", QMessageBox::AcceptRole);
-	box.addButton(QMessageBox::Close);
-	box.exec();
-	if (box.clickedButton() == dl) CheckForUpdates(parent);
+        QStringList miss;
+        for (const QString &r : req)
+                if (!QFileInfo::exists(d.filePath(r))) miss << r;
+        if (miss.isEmpty()) {
+                QMessageBox::information(parent, "Encodetron File Integrity", "All core Encodetron files are present and valid.");
+                return;
+        }
+        QMessageBox box(parent);
+        box.setWindowTitle("Encodetron File Integrity");
+        box.setIcon(QMessageBox::Warning);
+        box.setText("Missing files:\n\n" + miss.join("\n") + "\n\nDownload latest release from GitHub?");
+        QPushButton *dl = box.addButton("Download Latest Release", QMessageBox::AcceptRole);
+        box.addButton(QMessageBox::Close);
+        box.exec();
+        if (box.clickedButton() == dl) CheckForUpdates(parent);
 }
-
 static void HandleReleases(QWidget *parent, const std::string &body)
 {
 	std::string err;
@@ -98,7 +102,10 @@ static void HandleReleases(QWidget *parent, const std::string &body)
 		QString u = QString::fromStdString(a["browser_download_url"].string_value());
 		double sz = static_cast<double>(a["size"].number_value()) / (1024.0 * 1024.0);
 #ifdef _WIN32
-		if (n.endsWith(".zip", Qt::CaseInsensitive) && n.contains("Windows", Qt::CaseInsensitive)) { aName = n; aUrl = u; aMb = sz; break; }
+                if (n.endsWith(".exe", Qt::CaseInsensitive) || n.endsWith(".msi", Qt::CaseInsensitive) ||
+                    (n.endsWith(".zip", Qt::CaseInsensitive) && (n.contains("win", Qt::CaseInsensitive) || n.contains("x64", Qt::CaseInsensitive)))) {
+                        aName = n; aUrl = u; aMb = sz; break;
+                }
 #elif defined(__APPLE__)
 		if (n.endsWith(".dmg", Qt::CaseInsensitive) || n.endsWith(".pkg", Qt::CaseInsensitive) ||
 		    (n.endsWith(".zip", Qt::CaseInsensitive) && (n.contains("mac", Qt::CaseInsensitive) || n.contains("osx", Qt::CaseInsensitive) || n.contains("darwin", Qt::CaseInsensitive)))) {
@@ -238,3 +245,9 @@ nam->deleteLater();
 #endif
 }
 } // namespace EncodetronUpdater
+
+
+
+
+
+

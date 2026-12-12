@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.28...3.30)
+﻿cmake_minimum_required(VERSION 3.28...3.30)
 
 add_subdirectory(api)
 
@@ -127,4 +127,30 @@ endif()
 # Encodetron macOS frameworks
 if(APPLE)
   target_link_libraries(obs-studio PRIVATE "-framework CoreGraphics" "-framework CoreFoundation")
+endif()
+
+# === ENCODETRON_WIN_BUNDLE_ALL ===
+if(WIN32 AND TARGET obs-studio)
+  file(GLOB _enc_deps_dlls "${CMAKE_SOURCE_DIR}/.deps/*/bin/*.dll")
+  if(_enc_deps_dlls)
+    add_custom_command(
+      TARGET obs-studio
+      POST_BUILD
+      COMMAND ${CMAKE_COMMAND} -E copy_if_different ${_enc_deps_dlls} "${CMAKE_BINARY_DIR}/rundir/$<CONFIG>/bin/64bit/"
+      COMMENT "[Encodetron] Bundling all .deps runtime DLLs (FFmpeg, Qt6, etc.)..."
+    )
+    install(FILES ${_enc_deps_dlls} DESTINATION "${OBS_EXECUTABLE_DESTINATION}")
+  endif()
+
+  file(GLOB _enc_qt_dirs "${CMAKE_SOURCE_DIR}/.deps/qt6*")
+  foreach(_qdir ${_enc_qt_dirs})
+    if(EXISTS "${_qdir}/plugins")
+      add_custom_command(
+        TARGET obs-studio
+        POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_directory "${_qdir}/plugins" "${CMAKE_BINARY_DIR}/rundir/$<CONFIG>/bin/64bit/"
+      )
+      install(DIRECTORY "${_qdir}/plugins/" DESTINATION "${OBS_EXECUTABLE_DESTINATION}")
+    endif()
+  endforeach()
 endif()

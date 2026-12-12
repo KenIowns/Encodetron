@@ -183,3 +183,15 @@ if(OS_WINDOWS)
     APPEND
     PROPERTY AUTORCC_OPTIONS --format-version 1)
 endif()
+
+# === ENCODETRON_WS_LOCALE_FIX ===
+add_custom_command(
+  TARGET obs-websocket
+  POST_BUILD
+  COMMAND ${CMAKE_COMMAND} -E make_directory "${CMAKE_BINARY_DIR}/rundir/$<CONFIG>/data/core/obs-websocket/locale"
+  COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_SOURCE_DIR}/plugins/obs-websocket/data/locale" "${CMAKE_BINARY_DIR}/rundir/$<CONFIG>/data/core/obs-websocket/locale"
+  COMMAND ${CMAKE_COMMAND} -E make_directory "${CMAKE_BINARY_DIR}/rundir/$<CONFIG>/data/obs-plugins/obs-websocket/locale"
+  COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_SOURCE_DIR}/plugins/obs-websocket/data/locale" "${CMAKE_BINARY_DIR}/rundir/$<CONFIG>/data/obs-plugins/obs-websocket/locale"
+)
+install(DIRECTORY "${CMAKE_SOURCE_DIR}/plugins/obs-websocket/data/locale/" DESTINATION "${OBS_DATA_DESTINATION}/core/obs-websocket/locale")
+install(DIRECTORY "${CMAKE_SOURCE_DIR}/plugins/obs-websocket/data/locale/" DESTINATION "${OBS_DATA_DESTINATION}/obs-plugins/obs-websocket/locale")
