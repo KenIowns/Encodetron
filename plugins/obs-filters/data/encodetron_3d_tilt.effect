@@ -1,0 +1,56 @@
+uniform float4x4 ViewProj;
+uniform texture2d image;
+uniform float tilt_x;
+uniform float tilt_y;
+uniform float fov_dist;
+
+sampler_state textureSampler {
+	Filter    = Linear;
+	AddressU  = Clamp;
+	AddressV  = Clamp;
+};
+
+struct VertData {
+	float4 pos : POSITION;
+	float2 uv  : TEXCOORD0;
+};
+
+VertData VSDefault(VertData v_in)
+{
+	VertData vert_out;
+	vert_out.pos = mul(float4(v_in.pos.xyz, 1.0), ViewProj);
+	vert_out.uv  = v_in.uv;
+	return vert_out;
+}
+
+float4 PSTilt3D(VertData v_in) : TARGET
+{
+	float2 p = v_in.uv * 2.0 - 1.0;
+
+	float cx = cos(tilt_x);
+	float sx = sin(tilt_x);
+	float cy = cos(tilt_y);
+	float sy = sin(tilt_y);
+
+	float denom = fov_dist * cx * cy - p.x * sy * cx - p.y * sx;
+	if (denom <= 0.05)
+		return float4(0.0, 0.0, 0.0, 0.0);
+
+	float w = fov_dist / denom;
+	float u = (p.x * cy * w) * 0.5 + 0.5;
+	float v = (p.y * cx * w) * 0.5 + 0.5;
+
+	if (u < 0.0 || u > 1.0 || v < 0.0 || v > 1.0)
+		return float4(0.0, 0.0, 0.0, 0.0);
+
+	return image.Sample(textureSampler, float2(u, v));
+}
+
+technique Draw
+{
+	pass
+	{
+		vertex_shader = VSDefault(v_in);
+		pixel_shader  = PSTilt3D(v_in);
+	}
+}

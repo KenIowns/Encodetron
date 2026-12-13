@@ -1,0 +1,176 @@
+uniform float4x4 ViewProj;
+uniform texture2d image;
+uniform texture2d tex_right;
+uniform texture2d tex_back;
+uniform texture2d tex_left;
+uniform texture2d tex_top;
+uniform texture2d tex_bottom;
+uniform float yaw;
+uniform float pitch;
+uniform float roll;
+uniform float cam_dist;
+uniform float aspect;
+uniform float light_strength;
+uniform float edge_glow;
+uniform int has_right;
+uniform int has_back;
+uniform int has_left;
+uniform int has_top;
+uniform int has_bottom;
+
+sampler_state textureSampler {
+	Filter    = Linear;
+	AddressU  = Clamp;
+	AddressV  = Clamp;
+};
+
+struct VertData {
+	float4 pos : POSITION;
+	float2 uv  : TEXCOORD0;
+};
+
+VertData VSDefault(VertData v_in)
+{
+	VertData vert_out;
+	vert_out.pos = mul(float4(v_in.pos.xyz, 1.0), ViewProj);
+	vert_out.uv  = v_in.uv;
+	return vert_out;
+}
+
+float3 rotateInverse(float3 p)
+{
+	float cr = cos(-roll), sr = sin(-roll);
+	p = float3(p.x * cr - p.y * sr, p.x * sr + p.y * cr, p.z);
+
+	float cp = cos(-pitch), sp = sin(-pitch);
+	p = float3(p.x, p.y * cp - p.z * sp, p.y * sp + p.z * cp);
+
+	float cy = cos(-yaw), sy = sin(-yaw);
+	p = float3(p.x * cy + p.z * sy, p.y, -p.x * sy + p.z * cy);
+	return p;
+}
+
+float3 rotateForward(float3 p)
+{
+	float cy = cos(yaw), sy = sin(yaw);
+	p = float3(p.x * cy + p.z * sy, p.y, -p.x * sy + p.z * cy);
+
+	float cp = cos(pitch), sp = sin(pitch);
+	p = float3(p.x, p.y * cp - p.z * sp, p.y * sp + p.z * cp);
+
+	float cr = cos(roll), sr = sin(roll);
+	p = float3(p.x * cr - p.y * sr, p.x * sr + p.y * cr, p.z);
+	return p;
+}
+
+float4 PSCube(VertData v_in) : TARGET
+{
+	float2 ndc = v_in.uv * 2.0 - 1.0;
+	ndc.x *= aspect;
+
+	// Dynamische 16:9-Quader-Tiefe: beim horizontalen Drehen (Yaw) Tiefe = aspect,
+	// beim vertikalen Kippen (Pitch auf Oben/Unten) Tiefe = 1.0, damit alle 6 Seiten exakt 16:9 ausfüllen!
+	float pitchWeight = saturate(abs(sin(pitch)));
+	float extZ = lerp(aspect, 1.0, pitchWeight);
+	float3 boxExt = float3(aspect, 1.0, extZ);
+
+	// Standard-Kameradistanz 2.45 entspricht exakt 1:1 16:9-Vollbild (zoomOffset = 0)
+	float zoomOffset = cam_dist - 2.45;
+	float focal = 1.35;
+	float dist = extZ + focal + zoomOffset;
+
+	float3 ro = float3(0.0, 0.0, dist);
+	float3 rd = normalize(float3(ndc.x, ndc.y, -focal));
+
+	float3 ro_b = rotateInverse(ro);
+	float3 rd_b = rotateInverse(rd);
+
+	float3 invDir = 1.0 / (rd_b + float3(1e-6, 1e-6, 1e-6));
+	float3 t0s = (-boxExt - ro_b) * invDir;
+	float3 t1s = ( boxExt - ro_b) * invDir;
+	float3 tsmaller = min(t0s, t1s);
+	float3 tbigger  = max(t0s, t1s);
+
+	float tNear = max(max(tsmaller.x, tsmaller.y), tsmaller.z);
+	float tFar  = min(min(tbigger.x, tbigger.y), tbigger.z);
+
+	if (tNear > tFar || tFar < 0.0)
+		return float4(0.0, 0.0, 0.0, 0.0);
+
+	float tHit = max(tNear, 0.0);
+	float3 hitP = ro_b + rd_b * tHit;
+	float3 rel = hitP / boxExt;
+	float3 arel = abs(rel);
+
+	float2 faceUV = float2(0.5, 0.5);
+	float3 localN = float3(0.0, 0.0, 1.0);
+	int faceId = 0;
+
+	if (arel.z >= arel.x && arel.z >= arel.y) {
+		if (rel.z >= 0.0) {
+			faceId = 0;
+			faceUV = float2(rel.x * 0.5 + 0.5, rel.y * 0.5 + 0.5);
+			localN = float3(0.0, 0.0, 1.0);
+		} else {
+			faceId = 2;
+			faceUV = float2(-rel.x * 0.5 + 0.5, rel.y * 0.5 + 0.5);
+			localN = float3(0.0, 0.0, -1.0);
+		}
+	} else if (arel.x >= arel.y) {
+		if (rel.x >= 0.0) {
+			faceId = 1;
+			faceUV = float2(-rel.z * 0.5 + 0.5, rel.y * 0.5 + 0.5);
+			localN = float3(1.0, 0.0, 0.0);
+		} else {
+			faceId = 3;
+			faceUV = float2(rel.z * 0.5 + 0.5, rel.y * 0.5 + 0.5);
+			localN = float3(-1.0, 0.0, 0.0);
+		}
+	} else {
+		if (rel.y < 0.0) {
+			faceId = 4;
+			faceUV = float2(rel.x * 0.5 + 0.5, rel.z * 0.5 + 0.5);
+			localN = float3(0.0, -1.0, 0.0);
+		} else {
+			faceId = 5;
+			faceUV = float2(rel.x * 0.5 + 0.5, -rel.z * 0.5 + 0.5);
+			localN = float3(0.0, 1.0, 0.0);
+		}
+	}
+
+	float4 col = image.Sample(textureSampler, faceUV);
+	if (faceId == 1 && has_right != 0)
+		col = tex_right.Sample(textureSampler, faceUV);
+	else if (faceId == 2 && has_back != 0)
+		col = tex_back.Sample(textureSampler, faceUV);
+	else if (faceId == 3 && has_left != 0)
+		col = tex_left.Sample(textureSampler, faceUV);
+	else if (faceId == 4 && has_top != 0)
+		col = tex_top.Sample(textureSampler, faceUV);
+	else if (faceId == 5 && has_bottom != 0)
+		col = tex_bottom.Sample(textureSampler, faceUV);
+
+	float3 worldN = normalize(rotateForward(localN));
+	float3 lightDir = normalize(float3(0.18, -0.15, 1.0));
+	float ndotl = saturate(dot(worldN, lightDir));
+	float frontal = smoothstep(0.94, 0.999, abs(worldN.z));
+	float shade = lerp(lerp(1.0, 0.45 + 0.55 * ndotl, light_strength), 1.0, frontal);
+
+	float2 edgeDist = min(faceUV, 1.0 - faceUV);
+	float minEdge = min(edgeDist.x, edgeDist.y);
+	float border = smoothstep(0.0, 0.012, minEdge);
+	float rim = (1.0 - border) * edge_glow * (1.0 - frontal);
+
+	col.rgb = col.rgb * shade + float3(0.22, 0.55, 0.95) * rim;
+	col.a = 1.0;
+	return col;
+}
+
+technique Draw
+{
+	pass
+	{
+		vertex_shader = VSDefault(v_in);
+		pixel_shader  = PSCube(v_in);
+	}
+}

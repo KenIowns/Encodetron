@@ -1,3 +1,4 @@
+#include <QColorDialog>
 #pragma warning(disable : 4068 4996)
 #include <QPointer>
 #include <QMessageBox>
@@ -66,6 +67,43 @@ struct MediaAsset {
 	bool isImage = false;
 };
 
+static QVector<float> extractAudioWaveformPeaks(const QString &path)
+{
+	QVector<float> peaks;
+	if (path.isEmpty())
+		return peaks;
+	QProcess p;
+	p.start("ffmpeg", {"-nostdin", "-v", "error", "-vn", "-i", path, "-ac", "1", "-ar", "2000", "-f", "s16le", "-"});
+	if (!p.waitForFinished(15000))
+		return peaks;
+	QByteArray raw = p.readAllStandardOutput();
+	const int16_t *samples = reinterpret_cast<const int16_t *>(raw.constData());
+	int totalSamples = raw.size() / 2;
+	if (totalSamples <= 0)
+		return peaks;
+	const int bins = 600;
+	int step = std::max(1, totalSamples / bins);
+	peaks.reserve(bins);
+	float globalMax = 0.001f;
+	for (int b = 0; b < bins; ++b) {
+		int start = b * step;
+		int end = std::min(totalSamples, start + step);
+		int maxAmp = 0;
+		for (int i = start; i < end; ++i) {
+			int a = std::abs((int)samples[i]);
+			if (a > maxAmp) maxAmp = a;
+		}
+		float v = maxAmp / 32768.0f;
+		if (v > globalMax) globalMax = v;
+		peaks.push_back(v);
+	}
+	/* Normalize visual display if quiet recording so waveform is always clearly visible */
+	float norm = (globalMax > 0.005f && globalMax < 0.4f) ? (0.85f / globalMax) : 1.0f;
+	for (float &v : peaks)
+		v = std::clamp(v * norm, 0.06f, 1.0f);
+	return peaks;
+}
+
 struct TimelineClip {
 	int assetIndex = 0;
 	int track = 0; /* 0=V1 Main, 1=V2 PiP, 2=A1 Audio, 3=A2 Voice, 4=T1 Text, 5=V3 Image */
@@ -77,13 +115,36 @@ struct TimelineClip {
 	QString fontFamily = "Sans Serif";
 	int fontSize = 56;
 	double opacity = 1.0;
+	double contrast = 0.0;
+	double brightness = 0.0;
+	double saturation = 0.0;
+	double gamma = 0.0;
+	double hueShift = 0.0;
+	QString lutPath;
+	double scale = 1.0;
+	double posX = 0.0;
+	double posY = 0.0;
+	double rotation = 0.0;
+	double speed = 1.0;
+	bool keyframeAnim = false;
+	double endScale = 1.0;
+	double endPosX = 0.0;
+	double endPosY = 0.0;
+	double endRotation = 0.0;
+	double endOpacity = 1.0;
+	double tiltX = 0.0;
+	double tiltY = 0.0;
+	double endTiltX = 0.0;
+	double endTiltY = 0.0;
+	int extrudeDepth = 8;
+	uint32_t textColor = 0xFFFFFFFF;
 };
 
 class MultiTrackTimelineWidget : public QWidget {
 public:
 	explicit MultiTrackTimelineWidget(QWidget *parent = nullptr) : QWidget(parent)
 	{
-		setMinimumHeight(204);
+		setMinimumHeight(340);
 		setMouseTracking(true);
 		setAcceptDrops(true);
 		setCursor(Qt::PointingHandCursor);
@@ -174,11 +235,34 @@ protected:
 			p.setBrush(trackColors[t]);
 			p.drawRoundedRect(cr, 4, 4);
 
-			if (cr.width() > 36 && (c.track == 4 || (c.assetIndex >= 0 && c.assetIndex < assets.size()))) {
-				p.setPen(Qt::white);
-				p.drawText(cr.adjusted(4, 0, -4, 0), Qt::AlignVCenter | Qt::AlignLeft,
-					   QString("#%1 %2").arg(i + 1).arg(c.track == 4 ? c.overlayText : assets[c.assetIndex].name));
+			if ((c.track == 2 || c.track == 3) && c.assetIndex >= 0 && c.assetIndex < assets.size() && cr.width() > 16) {
+			static QHash<QString, QVector<float>> waveCache;
+			const QString &ap = assets[c.assetIndex].path;
+			if (!waveCache.contains(ap)) {
+				auto res = extractAudioWaveformPeaks(ap);
+				if (!res.isEmpty())
+					waveCache.insert(ap, res);
 			}
+			if (waveCache.contains(ap)) {
+				const auto &pk = waveCache[ap];
+				p.setPen(QPen(QColor(255, 255, 255, 210), 1));
+				int midY = cr.center().y();
+				int halfH = std::max(3, (cr.height() - 4) / 2);
+				float gainMul = (float)std::pow(10.0, c.gainDb / 20.0);
+				int w = cr.width();
+				for (int px = 1; px < w - 1; px += 2) {
+					int idx = std::min((int)pk.size() - 1, (px * (int)pk.size()) / w);
+					int barH = std::clamp((int)(pk[idx] * gainMul * halfH), 2, halfH);
+					p.drawLine(cr.left() + px, midY - barH, cr.left() + px, midY + barH);
+				}
+			}
+		}
+		if (cr.width() > 36 && (c.track == 4 || (c.assetIndex >= 0 && c.assetIndex < assets.size()))) {
+			p.setPen(Qt::white);
+			QString kfTag = c.keyframeAnim ? " 🔑" : "";
+			p.drawText(cr.adjusted(5, 2, -4, -2), Qt::AlignTop | Qt::AlignLeft,
+				   QString("#%1 %2%3").arg(i + 1).arg(c.track == 4 ? c.overlayText : assets[c.assetIndex].name, kfTag));
+		}
 		}
 
 		if (vfxStartMs >= 0) {
@@ -569,7 +653,7 @@ updateUi();
 };
 root->addWidget(timelineBar);
 auto *navRow = new QHBoxLayout();
-playPauseBtn = new QPushButton("Play", this);
+playPauseBtn = new QPushButton("▶", this);
 auto *b5 = new QPushButton("-5s", this);
 auto *b1 = new QPushButton("-1s", this);
 auto *f1 = new QPushButton("+1s", this);
@@ -604,6 +688,27 @@ connect(scPaste, &QShortcut::activated, this, [this]() { if (!textInput->hasFocu
 auto *scDel = new QShortcut(QKeySequence::Delete, this);
 scDel->setContext(Qt::WidgetWithChildrenShortcut);
 connect(scDel, &QShortcut::activated, this, [this]() { if (!textInput->hasFocus()) deleteSelectedClip(); });
+navRow->setSpacing(2);
+for (QPushButton *nb : {playPauseBtn, b5, b1, f1, f5, undoBtn, redoBtn, copyBtn, pasteBtn}) {
+        if (!nb) continue;
+        nb->setMaximumHeight(22);
+        nb->setStyleSheet("padding: 1px 4px;");
+}
+if (undoBtn) { undoBtn->setText("↶"); undoBtn->setToolTip("Undo (Ctrl+Z)"); }
+if (redoBtn) { redoBtn->setText("↷"); redoBtn->setToolTip("Redo (Ctrl+Y)"); }
+if (copyBtn) { copyBtn->setText("📋"); copyBtn->setToolTip("Copy Clip (Ctrl+C)"); }
+if (pasteBtn) { pasteBtn->setText("📥"); pasteBtn->setToolTip("Paste Clip (Ctrl+V)"); }
+navRow->setSpacing(2);
+for (QPushButton *nb : {playPauseBtn, b5, b1, f1, f5, undoBtn, redoBtn, copyBtn, pasteBtn}) {
+        if (!nb) continue;
+        nb->setMaximumHeight(22);
+        nb->setStyleSheet("padding: 1px 4px;");
+}
+if (undoBtn) { undoBtn->setText("↶"); undoBtn->setToolTip("Undo (Ctrl+Z)"); }
+if (redoBtn) { redoBtn->setText("↷"); redoBtn->setToolTip("Redo (Ctrl+Y)"); }
+if (copyBtn) { copyBtn->setText("📋"); copyBtn->setToolTip("Copy Clip (Ctrl+C)"); }
+if (pasteBtn) { pasteBtn->setText("📥"); pasteBtn->setToolTip("Paste Clip (Ctrl+V)"); }
+if (playPauseBtn) { playPauseBtn->setToolTip("Play / Pause (Space)"); playPauseBtn->setMaximumWidth(32); }
 navRow->addWidget(playPauseBtn);
 navRow->addWidget(b5);
 navRow->addWidget(b1);
@@ -614,11 +719,13 @@ navRow->addWidget(redoBtn);
 navRow->addWidget(copyBtn);
 navRow->addWidget(pasteBtn);
 auto *vfxTitle = new QLabel("<b>✨ VFX:</b>", this);
-vfxTitle->setStyleSheet("color: #7cc4ff; padding-left: 6px;");
+vfxTitle->setStyleSheet("color: #7cc4ff; padding-left: 2px;");
 brightnessCombo = new QComboBox(this);
 brightnessCombo->addItem("Auto (Original)", 0);
 brightnessCombo->addItem("HDR → SDR (+Light)", 1);
 brightnessCombo->addItem("HDR → SDR (+Strong)", 2);
+brightnessCombo->setMaximumWidth(86);
+brightnessCombo->setMaximumWidth(92);
 connect(brightnessCombo, &QComboBox::currentIndexChanged, this, [this](int idx) { applyStudioBrightness(idx); saveStudioPrefs(); });
 transTypeCombo = new QComboBox(this);
 transTypeCombo->addItem("Crossfade (Image)", "fade");
@@ -632,6 +739,8 @@ transTypeCombo->addItem("Rotation / Swirl", "radial");
 transTypeCombo->addItem("Zoom In", "zoomin");
 transTypeCombo->addItem("Circle Wipe", "circleopen");
 transTypeCombo->setToolTip("Transition / Fade In & Out Effect");
+transTypeCombo->setMaximumWidth(95);
+transTypeCombo->setMaximumWidth(105);
 
 fadeCombo = new QComboBox(this);
 fadeCombo->addItem("Hard Cut (0s)", 0);
@@ -641,6 +750,8 @@ fadeCombo->addItem("1.0s", 1000);
 fadeCombo->addItem("1.5s", 1500);
 fadeCombo->addItem("2.0s", 2000);
 fadeCombo->setCurrentIndex(2);
+fadeCombo->setMaximumWidth(56);
+fadeCombo->setMaximumWidth(62);
 
 
 transDirCombo = new QComboBox(this);
@@ -648,18 +759,21 @@ transDirCombo->addItem("Start Only (Fade In)", "in");
 transDirCombo->addItem("End Only (Fade Out)", "out");
 transDirCombo->addItem("Start + End", "both");
 transDirCombo->setToolTip("Apply effect only at Start (Fade In), only at End (Fade Out), or Both");
+transDirCombo->setMaximumWidth(84);
+transDirCombo->setMaximumWidth(95);
 connect(transDirCombo, &QComboBox::currentIndexChanged, this, [this](int) { syncAllTracksAt(currentPlayheadMs); saveStudioPrefs(); });
 navRow->addWidget(vfxTitle);
 navRow->addWidget(transTypeCombo);
 navRow->addWidget(fadeCombo);
 navRow->addWidget(transDirCombo);
-auto *setVfxInBtn = new QPushButton("[ VFX Start", this);
-auto *setVfxOutBtn = new QPushButton("VFX End ]", this);
-auto *clrVfxBtn = new QPushButton("✖", this);
+auto *setVfxInBtn = new QPushButton("[VFX", this); setVfxInBtn->setMaximumHeight(22); setVfxInBtn->setStyleSheet("padding: 1px 4px;");
+auto *setVfxOutBtn = new QPushButton("VFX]", this); setVfxOutBtn->setMaximumHeight(22); setVfxOutBtn->setStyleSheet("padding: 1px 4px;");
+auto *clrVfxBtn = new QPushButton("↺", this);
 setVfxInBtn->setToolTip("Set VFX start point to current playhead position");
 setVfxOutBtn->setToolTip("Set VFX end point to current playhead position");
 clrVfxBtn->setToolTip("Reset custom VFX range back to Auto (clip start/end)");
-clrVfxBtn->setMaximumWidth(28);
+clrVfxBtn->setStyleSheet("padding: 1px 4px;");
+clrVfxBtn->setMaximumWidth(32);
 vfxRangeLabel = new QLabel("VFX: Auto", this);
 vfxRangeLabel->setStyleSheet("color: #9ad8ff; padding: 0 4px;");
 auto updateVfxRangeUi = [this]() {
@@ -710,78 +824,482 @@ navRow->addWidget(setVfxOutBtn);
 navRow->addWidget(clrVfxBtn);
 navRow->addWidget(vfxRangeLabel);
 navRow->addWidget(brightnessCombo);
-navRow->addStretch(1);
+auto *rippleDelBtn = new QPushButton("⌫ Ripple Del", this);
+rippleDelBtn->setToolTip("Delete selected clip and close gap on track (Shift+Del)");
+auto *colorToggleBtn = new QPushButton("🎨 Color & Transform", this);
+colorToggleBtn->setCheckable(true);
+colorToggleBtn->setToolTip("Toggle DaVinci Color Grading, 3D LUT, Transform & Speed controls");
+
 navRow->addWidget(timeLabel);
 root->addLayout(navRow);
-auto *cutRow = new QHBoxLayout();
-auto *setInBtn = new QPushButton("[ Start", this);
-auto *setOutBtn = new QPushButton("End ]", this);
+
+auto *gradeDrawer = new QWidget(this);
+gradeDrawer->setVisible(false);
+gradeDrawer->setStyleSheet("background-color: #181a1f; border: 1px solid #30343f; border-radius: 4px; padding: 4px;");
+auto *gdLayout = new QHBoxLayout(gradeDrawer);
+gdLayout->setContentsMargins(6, 4, 6, 4);
+gdLayout->setSpacing(6);
+
+auto makeGradeSpin = [&](const QString &lbl, double minV, double maxV, double step, double defV) {
+	gdLayout->addWidget(new QLabel(lbl, gradeDrawer));
+	auto *sb = new QDoubleSpinBox(gradeDrawer);
+	sb->setRange(minV, maxV);
+	sb->setSingleStep(step);
+	sb->setValue(defV);
+	sb->setMaximumWidth(64);
+	gdLayout->addWidget(sb);
+	return sb;
+};
+
+auto *spContrast = makeGradeSpin("Contrast:", -1.0, 1.0, 0.05, 0.0);
+auto *spLift = makeGradeSpin("Lift:", -1.0, 1.0, 0.05, 0.0);
+auto *spGamma = makeGradeSpin("Gamma:", -1.0, 1.0, 0.05, 0.0);
+auto *spSat = makeGradeSpin("Sat:", -1.0, 1.0, 0.05, 0.0);
+auto *spHue = makeGradeSpin("Hue:", -180.0, 180.0, 2.0, 0.0);
+auto *spScale = makeGradeSpin("Zoom:", 0.1, 5.0, 0.05, 1.0);
+auto *spPosX = makeGradeSpin("X:", -3840.0, 3840.0, 10.0, 0.0);
+auto *spPosY = makeGradeSpin("Y:", -2160.0, 2160.0, 10.0, 0.0);
+auto *spRot = makeGradeSpin("Rot:", -180.0, 180.0, 1.0, 0.0);
+auto *spSpeed = makeGradeSpin("Speed:", 0.25, 4.0, 0.25, 1.0);
+auto *lutBtn = new QPushButton("3D LUT...", gradeDrawer);
+auto *lutClrBtn = new QPushButton("✖", gradeDrawer);
+lutClrBtn->setMaximumWidth(24);
+auto *kfSetEndBtn = new QPushButton("🔑 Keyframe End", gradeDrawer);
+kfSetEndBtn->setToolTip("Capture current Zoom/X/Y/Rot as End Keyframe for smooth animation");
+auto *kfClrBtn = new QPushButton("✖ KF", gradeDrawer);
+kfClrBtn->setMaximumWidth(46);
+auto *scopesToggleBtn = new QPushButton("📊 Scopes", gradeDrawer);
+scopesToggleBtn->setCheckable(true);
+gdLayout->addWidget(lutBtn);
+gdLayout->addWidget(lutClrBtn);
+auto *spTiltX = makeGradeSpin("3D TiltX:", -75.0, 75.0, 2.0, 0.0);
+auto *spTiltY = makeGradeSpin("3D TiltY:", -75.0, 75.0, 2.0, 0.0);
+auto *spExtrude = makeGradeSpin("3D Depth:", 0.0, 30.0, 1.0, 8.0);
+auto *txtColorBtn = new QPushButton("🎨 Text Color", gradeDrawer);
+txtColorBtn->setToolTip("Choose 3D Text Color for T1 Text clip");
+gdLayout->addWidget(spTiltX);
+gdLayout->addWidget(spTiltY);
+gdLayout->addWidget(spExtrude);
+gdLayout->addWidget(txtColorBtn);
+gdLayout->addWidget(kfSetEndBtn);
+gdLayout->addWidget(kfClrBtn);
+gdLayout->addWidget(scopesToggleBtn);
+
+auto apply3dToSelected = [this, spTiltX, spTiltY, spExtrude]() {
+	if (isSyncingClipUi) return;
+	int idx = timelineBar ? timelineBar->selectedClip : -1;
+	if (idx < 0 || idx >= clips.size()) return;
+	clips[idx].tiltX = spTiltX->value();
+	clips[idx].tiltY = spTiltY->value();
+	clips[idx].extrudeDepth = (int)std::lround(spExtrude->value());
+	if (timelineBar) timelineBar->clips = clips;
+	syncAllTracksAt(currentPlayheadMs);
+};
+for (auto *sb : {spTiltX, spTiltY, spExtrude})
+	connect(sb, &QDoubleSpinBox::valueChanged, this, apply3dToSelected);
+
+connect(txtColorBtn, &QPushButton::clicked, this, [this]() {
+	int idx = timelineBar ? timelineBar->selectedClip : -1;
+	if (idx < 0 || idx >= clips.size()) return;
+	QColor initC = QColor::fromRgba(clips[idx].textColor);
+	QColor chosen = QColorDialog::getColor(initC, this, "Select 3D Text Color");
+	if (chosen.isValid()) {
+		pushUndo();
+		uint32_t abgr = ((uint32_t)chosen.alpha() << 24) |
+				((uint32_t)chosen.blue() << 16) |
+				((uint32_t)chosen.green() << 8) |
+				(uint32_t)chosen.red();
+		clips[idx].textColor = abgr;
+		if (timelineBar) timelineBar->clips = clips;
+		syncAllTracksAt(currentPlayheadMs);
+	}
+});
+root->addWidget(gradeDrawer);
+
+class LiveVideoScopeWidget : public QWidget {
+public:
+	explicit LiveVideoScopeWidget(QWidget *parent = nullptr) : QWidget(parent)
+	{
+		setFixedHeight(120);
+		buf = QImage(360, 110, QImage::Format_RGB32);
+		buf.fill(QColor(12, 14, 18));
+	}
+	bool paradeMode = true;
+	QImage buf;
+	void analyze(const QImage &srcImg)
+	{
+		if (srcImg.isNull()) return;
+		const int w = 360, h = 110;
+		buf.fill(QColor(12, 14, 18));
+		QImage sc = srcImg.scaled(w, h, Qt::IgnoreAspectRatio, Qt::FastTransformation).convertToFormat(QImage::Format_RGB32);
+		int third = w / 3;
+		for (int y = 0; y < h; ++y) {
+			const QRgb *row = reinterpret_cast<const QRgb *>(sc.constScanLine(y));
+			for (int x = 0; x < w; ++x) {
+				int r = qRed(row[x]), g = qGreen(row[x]), b = qBlue(row[x]);
+				if (paradeMode) {
+					int xr = x / 3, xg = third + x / 3, xb = 2 * third + x / 3;
+					int yr = h - 1 - (r * (h - 1)) / 255;
+					int yg = h - 1 - (g * (h - 1)) / 255;
+					int yb = h - 1 - (b * (h - 1)) / 255;
+					QRgb cr = buf.pixel(xr, yr); buf.setPixel(xr, yr, qRgb(std::min(255, qRed(cr) + 45), qGreen(cr), qBlue(cr)));
+					QRgb cg = buf.pixel(xg, yg); buf.setPixel(xg, yg, qRgb(qRed(cg), std::min(255, qGreen(cg) + 45), qBlue(cg)));
+					QRgb cb = buf.pixel(xb, yb); buf.setPixel(xb, yb, qRgb(qRed(cb), qGreen(cb), std::min(255, qBlue(cb) + 45)));
+				} else {
+					int luma = (int)(0.2126 * r + 0.7152 * g + 0.0722 * b);
+					int yl = h - 1 - (luma * (h - 1)) / 255;
+					QRgb cl = buf.pixel(x, yl); buf.setPixel(x, yl, qRgb(std::min(255, qRed(cl) + 35), std::min(255, qGreen(cl) + 45), std::min(255, qBlue(cl) + 35)));
+				}
+			}
+		}
+		update();
+	}
+protected:
+	void paintEvent(QPaintEvent *) override
+	{
+		QPainter p(this);
+		p.drawImage(rect(), buf);
+		p.setPen(QColor(65, 72, 85));
+		p.drawRect(rect().adjusted(0, 0, -1, -1));
+		for (int i = 1; i <= 3; ++i)
+			p.drawLine(0, (height() * i) / 4, width(), (height() * i) / 4);
+		p.setPen(QColor(190, 200, 215));
+		p.drawText(8, 16, paradeMode ? "RGB PARADE (100 IRE)" : "LUMA WAVEFORM (100 IRE)");
+	}
+	void mousePressEvent(QMouseEvent *) override { paradeMode = !paradeMode; update(); }
+};
+
+auto *scopeDrawer = new QWidget(this);
+scopeDrawer->setVisible(false);
+auto *scLayout = new QHBoxLayout(scopeDrawer);
+scLayout->setContentsMargins(6, 2, 6, 2);
+auto *liveScope = new LiveVideoScopeWidget(scopeDrawer);
+auto *scopeHint = new QLabel("📊 Realtime Videoscope (Click to toggle: RGB Parade / Waveform)", scopeDrawer);
+scopeHint->setStyleSheet("color: #9ad8ff; font-size: 11px;");
+scLayout->addWidget(liveScope, 1);
+scLayout->addWidget(scopeHint);
+root->addWidget(scopeDrawer);
+
+connect(scopesToggleBtn, &QPushButton::toggled, scopeDrawer, &QWidget::setVisible);
+
+auto *scopeTimer = new QTimer(this);
+scopeTimer->setInterval(120);
+connect(scopeTimer, &QTimer::timeout, this, [this, scopeDrawer, liveScope]() {
+	if (!scopeDrawer->isVisible()) return;
+	if (QWidget *topWin = window()) {
+		QPixmap pm = topWin->grab(QRect(0, 0, topWin->width(), std::max(120, topWin->height() / 2)));
+		liveScope->analyze(pm.toImage());
+	}
+});
+scopeTimer->start();
+
+connect(kfSetEndBtn, &QPushButton::clicked, this, [this, spScale, spPosX, spPosY, spRot, spTiltX, spTiltY]() {
+	int idx = timelineBar ? timelineBar->selectedClip : -1;
+	if (idx < 0 || idx >= clips.size()) return;
+	pushUndo();
+	clips[idx].keyframeAnim = true;
+	clips[idx].endScale = spScale->value();
+	clips[idx].endPosX = spPosX->value();
+	clips[idx].endPosY = spPosY->value();
+	clips[idx].endRotation = spRot->value();
+	clips[idx].endOpacity = clips[idx].opacity;
+	clips[idx].endTiltX = spTiltX->value();
+	clips[idx].endTiltY = spTiltY->value();
+	if (timelineBar) { timelineBar->clips = clips; timelineBar->update(); }
+	refreshList();
+	syncAllTracksAt(currentPlayheadMs);
+	statusLabel->setText("🔑 End Keyframe set! Adjust start Zoom/X/Y/Rot for smooth animation.");
+});
+
+connect(kfClrBtn, &QPushButton::clicked, this, [this]() {
+	int idx = timelineBar ? timelineBar->selectedClip : -1;
+	if (idx < 0 || idx >= clips.size()) return;
+	pushUndo();
+	clips[idx].keyframeAnim = false;
+	if (timelineBar) { timelineBar->clips = clips; timelineBar->update(); }
+	refreshList();
+	syncAllTracksAt(currentPlayheadMs);
+	statusLabel->setText("✖ Keyframe animation cleared.");
+});
+
+connect(colorToggleBtn, &QPushButton::toggled, gradeDrawer, &QWidget::setVisible);
+
+auto applyGradeToSelected = [this, spContrast, spLift, spGamma, spSat, spHue, spScale, spPosX, spPosY, spRot, spSpeed]() {
+	if (isSyncingClipUi)
+		return;
+	int idx = timelineBar ? timelineBar->selectedClip : -1;
+	if (idx < 0 || idx >= clips.size())
+		return;
+	clips[idx].contrast = spContrast->value();
+	clips[idx].brightness = spLift->value();
+	clips[idx].gamma = spGamma->value();
+	clips[idx].saturation = spSat->value();
+	clips[idx].hueShift = spHue->value();
+	clips[idx].scale = spScale->value();
+	clips[idx].posX = spPosX->value();
+	clips[idx].posY = spPosY->value();
+	clips[idx].rotation = spRot->value();
+	clips[idx].speed = spSpeed->value();
+	if (timelineBar)
+		timelineBar->clips = clips;
+	syncAllTracksAt(currentPlayheadMs);
+};
+
+for (auto *sb : {spContrast, spLift, spGamma, spSat, spHue, spScale, spPosX, spPosY, spRot, spSpeed})
+	connect(sb, &QDoubleSpinBox::valueChanged, this, applyGradeToSelected);
+
+connect(lutBtn, &QPushButton::clicked, this, [this]() {
+	int idx = timelineBar ? timelineBar->selectedClip : -1;
+	if (idx < 0 || idx >= clips.size())
+		return;
+	QString lp = QFileDialog::getOpenFileName(this, "Load 3D LUT (.cube)", QString(), "3D LUT (*.cube *.png)");
+	if (!lp.isEmpty()) {
+		pushUndo();
+		clips[idx].lutPath = lp;
+		if (timelineBar) timelineBar->clips = clips;
+		syncAllTracksAt(currentPlayheadMs);
+	}
+});
+
+connect(lutClrBtn, &QPushButton::clicked, this, [this]() {
+	int idx = timelineBar ? timelineBar->selectedClip : -1;
+	if (idx < 0 || idx >= clips.size())
+		return;
+	pushUndo();
+	clips[idx].lutPath.clear();
+	if (timelineBar) timelineBar->clips = clips;
+	syncAllTracksAt(currentPlayheadMs);
+});
+
+auto syncGradeUiFromClip = [this, spContrast, spLift, spGamma, spSat, spHue, spScale, spPosX, spPosY, spRot, spSpeed, spTiltX, spTiltY, spExtrude](int i) {
+	if (i < 0 || i >= clips.size())
+		return;
+	isSyncingClipUi = true;
+	spContrast->setValue(clips[i].contrast);
+	spLift->setValue(clips[i].brightness);
+	spGamma->setValue(clips[i].gamma);
+	spSat->setValue(clips[i].saturation);
+	spHue->setValue(clips[i].hueShift);
+	spScale->setValue(clips[i].scale);
+	spPosX->setValue(clips[i].posX);
+	spPosY->setValue(clips[i].posY);
+	spRot->setValue(clips[i].rotation);
+	spSpeed->setValue(clips[i].speed);
+	spTiltX->setValue(clips[i].tiltX);
+	spTiltY->setValue(clips[i].tiltY);
+	spExtrude->setValue(clips[i].extrudeDepth);
+	isSyncingClipUi = false;
+};
+
+auto oldSelCb = timelineBar->onClipSelected;
+timelineBar->onClipSelected = [oldSelCb, syncGradeUiFromClip](int i) {
+	if (oldSelCb) oldSelCb(i);
+	syncGradeUiFromClip(i);
+};
+
+auto doRazorSplit = [this]() {
+	int sel = timelineBar ? timelineBar->selectedClip : -1;
+	bool didSplit = false;
+	QList<TimelineClip> added;
+	for (int i = 0; i < clips.size(); ++i) {
+		if (sel >= 0 && i != sel)
+			continue;
+		int64_t cStart = clips[i].timelinePosMs;
+		int64_t cDur = std::max<int64_t>(50, clips[i].endMs - clips[i].startMs);
+		if (currentPlayheadMs > cStart + 40 && currentPlayheadMs < cStart + cDur - 40) {
+			if (!didSplit) { pushUndo(); didSplit = true; }
+			int64_t off = currentPlayheadMs - cStart;
+			TimelineClip right = clips[i];
+			right.timelinePosMs = currentPlayheadMs;
+			right.startMs += off;
+			clips[i].endMs = clips[i].startMs + off;
+			added.append(right);
+		}
+	}
+	if (didSplit) {
+		clips.append(added);
+		if (timelineBar) { timelineBar->clips = clips; timelineBar->update(); }
+		refreshList();
+		syncAllTracksAt(currentPlayheadMs);
+		statusLabel->setText("✂ Clip split at playhead.");
+	}
+};
+
+auto doRippleDelete = [this]() {
+	int row = timelineBar && timelineBar->selectedClip >= 0 ? timelineBar->selectedClip : clipList->currentRow();
+	if (row < 0 || row >= clips.size())
+		return;
+	pushUndo();
+	TimelineClip rem = clips[row];
+	int64_t remLen = std::max<int64_t>(50, rem.endMs - rem.startMs);
+	clips.removeAt(row);
+	for (auto &c : clips) {
+		if (c.track == rem.track && c.timelinePosMs >= rem.timelinePosMs + remLen)
+			c.timelinePosMs -= remLen;
+	}
+	if (timelineBar) {
+		timelineBar->clips = clips;
+		timelineBar->selectedClip = std::min(row, (int)clips.size() - 1);
+		timelineBar->update();
+	}
+	refreshList();
+	syncAllTracksAt(currentPlayheadMs);
+	statusLabel->setText("⌫ Ripple deleted clip and closed gap.");
+};
+
+connect(rippleDelBtn, &QPushButton::clicked, this, doRippleDelete);
+
+auto *scSplit = new QShortcut(QKeySequence(Qt::CTRL | Qt::Key_K), this);
+scSplit->setContext(Qt::WidgetWithChildrenShortcut);
+connect(scSplit, &QShortcut::activated, this, doRazorSplit);
+
+auto *scRipple = new QShortcut(QKeySequence(Qt::SHIFT | Qt::Key_Delete), this);
+scRipple->setContext(Qt::WidgetWithChildrenShortcut);
+connect(scRipple, &QShortcut::activated, this, doRippleDelete);
+
+auto *scShuttleK = new QShortcut(QKeySequence(Qt::Key_K), this);
+scShuttleK->setContext(Qt::WidgetWithChildrenShortcut);
+connect(scShuttleK, &QShortcut::activated, this, [this]() {
+	if (textInput && textInput->hasFocus()) return;
+	if (timelinePlaying && playPauseBtn) playPauseBtn->click();
+});
+
+auto *scShuttleL = new QShortcut(QKeySequence(Qt::Key_L), this);
+scShuttleL->setContext(Qt::WidgetWithChildrenShortcut);
+connect(scShuttleL, &QShortcut::activated, this, [this]() {
+	if (textInput && textInput->hasFocus()) return;
+	if (!timelinePlaying && playPauseBtn) playPauseBtn->click();
+	else { timelinePlayMs += 1000; syncAllTracksAt(timelinePlayMs); }
+});
+
+auto *scShuttleJ = new QShortcut(QKeySequence(Qt::Key_J), this);
+scShuttleJ->setContext(Qt::WidgetWithChildrenShortcut);
+connect(scShuttleJ, &QShortcut::activated, this, [this]() {
+	if (textInput && textInput->hasFocus()) return;
+	timelinePlayMs = std::max<int64_t>(0, timelinePlayMs - 1000);
+	syncAllTracksAt(timelinePlayMs);
+});
+
+auto *scStepL = new QShortcut(QKeySequence(Qt::Key_Left), this);
+scStepL->setContext(Qt::WidgetWithChildrenShortcut);
+connect(scStepL, &QShortcut::activated, this, [this]() {
+	if (textInput && textInput->hasFocus()) return;
+	timelinePlayMs = std::max<int64_t>(0, timelinePlayMs - 16);
+	syncAllTracksAt(timelinePlayMs);
+});
+
+auto *scStepR = new QShortcut(QKeySequence(Qt::Key_Right), this);
+scStepR->setContext(Qt::WidgetWithChildrenShortcut);
+connect(scStepR, &QShortcut::activated, this, [this]() {
+	if (textInput && textInput->hasFocus()) return;
+	timelinePlayMs += 16;
+	syncAllTracksAt(timelinePlayMs);
+});
+auto *cutRow = navRow;
+auto *setInBtn = new QPushButton("[In", this);
+setInBtn->setToolTip("Set Clip In-Point");
+auto *setOutBtn = new QPushButton("Out]", this);
+setOutBtn->setToolTip("Set Clip Out-Point");
 trackCombo = new QComboBox(this);
-trackCombo->addItem("Track V1 (Main)", 0);
-trackCombo->addItem("Track V2 (PiP)", 1);
-trackCombo->addItem("Track A1 (Audio)", 2);
-trackCombo->addItem("Track A2 (Voice)", 3);
-trackCombo->addItem("Track V3 (Image)", 5);
+trackCombo->addItem("V1", 0);
+trackCombo->addItem("V2", 1);
+trackCombo->addItem("A1", 2);
+trackCombo->addItem("A2", 3);
+trackCombo->addItem("V3", 5);
+trackCombo->setMaximumWidth(52);
 gainSpin = new QDoubleSpinBox(this);
 gainSpin->setRange(-30.0, 18.0);
 gainSpin->setValue(0.0);
-gainSpin->setSuffix(" dB");
+gainSpin->setSuffix("dB");
+gainSpin->setMaximumWidth(64);
 opacitySpin = new QSpinBox(this);
 opacitySpin->setRange(0, 100);
 opacitySpin->setValue(100);
-opacitySpin->setPrefix("Alpha: ");
+opacitySpin->setPrefix("α");
 opacitySpin->setSuffix("%");
-opacitySpin->setMaximumWidth(105);
+opacitySpin->setMaximumWidth(58);
 connect(opacitySpin, QOverload<int>::of(&QSpinBox::valueChanged), this, [this](int val) {
-	if (isSyncingClipUi)
-		return;
-	int idx = timelineBar->selectedClip >= 0 ? timelineBar->selectedClip : clipList->currentRow();
-	if (idx >= 0 && idx < clips.size()) {
-		pushUndo();
-		clips[idx].opacity = std::clamp(val / 100.0, 0.0, 1.0);
-		syncAllTracksAt(timelinePlayMs);
-		refreshList();
-	}
+        if (isSyncingClipUi)
+                return;
+        int idx = timelineBar->selectedClip >= 0 ? timelineBar->selectedClip : clipList->currentRow();
+        if (idx >= 0 && idx < clips.size()) {
+                pushUndo();
+                clips[idx].opacity = std::clamp(val / 100.0, 0.0, 1.0);
+                syncAllTracksAt(timelinePlayMs);
+                refreshList();
+        }
 });
-auto *addClipBtn = new QPushButton("+ Add", this);
-auto *splitBtn = new QPushButton("✂ Split", this);
-auto *delBtn = new QPushButton("🗑 Remove", this);
-auto *clrBtn = new QPushButton("Clear", this);
-rangeLabel = new QLabel("Start: 00:00.0 → End", this);
+auto *addClipBtn = new QPushButton("+Add", this); addClipBtn->setToolTip("Add Clip");
+auto *splitBtn = new QPushButton("✂", this); splitBtn->setToolTip("Split Clip at Playhead (Ctrl+K)");
+auto *delBtn = new QPushButton("🗑", this); delBtn->setToolTip("Remove Selected Clip (Del)");
+auto *clrBtn = new QPushButton("Clr", this); clrBtn->setToolTip("Clear All Clips");
+rangeLabel = new QLabel("00:00.0 → End", this);
+rangeLabel->setMaximumWidth(115);
+
+colorToggleBtn->setText("🎨3D"); colorToggleBtn->setToolTip("Color Grading, 3D Text, 3D Tilt, Keyframes & Scopes");
+rippleDelBtn->setText("⌫"); rippleDelBtn->setToolTip("Ripple Delete Clip (Shift+Del)");
+auto *filtersBtn = new QPushButton("🎛", this);
+filtersBtn->setToolTip("Open all native OBS Studio Video & Audio Filters for the selected Clip/Source");
+connect(filtersBtn, &QPushButton::clicked, this, [this]() { openStudioTrackFilters(); });
+
+auto *trkZoomInBtn = new QPushButton("↕+", this);
+trkZoomInBtn->setMaximumWidth(26);
+trkZoomInBtn->setToolTip("Increase Timeline Track Height");
+auto *trkZoomOutBtn = new QPushButton("↕-", this);
+trkZoomOutBtn->setMaximumWidth(26);
+trkZoomOutBtn->setToolTip("Decrease Timeline Track Height");
+connect(trkZoomInBtn, &QPushButton::clicked, this, [this]() {
+        if (timelineBar) timelineBar->setMinimumHeight(std::min(720, timelineBar->minimumHeight() + 60));
+});
+connect(trkZoomOutBtn, &QPushButton::clicked, this, [this]() {
+        if (timelineBar) timelineBar->setMinimumHeight(std::max(180, timelineBar->minimumHeight() - 60));
+});
+
+for (QPushButton *cb : {setInBtn, setOutBtn, filtersBtn, colorToggleBtn, rippleDelBtn, trkZoomInBtn, trkZoomOutBtn, addClipBtn, splitBtn, delBtn, clrBtn}) {
+        cb->setMaximumHeight(22);
+        cb->setStyleSheet("padding: 1px 4px;");
+}
+
 cutRow->addWidget(setInBtn);
 cutRow->addWidget(setOutBtn);
 cutRow->addWidget(trackCombo);
 cutRow->addWidget(gainSpin);
-auto *filtersBtn = new QPushButton("🎛 Clip Filters", this);
-filtersBtn->setToolTip("Open all native OBS Studio Video & Audio Filters for the selected Clip/Source");
-connect(filtersBtn, &QPushButton::clicked, this, [this]() { openStudioTrackFilters(); });
 cutRow->addWidget(opacitySpin);
 cutRow->addWidget(filtersBtn);
+cutRow->addWidget(colorToggleBtn);
+cutRow->addWidget(rippleDelBtn);
+cutRow->addWidget(trkZoomInBtn);
+cutRow->addWidget(trkZoomOutBtn);
 cutRow->addWidget(addClipBtn);
 cutRow->addWidget(splitBtn);
 cutRow->addWidget(delBtn);
 cutRow->addWidget(clrBtn);
 
-cutRow->addWidget(rangeLabel, 1);
-root->addLayout(cutRow);
-auto *audRow = new QHBoxLayout();
-const char *tn[6] = {"🔊 V1", "🔊 V2", "🔊 A1", "🔊 A2", "", "🔊 V3"};
+const char *tn[6] = {"🔊V1", "🔊V2", "🔊A1", "🔊A2", "", "🔊V3"};
 for (int t : {0, 1, 2, 3, 5}) {
-trackMuteBtn[t] = new QPushButton(tn[t], this);
-trackMuteBtn[t]->setCheckable(true);
-trackMuteBtn[t]->setMaximumWidth(64);
-connect(trackMuteBtn[t], &QPushButton::toggled, this, [this, t](bool m) {
-trackMuted[t] = m;
-QString lbl = t == 5 ? "V3" : (t < 2 ? QString("V%1").arg(t + 1) : QString("A%1").arg(t - 1));
-trackMuteBtn[t]->setText(m ? QString("🔇 %1").arg(lbl) : QString("🔊 %1").arg(lbl));
-applyLiveAudioLevels();
-});
-audRow->addWidget(trackMuteBtn[t]);
+        trackMuteBtn[t] = new QPushButton(tn[t], this);
+        trackMuteBtn[t]->setCheckable(true);
+        trackMuteBtn[t]->setMaximumWidth(38);
+        trackMuteBtn[t]->setMaximumHeight(22);
+        trackMuteBtn[t]->setStyleSheet("padding: 1px 3px;");
+        connect(trackMuteBtn[t], &QPushButton::toggled, this, [this, t](bool m) {
+                trackMuted[t] = m;
+                QString lbl = t == 5 ? "V3" : (t < 2 ? QString("V%1").arg(t + 1) : QString("A%1").arg(t - 1));
+                trackMuteBtn[t]->setText(m ? QString("🔇%1").arg(lbl) : QString("🔊%1").arg(lbl));
+                applyLiveAudioLevels();
+        });
+        cutRow->addWidget(trackMuteBtn[t]);
 }
 volSlider = new QSlider(Qt::Horizontal, this);
 volSlider->setRange(0, 200);
 volSlider->setValue(100);
+volSlider->setMaximumWidth(64);
 volLabel = new QLabel("100%", this);
+volLabel->setMaximumWidth(38);
+cutRow->addWidget(volSlider);
+cutRow->addWidget(volLabel);
+cutRow->addWidget(rangeLabel, 1);
+/* merged into navRow */
 connect(volSlider, &QSlider::valueChanged, this, [this](int v) {
 volLabel->setText(QString("%1%").arg(v));
 int idx = timelineBar->selectedClip;
@@ -792,10 +1310,7 @@ refreshList();
 }
 applyLiveAudioLevels();
 });
-audRow->addWidget(new QLabel("Audio Vol:", this));
-audRow->addWidget(volSlider, 1);
-audRow->addWidget(volLabel);
-root->addLayout(audRow);
+
 
 auto *txtRow = new QHBoxLayout();
 textInput = new QLineEdit(this);
@@ -806,11 +1321,38 @@ fontSpin = new QSpinBox(this);
 fontSpin->setRange(20, 160);
 fontSpin->setValue(56);
 fontSpin->setSuffix(" px");
+connect(textInput, &QLineEdit::textEdited, this, [this](const QString &tx) {
+int sel = (timelineBar && timelineBar->selectedClip >= 0) ? timelineBar->selectedClip : (clipList ? clipList->currentRow() : -1);
+if (sel >= 0 && sel < clips.size() && clips[sel].track == 4) {
+clips[sel].overlayText = tx;
+refreshList();
+syncAllTracksAt(currentPlayheadMs);
+saveStudioPrefs();
+}
+});
+connect(fontCombo, &QFontComboBox::currentFontChanged, this, [this](const QFont &fn) {
+int sel = (timelineBar && timelineBar->selectedClip >= 0) ? timelineBar->selectedClip : (clipList ? clipList->currentRow() : -1);
+if (sel >= 0 && sel < clips.size() && clips[sel].track == 4) {
+clips[sel].fontFamily = fn.family();
+refreshList();
+syncAllTracksAt(currentPlayheadMs);
+saveStudioPrefs();
+}
+});
+connect(fontSpin, QOverload<int>::of(&QSpinBox::valueChanged), this, [this](int sz) {
+int sel = (timelineBar && timelineBar->selectedClip >= 0) ? timelineBar->selectedClip : (clipList ? clipList->currentRow() : -1);
+if (sel >= 0 && sel < clips.size() && clips[sel].track == 4) {
+clips[sel].fontSize = sz;
+syncAllTracksAt(currentPlayheadMs);
+saveStudioPrefs();
+}
+});
 auto *addTxtBtn = new QPushButton("+ Add T1 Text", this);
 connect(addTxtBtn, &QPushButton::clicked, this, [this]() {
 QString tx = textInput->text().trimmed();
 if (tx.isEmpty())
 return;
+pushUndo();
 int64_t pos = std::max(nextTrackEndMs(4), currentPlayheadMs);
 TimelineClip tc;
 tc.assetIndex = -1;
@@ -822,14 +1364,49 @@ tc.overlayText = tx;
 tc.fontFamily = fontCombo->currentFont().family();
 tc.fontSize = fontSpin->value();
 clips.append(tc);
+if (timelineBar) timelineBar->selectedClip = (int)clips.size() - 1;
 refreshList();
 updateUi();
+syncAllTracksAt(currentPlayheadMs);
+saveStudioPrefs();
+saveProjectAutoBackup();
+});
+txtDepthSpin = new QSpinBox(this);
+txtDepthSpin->setRange(0, 48);
+txtDepthSpin->setValue(18);
+txtDepthSpin->setPrefix("3D: ");
+txtDepthSpin->setSuffix(" px");
+connect(txtDepthSpin, QOverload<int>::of(&QSpinBox::valueChanged), this, [this](int d) {
+        int sel = (timelineBar && timelineBar->selectedClip >= 0) ? timelineBar->selectedClip : (clipList ? clipList->currentRow() : -1);
+        if (sel >= 0 && sel < clips.size() && clips[sel].track == 4) {
+                clips[sel].extrudeDepth = d;
+                syncAllTracksAt(currentPlayheadMs);
+                saveProjectAutoBackup();
+        }
+});
+auto *add3dTxtBtn = new QPushButton("🧊 + Add 3D Text", this);
+connect(add3dTxtBtn, &QPushButton::clicked, this, [this]() {
+        QString tx = textInput->text().trimmed();
+        if (tx.isEmpty()) { tx = "3D TEXT"; textInput->setText(tx); }
+        pushUndo();
+        int64_t pos = std::max(nextTrackEndMs(4), currentPlayheadMs);
+        TimelineClip tc;
+        tc.assetIndex = -1; tc.track = 4; tc.startMs = 0; tc.endMs = 4000; tc.timelinePosMs = pos;
+        tc.overlayText = tx; tc.fontFamily = fontCombo->currentFont().family();
+        tc.fontSize = std::max(64, fontSpin->value());
+        tc.extrudeDepth = std::max(16, txtDepthSpin ? txtDepthSpin->value() : 20);
+        tc.tiltX = -12.0; tc.tiltY = 16.0; tc.posX = 280.0; tc.posY = -360.0;
+        clips.append(tc);
+        if (timelineBar) timelineBar->selectedClip = (int)clips.size() - 1;
+        refreshList(); updateUi(); syncAllTracksAt(currentPlayheadMs); saveStudioPrefs(); saveProjectAutoBackup();
 });
 txtRow->addWidget(new QLabel("T1 Text:", this));
 txtRow->addWidget(textInput, 1);
 txtRow->addWidget(fontCombo);
 txtRow->addWidget(fontSpin);
+txtRow->addWidget(txtDepthSpin);
 txtRow->addWidget(addTxtBtn);
+txtRow->addWidget(add3dTxtBtn);
 root->addLayout(txtRow);
 clipList = new QListWidget(this);
 clipList->setMaximumHeight(64);
@@ -993,6 +1570,7 @@ pollTimer->start();
 }
 ~EncodetronVideoStudioDialog() override
 {
+saveProjectAutoBackup();
 unloadPrivateStudio();
 if (voiceRecProc) {
 voiceRecProc->kill();
@@ -1426,11 +2004,13 @@ void switchToStudioScene()
                                 obs_frontend_set_preview_program_mode(false);
                         g_encodetronStudioScene = privateScene;
                         obs_set_output_source(0, obs_scene_get_source(privateScene));
+			syncAllTracksAt(timelinePlayMs);
                 }
         }
 }
 public:
 bool isStudioOpen = false;
+bool hasInitialReloaded = false;
 bool filterSyncPending = false;
 int64_t currentTimelinePos() const { return timelinePlayMs; }
 OBSSource getAssetFilterHolder(int ai)
@@ -1540,7 +2120,7 @@ void mirrorFiltersToDeck(obs_source_t *dst, obs_source_t *fileHolder, obs_source
 	struct RmCtx { QList<obs_source_t *> toRemove; const QList<DesiredFlt> *des; } rm{{}, &desired};
 	obs_source_enum_filters(dst, [](obs_source_t *, obs_source_t *flt, void *param) {
 		const char *fn = obs_source_get_name(flt);
-		if (!fn || strcmp(fn, "Encodetron Studio Color") == 0 || strcmp(fn, "Encodetron Studio Opacity") == 0)
+		if (!fn || strcmp(fn, "Encodetron Studio Color") == 0 || strcmp(fn, "Encodetron Studio Opacity") == 0 || strcmp(fn, "Encodetron Studio Grade") == 0 || strcmp(fn, "Encodetron Studio LUT") == 0)
 			return;
 		auto *ctx = static_cast<RmCtx *>(param);
 		QString qn = QString::fromUtf8(fn);
@@ -1617,7 +2197,7 @@ void unloadPrivateStudio()
 	if (OBSSourceAutoRelease curMain = obs_frontend_get_current_scene())
 		obs_set_output_source(0, curMain);
 	if (playPauseBtn)
-		playPauseBtn->setText("Play");
+		playPauseBtn->setText("▶");
 	for (int k = 0; k < 6; k++) {
 		if (privateDecks[k]) {
 			obs_source_media_stop(privateDecks[k]);
@@ -1625,9 +2205,8 @@ void unloadPrivateStudio()
 		}
 		auxAssetIdx[k] = -1;
 	}
-	if (privateTextSrc) {
-		privateTextSrc = nullptr;
-	}
+	if (privateText3dShadowSrc) { privateText3dShadowSrc = nullptr; }
+	if (privateTextSrc) { privateTextSrc = nullptr; }
 	assetFilterHolders.clear();
 	clipFilterHolders.clear();
 	for (int k = 0; k < 6; k++) lastMirroredClip[k] = -1;
@@ -1639,28 +2218,28 @@ void unloadPrivateStudio()
 private:
 void applyStudioBrightness(int mode)
 {
-OBSSource src = getDeckSource(0, false);
-if (!src)
-return;
-OBSSourceAutoRelease flt = obs_source_get_filter_by_name(src, "Encodetron Studio Color");
-if (mode <= 0) {
-if (flt)
-obs_source_filter_remove(src, flt);
-return;
-}
-if (!flt) {
-OBSDataAutoRelease st = obs_data_create();
-flt = obs_source_create_private("color_filter", "Encodetron Studio Color", st);
-if (flt)
-obs_source_filter_add(src, flt);
-}
-if (flt) {
-OBSDataAutoRelease st = obs_source_get_settings(flt);
-obs_data_set_double(st, "gamma", mode == 1 ? 0.22 : 0.42);
-obs_data_set_double(st, "brightness", mode == 1 ? 0.06 : 0.12);
-obs_data_set_double(st, "contrast", mode == 1 ? 0.04 : 0.08);
-obs_source_update(flt, st);
-}
+	OBSSource src = getDeckSource(0, false);
+	if (!src)
+		return;
+	OBSSourceAutoRelease flt = obs_source_get_filter_by_name(src, "Encodetron Studio Color");
+	if (mode <= 0) {
+		if (flt)
+			obs_source_filter_remove(src, flt);
+		return;
+	}
+	if (!flt) {
+		OBSDataAutoRelease st = obs_data_create();
+		flt = obs_source_create_private("color_filter_v2", "Encodetron Studio Color", st);
+		if (flt)
+			obs_source_filter_add(src, flt);
+	}
+	if (flt) {
+		OBSDataAutoRelease st = obs_data_create();
+		obs_data_set_double(st, "gamma", mode == 1 ? 0.36 : 0.55);
+		obs_data_set_double(st, "brightness", mode == 1 ? 0.08 : 0.15);
+		obs_data_set_double(st, "contrast", mode == 1 ? 0.06 : 0.10);
+		obs_source_update(flt, st);
+	}
 }
 static QString ensureObsAlphaImagePath(const QString &path)
 {
@@ -2043,13 +2622,8 @@ void loadStudioPrefs()
 QString projectBackupDir() const
 {
 	QString base = QStandardPaths::writableLocation(QStandardPaths::MoviesLocation);
-	if (config_t *cfg = obs_frontend_get_profile_config()) {
-		const char *mode = config_get_string(cfg, "Output", "Mode");
-		bool adv = mode && strcmp(mode, "Advanced") == 0;
-		const char *fp = config_get_string(cfg, adv ? "AdvOut" : "SimpleOutput", adv ? "RecFilePath" : "FilePath");
-		if (fp && *fp)
-			base = QString::fromUtf8(fp);
-	}
+	if (base.isEmpty())
+		base = QDir::homePath() + "/Videos";
 	QString dir = QDir(base).filePath("Encodetron_Projects");
 	QDir().mkpath(dir);
 	return dir;
@@ -2102,9 +2676,52 @@ bool writeProjectEtmFile(const QString &filePath)
 		co["overlayText"] = cl.overlayText;
 		co["fontFamily"] = cl.fontFamily;
 		co["fontSize"] = cl.fontSize;
-		clipArr.append(co);
+		co["contrast"] = cl.contrast;
+		co["brightness"] = cl.brightness;
+		co["saturation"] = cl.saturation;
+		co["gamma"] = cl.gamma;
+		co["hueShift"] = cl.hueShift;
+		co["lutPath"] = cl.lutPath;
+		co["scale"] = cl.scale;
+		co["posX"] = cl.posX;
+		co["posY"] = cl.posY;
+		co["rotation"] = cl.rotation;
+		co["speed"] = cl.speed;
+		co["keyframeAnim"] = cl.keyframeAnim;
+		co["endScale"] = cl.endScale;
+		co["endPosX"] = cl.endPosX;
+		co["endPosY"] = cl.endPosY;
+		co["endRotation"] = cl.endRotation;
+co["endOpacity"] = cl.endOpacity;
+		co["tiltX"] = cl.tiltX;
+		co["tiltY"] = cl.tiltY;
+		co["endTiltX"] = cl.endTiltX;
+		co["endTiltY"] = cl.endTiltY;
+		co["extrudeDepth"] = cl.extrudeDepth;
+		co["textColor"] = (qint64)cl.textColor;
+		
+clipArr.append(co);
 	}
-	root["clips"] = clipArr;
+	if (textInput && !textInput->text().trimmed().isEmpty()) {
+        root["draftOverlayText"] = textInput->text().trimmed();
+        bool hasT4 = false;
+        for (const auto &cl : clips) if (cl.track == 4) { hasT4 = true; break; }
+        if (!hasT4) {
+                QJsonObject tco;
+                tco["assetIndex"] = -1;
+                tco["track"] = 4;
+                tco["startMs"] = 0;
+                tco["endMs"] = 4000;
+                tco["timelinePosMs"] = 0;
+                tco["gainDb"] = 0.0;
+                tco["opacity"] = 1.0;
+                tco["overlayText"] = textInput->text().trimmed();
+                tco["fontFamily"] = fontCombo ? fontCombo->currentFont().family() : "Sans Serif";
+                tco["fontSize"] = fontSpin ? fontSpin->value() : 56;
+                clipArr.append(tco);
+        }
+}
+root["clips"] = clipArr;
 	QFile f(filePath);
 	if (!f.open(QIODevice::WriteOnly | QIODevice::Truncate))
 		return false;
@@ -2171,14 +2788,51 @@ bool loadProjectEtmFile(const QString &filePath, bool silent = false)
 		cl.overlayText = co["overlayText"].toString();
 		cl.fontFamily = co["fontFamily"].toString("Sans Serif");
 		cl.fontSize = co["fontSize"].toInt(56);
-		clips.append(cl);
+		cl.contrast = co["contrast"].toDouble(0.0);
+		cl.brightness = co["brightness"].toDouble(0.0);
+		cl.saturation = co["saturation"].toDouble(0.0);
+		cl.gamma = co["gamma"].toDouble(0.0);
+		cl.hueShift = co["hueShift"].toDouble(0.0);
+		cl.lutPath = co["lutPath"].toString();
+		cl.scale = co["scale"].toDouble(1.0);
+		cl.posX = co["posX"].toDouble(0.0);
+		cl.posY = co["posY"].toDouble(0.0);
+		cl.rotation = co["rotation"].toDouble(0.0);
+		cl.speed = co["speed"].toDouble(1.0);
+cl.keyframeAnim = co["keyframeAnim"].toBool(false);
+cl.endScale = co["endScale"].toDouble(cl.scale);
+cl.endPosX = co["endPosX"].toDouble(cl.posX);
+cl.endPosY = co["endPosY"].toDouble(cl.posY);
+cl.endRotation = co["endRotation"].toDouble(cl.rotation);
+cl.endOpacity = co["endOpacity"].toDouble(cl.opacity);
+cl.tiltX = co["tiltX"].toDouble(0.0);
+cl.tiltY = co["tiltY"].toDouble(0.0);
+cl.endTiltX = co["endTiltX"].toDouble(cl.tiltX);
+cl.endTiltY = co["endTiltY"].toDouble(cl.tiltY);
+cl.extrudeDepth = co["extrudeDepth"].toInt(8);
+cl.textColor = (uint32_t)co["textColor"].toInteger(0xFFFFFFFF);
+
+clips.append(cl);
 	}
 	sbCombo.unblock();
 	int savedActive = root["activeAssetIdx"].toInt(0);
 	int nextActive = (savedActive >= 0 && savedActive < remap.size() && remap[savedActive] >= 0) ? remap[savedActive] : (assets.isEmpty() ? -1 : 0);
 	assetCombo->setCurrentIndex(nextActive);
 	if (nextActive >= 0) selectAssetForPreview(nextActive);
-	else activeAssetIdx = -1;
+else activeAssetIdx = -1;
+bool restoredTxt = false;
+for (int i = 0; i < clips.size(); i++) {
+        if (clips[i].track == 4) {
+                if (textInput) textInput->setText(clips[i].overlayText);
+                if (fontCombo && !clips[i].fontFamily.isEmpty()) fontCombo->setCurrentFont(QFont(clips[i].fontFamily));
+                if (fontSpin && clips[i].fontSize > 0) fontSpin->setValue(clips[i].fontSize);
+                if (timelineBar && clips.size() == 1) timelineBar->selectedClip = i;
+                restoredTxt = true;
+                break;
+        }
+}
+if (!restoredTxt && textInput && root.contains("draftOverlayText"))
+        textInput->setText(root["draftOverlayText"].toString());
 	if (brightnessCombo && root.contains("brightnessIndex")) brightnessCombo->setCurrentIndex(root["brightnessIndex"].toInt(0));
 	if (fadeCombo && root.contains("fadeIndex")) fadeCombo->setCurrentIndex(root["fadeIndex"].toInt(0));
 	if (volSlider && root.contains("masterVolume")) volSlider->setValue(root["masterVolume"].toInt(100));
@@ -2198,9 +2852,11 @@ bool loadProjectEtmFile(const QString &filePath, bool silent = false)
 		if (trackMuteBtn[t]) trackMuteBtn[t]->setChecked(trackMuted[t]);
 	}
 	timelinePlayMs = (int64_t)root["timelinePlayMs"].toInteger(0);
+	currentPlayheadMs = timelinePlayMs;
 	timelinePlaying = false;
 	refreshList();
 	updateUi();
+	syncAllTracksAt(timelinePlayMs);
 	if (!silent)
 		statusLabel->setText(QString("📂 Projekt geladen: %1 (%2 Clip(s))").arg(QFileInfo(filePath).fileName()).arg(clips.size()));
 	return true;
@@ -2215,13 +2871,14 @@ void saveProjectAutoBackup()
 	QString latestPath = QDir(dir).filePath("latest_project.ETM");
 	writeProjectEtmFile(verPath);
 	writeProjectEtmFile(latestPath);
+	if (!activeProjectEtmPath.isEmpty()) writeProjectEtmFile(activeProjectEtmPath);
 	QDir d(dir);
 	QStringList backups = d.entryList({"projectV(*).ETM"}, QDir::Files, QDir::Name);
 	while (backups.size() > 30) {
 		d.remove(backups.takeFirst());
 	}
 }
-void autoReloadLatestProject()
+public: void autoReloadLatestProject()
 {
 	QString dir = projectBackupDir();
 	QString latestPath = QDir(dir).filePath("latest_project.ETM");
@@ -2234,6 +2891,8 @@ void autoReloadLatestProject()
 		isAutoLoading = true;
 		bool ok = loadProjectEtmFile(latestPath, true);
 		isAutoLoading = false;
+		if (ok && latestPath != QDir(dir).filePath("latest_project.ETM"))
+			activeProjectEtmPath = latestPath;
 		if (ok && (!assets.isEmpty() || !clips.isEmpty()))
 			statusLabel->setText(QString("🔄 Auto-Reload: %1 (%2 Clip(s) wiederhergestellt)").arg(QFileInfo(latestPath).fileName()).arg(clips.size()));
 	}
@@ -2249,8 +2908,7 @@ void saveProjectAsDialog()
 		return;
 	if (!dst.endsWith(".ETM", Qt::CaseInsensitive))
 		dst += ".ETM";
-	if (writeProjectEtmFile(dst))
-		statusLabel->setText(QString("💾 Projekt gespeichert: %1").arg(dst));
+	if (writeProjectEtmFile(dst)) { activeProjectEtmPath = dst; statusLabel->setText(QString("💾 Projekt gespeichert: %1").arg(dst)); }
 }
 void loadProjectFromDialog()
 {
@@ -2260,7 +2918,7 @@ void loadProjectFromDialog()
 	if (src.isEmpty())
 		return;
 	isAutoLoading = true;
-	loadProjectEtmFile(src, false);
+	if (loadProjectEtmFile(src, false)) activeProjectEtmPath = src;
 	isAutoLoading = false;
 }
 void copySelectedClip()
@@ -2549,10 +3207,17 @@ if (t == 0 || t == 1 || t == 5) {
                                         }
                                 }
                         }
-                        obs_sceneitem_set_crop(it0, &crop0);
-                        obs_sceneitem_set_rot(it0, rot0);
-                        obs_sceneitem_set_bounds(it0, &bounds0);
-                        obs_sceneitem_set_pos(it0, &pos0);
+                        if (!((QApplication::mouseButtons() & Qt::LeftButton) && !(timelineBar && timelineBar->underMouse()))) {
+
+                        	obs_sceneitem_set_crop(it0, &crop0);
+
+                        	obs_sceneitem_set_rot(it0, rot0);
+
+                        	obs_sceneitem_set_bounds(it0, &bounds0);
+
+                        	obs_sceneitem_set_pos(it0, &pos0);
+
+                        }
                 }
         }
         if (t == 0 && privateScene) {
@@ -2617,6 +3282,126 @@ if (t == 0 || t == 1 || t == 5) {
 			obs_source_update(opFlt, fst);
 		}
 	}
+	const auto &gc = clips[hit];
+	bool hasGrade = (std::abs(gc.contrast) > 0.001 || std::abs(gc.brightness) > 0.001 || std::abs(gc.saturation) > 0.001 || std::abs(gc.gamma) > 0.001 || std::abs(gc.hueShift) > 0.001);
+	OBSSourceAutoRelease grdFlt = obs_source_get_filter_by_name(st, "Encodetron Studio Grade");
+	if (!hasGrade) {
+		if (grdFlt)
+			obs_source_filter_remove(st, grdFlt);
+	} else {
+		if (!grdFlt) {
+			OBSDataAutoRelease gst = obs_data_create();
+			grdFlt = obs_source_create_private("color_filter_v2", "Encodetron Studio Grade", gst);
+			if (grdFlt)
+				obs_source_filter_add(st, grdFlt);
+		}
+		if (grdFlt) {
+			OBSDataAutoRelease gst = obs_data_create();
+			obs_data_set_double(gst, "contrast", gc.contrast);
+			obs_data_set_double(gst, "brightness", gc.brightness);
+			obs_data_set_double(gst, "saturation", gc.saturation);
+			obs_data_set_double(gst, "gamma", gc.gamma);
+obs_data_set_double(gst, "hue_shift", gc.hueShift);
+obs_source_update(grdFlt, gst);
+}
+}
+OBSSourceAutoRelease lutFlt = obs_source_get_filter_by_name(st, "Encodetron Studio LUT");
+if (gc.lutPath.isEmpty()) {
+if (lutFlt)
+obs_source_filter_remove(st, lutFlt);
+} else {
+if (!lutFlt) {
+OBSDataAutoRelease lst = obs_data_create();
+lutFlt = obs_source_create_private("clut_filter", "Encodetron Studio LUT", lst);
+if (lutFlt)
+obs_source_filter_add(st, lutFlt);
+}
+if (lutFlt) {
+OBSDataAutoRelease lst = obs_data_create();
+obs_data_set_string(lst, "image_path", gc.lutPath.toUtf8().constData());
+obs_source_update(lutFlt, lst);
+}
+}
+if (privateScene) {
+		if (obs_sceneitem_t *trIt = obs_scene_find_source(privateScene, deckSourceName(t))) {
+			double curScale = gc.scale;
+			double curX = gc.posX;
+			double curY = gc.posY;
+			double curRot = gc.rotation;
+			if (gc.keyframeAnim) {
+				const int64_t kfStart = gc.timelinePosMs;
+				const int64_t kfDur = std::max<int64_t>(50, gc.endMs - gc.startMs);
+				double u = std::clamp((double)(curMs - kfStart) / (double)kfDur, 0.0, 1.0);
+				double smooth = u * u * (3.0 - 2.0 * u);
+				curScale = gc.scale + (gc.endScale - gc.scale) * smooth;
+				curX = gc.posX + (gc.endPosX - gc.posX) * smooth;
+				curY = gc.posY + (gc.endPosY - gc.posY) * smooth;
+				curRot = gc.rotation + (gc.endRotation - gc.rotation) * smooth;
+			}
+			double curTiltX = gc.tiltX;
+			double curTiltY = gc.tiltY;
+			if (gc.keyframeAnim) {
+				const int64_t kfStart = gc.timelinePosMs;
+				const int64_t kfDur = std::max<int64_t>(50, gc.endMs - gc.startMs);
+				double u = std::clamp((double)(curMs - kfStart) / (double)kfDur, 0.0, 1.0);
+				double smooth = u * u * (3.0 - 2.0 * u);
+				curTiltX = gc.tiltX + (gc.endTiltX - gc.tiltX) * smooth;
+				curTiltY = gc.tiltY + (gc.endTiltY - gc.tiltY) * smooth;
+			}
+			vec2 sc;
+			vec2_set(&sc, (float)curScale, (float)curScale);
+			obs_sceneitem_set_scale(trIt, &sc);
+			if (OBSSource deckSrc = obs_sceneitem_get_source(trIt)) {
+				OBSSourceAutoRelease tf = obs_source_get_filter_by_name(deckSrc, "Encodetron 3D Tilt");
+				if (std::abs(curTiltX) > 0.01 || std::abs(curTiltY) > 0.01) {
+					if (!tf) {
+						OBSDataAutoRelease ts = obs_data_create();
+						tf = obs_source_create_private("encodetron_3d_tilt_filter", "Encodetron 3D Tilt", ts);
+						if (tf) obs_source_filter_add(deckSrc, tf);
+					}
+					if (tf) {
+						OBSDataAutoRelease ts = obs_data_create();
+						obs_data_set_double(ts, "tilt_x", curTiltX);
+						obs_data_set_double(ts, "tilt_y", curTiltY);
+						obs_data_set_double(ts, "fov", 2.2);
+						obs_source_update(tf, ts);
+					}
+				} else if (tf) {
+					obs_source_filter_remove(deckSrc, tf);
+				}
+			}
+			if ((QApplication::mouseButtons() & Qt::LeftButton) && !(timelineBar && timelineBar->underMouse())) {
+
+				vec2 draggedPos;
+
+				obs_sceneitem_get_pos(trIt, &draggedPos);
+
+				clips[hit].posX = draggedPos.x;
+
+				clips[hit].posY = draggedPos.y;
+
+
+
+			} else {
+
+				vec2 ps;
+
+				vec2_set(&ps, (float)curX, (float)curY);
+
+				obs_sceneitem_set_pos(trIt, &ps);
+
+			}
+			obs_sceneitem_set_rot(trIt, (float)curRot);
+		}
+	}
+if (std::abs(gc.speed - 1.0) > 0.01) {
+OBSDataAutoRelease mst = obs_source_get_settings(st);
+int spdPct = (int)std::lround(gc.speed * 100.0);
+if (obs_data_get_int(mst, "speed_percent") != spdPct) {
+obs_data_set_int(mst, "speed_percent", spdPct);
+obs_source_update(st, mst);
+}
+}
 }
 }
 int hitT = -1;
@@ -2626,34 +3411,191 @@ curMs < clips[i].timelinePosMs + (clips[i].endMs - clips[i].startMs)) {
 hitT = i;
 break;
 }
+if (privateScene && hitT >= 0) {
+        for (int L = 15; L >= 0; L--) {
+                char lname[64];
+                snprintf(lname, sizeof(lname), "Encodetron Studio Text 3D L%d", L);
+                if (!privateText3dLayers[L]) {
+                        OBSDataAutoRelease stL = obs_data_create();
+                        OBSSourceAutoRelease cL = obs_source_create_private("text_ft2_source_v2", lname, stL);
+                        if (cL) {
+                                obs_scene_add(privateScene, cL);
+                                privateText3dLayers[L] = cL.Get();
+                        }
+                } else if (!obs_scene_find_source(privateScene, lname)) {
+                        obs_scene_add(privateScene, privateText3dLayers[L]);
+                }
+        }
+}
+if (privateTextSrc && privateScene && hitT >= 0 && !obs_scene_find_source(privateScene, "Encodetron Studio Text")) {
+        obs_scene_add(privateScene, privateTextSrc);
+}
 if (!privateTextSrc && hitT >= 0) {
-	if (!privateScene)
-		privateScene = obs_scene_create_private("Encodetron Studio Private");
-	OBSDataAutoRelease st = obs_data_create();
-	OBSSourceAutoRelease created = obs_source_create_private("text_ft2_source_v2", "Encodetron Studio Text", st);
-	if (created) {
-		obs_sceneitem_t *it = obs_scene_add(privateScene, created);
-		vec2 p;
-		vec2_set(&p, 120.0f, 820.0f);
-		obs_sceneitem_set_pos(it, &p);
-		obs_sceneitem_set_order(it, OBS_ORDER_MOVE_TOP);
-		privateTextSrc = created.Get();
-	}
+        if (!privateScene)
+                privateScene = obs_scene_create_private("Encodetron Studio Private");
+        for (int L = 15; L >= 0; L--) {
+                char lname[64];
+                snprintf(lname, sizeof(lname), "Encodetron Studio Text 3D L%d", L);
+                if (!privateText3dLayers[L]) {
+                        OBSDataAutoRelease stL = obs_data_create();
+                        OBSSourceAutoRelease cL = obs_source_create_private("text_ft2_source_v2", lname, stL);
+                        if (cL) {
+                                obs_scene_add(privateScene, cL);
+                                privateText3dLayers[L] = cL.Get();
+                        }
+                }
+        }
+        OBSDataAutoRelease st = obs_data_create();
+        OBSSourceAutoRelease created = obs_source_create_private("text_ft2_source_v2", "Encodetron Studio Text", st);
+        if (created) {
+                obs_sceneitem_t *it = obs_scene_add(privateScene, created);
+                vec2 p;
+                vec2_set(&p, 120.0f, 820.0f);
+                obs_sceneitem_set_pos(it, &p);
+                obs_sceneitem_set_order(it, OBS_ORDER_MOVE_TOP);
+                privateTextSrc = created.Get();
+        }
 }
 OBSSource ts = privateTextSrc;
 if (ts) {
-OBSDataAutoRelease st = obs_source_get_settings(ts);
-obs_data_set_string(st, "text", hitT >= 0 ? clips[hitT].overlayText.toUtf8().constData() : "");
-if (hitT >= 0) {
-OBSDataAutoRelease fo = obs_data_create();
-obs_data_set_string(fo, "face", clips[hitT].fontFamily.toUtf8().constData());
-obs_data_set_int(fo, "size", clips[hitT].fontSize);
-obs_data_set_int(st, "opacity", (int)std::lround(std::clamp(clips[hitT].opacity, 0.0, 1.0) * 100.0));
-obs_data_set_obj(st, "font", fo);
+        OBSDataAutoRelease st = obs_source_get_settings(ts);
+        obs_data_set_string(st, "text", hitT >= 0 ? clips[hitT].overlayText.toUtf8().constData() : "");
+        if (hitT >= 0) {
+                const auto &tc = clips[hitT];
+                uint32_t cBase = tc.textColor;
+                int r0 = cBase & 0xFF, g0 = (cBase >> 8) & 0xFF, b0 = (cBase >> 16) & 0xFF;
+                uint32_t cTop = 0xFF000000u | (std::min(255, b0 + 52) << 16) | (std::min(255, g0 + 52) << 8) | std::min(255, r0 + 52);
+                OBSDataAutoRelease fo = obs_data_create();
+                obs_data_set_string(fo, "face", tc.fontFamily.toUtf8().constData());
+                obs_data_set_int(fo, "size", tc.fontSize);
+                obs_data_set_int(st, "opacity", (int)std::lround(std::clamp(tc.opacity, 0.0, 1.0) * 100.0));
+                obs_data_set_int(st, "color1", cTop);
+                obs_data_set_int(st, "color2", cBase);
+                obs_data_set_bool(st, "outline", false);
+                obs_data_set_obj(st, "font", fo);
+
+                double curScale = tc.scale, curX = 120.0 + tc.posX, curY = 820.0 + tc.posY;
+                double curRot = tc.rotation, curTX = tc.tiltX, curTY = tc.tiltY;
+                if (tc.keyframeAnim) {
+                        const int64_t kfStart = tc.timelinePosMs;
+                        const int64_t kfDur = std::max<int64_t>(50, tc.endMs - tc.startMs);
+                        double u = std::clamp((double)(curMs - kfStart) / (double)kfDur, 0.0, 1.0);
+                        double smooth = u * u * (3.0 - 2.0 * u);
+                        curScale = tc.scale + (tc.endScale - tc.scale) * smooth;
+                        curX = 120.0 + tc.posX + (tc.endPosX - tc.posX) * smooth;
+                        curY = 820.0 + tc.posY + (tc.endPosY - tc.posY) * smooth;
+                        curRot = tc.rotation + (tc.endRotation - tc.rotation) * smooth;
+                        curTX = tc.tiltX + (tc.endTiltX - tc.tiltX) * smooth;
+                        curTY = tc.tiltY + (tc.endTiltY - tc.tiltY) * smooth;
+                }
+                const double deg2rad = 3.14159265358979323846 / 180.0;
+                double sx = curScale * std::max(0.08, std::cos(curTY * deg2rad));
+                double sy = curScale * std::max(0.08, std::cos(curTX * deg2rad));
+
+                if (privateScene) {
+                        if (obs_sceneitem_t *txtIt = obs_scene_find_source(privateScene, "Encodetron Studio Text")) {
+                                if ((QApplication::mouseButtons() & Qt::LeftButton) && !(timelineBar && timelineBar->underMouse())) {
+                                        vec2 dragP;
+                                        obs_sceneitem_get_pos(txtIt, &dragP);
+                                        curX = dragP.x;
+                                        curY = dragP.y;
+                                        clips[hitT].posX = dragP.x - 120.0;
+                                        clips[hitT].posY = dragP.y - 820.0;
+                                } else {
+                                        vec2 p; vec2_set(&p, (float)curX, (float)curY);
+                                        vec2 s; vec2_set(&s, (float)sx, (float)sy);
+                                        obs_sceneitem_set_pos(txtIt, &p);
+                                        obs_sceneitem_set_scale(txtIt, &s);
+                                        obs_sceneitem_set_rot(txtIt, (float)curRot);
+                                        obs_sceneitem_set_order(txtIt, OBS_ORDER_MOVE_TOP);
+                                }
+                        }
+                        {
+                                OBSSourceAutoRelease tf = obs_source_get_filter_by_name(ts, "Encodetron 3D Tilt");
+                                if (std::abs(curTX) > 0.01 || std::abs(curTY) > 0.01) {
+                                        if (!tf) {
+                                                OBSDataAutoRelease tfd = obs_data_create();
+                                                tf = obs_source_create_private("encodetron_3d_tilt_filter", "Encodetron 3D Tilt", tfd);
+                                                if (tf) obs_source_filter_add(ts, tf);
+                                        }
+                                        if (tf) {
+                                                OBSDataAutoRelease tfd = obs_data_create();
+                                                obs_data_set_double(tfd, "tilt_x", curTX);
+                                                obs_data_set_double(tfd, "tilt_y", curTY);
+                                                obs_data_set_double(tfd, "fov", 2.2);
+                                                obs_source_update(tf, tfd);
+                                        }
+                                } else if (tf) {
+                                        obs_source_filter_remove(ts, tf);
+                                }
+                        }
+                        float depth = (float)tc.extrudeDepth;
+float dirX = 0.48f + (float)std::sin(curTY * deg2rad) * 1.15f;
+float dirY = 0.54f + (float)std::sin(curTX * deg2rad) * 1.15f;
+for (int L = 15; L >= 0; L--) {
+        OBSSource lSrc = privateText3dLayers[L];
+        if (!lSrc) continue;
+        bool activeLayer = (depth > 0.0f);
+        obs_source_set_enabled(lSrc, activeLayer);
+        if (!activeLayer) continue;
+        float frac = (float)(L + 1) / 16.0f;
+        float shade = 0.14f + 0.50f * (1.0f - frac);
+        uint32_t sideCol = 0xFF000000u |
+                ((uint32_t)std::clamp((int)(b0 * shade), 10, 255) << 16) |
+                ((uint32_t)std::clamp((int)(g0 * shade), 10, 255) << 8) |
+                (uint32_t)std::clamp((int)(r0 * shade), 10, 255);
+        OBSDataAutoRelease lSt = obs_source_get_settings(lSrc);
+        obs_data_set_string(lSt, "text", tc.overlayText.toUtf8().constData());
+        OBSDataAutoRelease lFo = obs_data_create();
+        obs_data_set_string(lFo, "face", tc.fontFamily.toUtf8().constData());
+        obs_data_set_int(lFo, "size", tc.fontSize);
+        obs_data_set_int(lSt, "opacity", (int)std::lround(std::clamp(tc.opacity, 0.0, 1.0) * 100.0));
+        obs_data_set_int(lSt, "color1", sideCol);
+        obs_data_set_int(lSt, "color2", sideCol);
+        obs_data_set_bool(lSt, "outline", false);
+        obs_data_set_obj(lSt, "font", lFo);
+        obs_source_update(lSrc, lSt);
+
+        OBSSourceAutoRelease ltf = obs_source_get_filter_by_name(lSrc, "Encodetron 3D Tilt");
+        if (std::abs(curTX) > 0.01 || std::abs(curTY) > 0.01) {
+                if (!ltf) {
+                        OBSDataAutoRelease ltfd = obs_data_create();
+                        ltf = obs_source_create_private("encodetron_3d_tilt_filter", "Encodetron 3D Tilt", ltfd);
+                        if (ltf) obs_source_filter_add(lSrc, ltf);
+                }
+                if (ltf) {
+                        OBSDataAutoRelease ltfd = obs_data_create();
+                        obs_data_set_double(ltfd, "tilt_x", curTX);
+                        obs_data_set_double(ltfd, "tilt_y", curTY);
+                        obs_data_set_double(ltfd, "fov", 2.2);
+                        obs_source_update(ltf, ltfd);
+                }
+        } else if (ltf) {
+                obs_source_filter_remove(lSrc, ltf);
+        }
+
+        char lname[64];
+        snprintf(lname, sizeof(lname), "Encodetron Studio Text 3D L%d", L);
+        if (obs_sceneitem_t *lIt = obs_scene_find_source(privateScene, lname)) {
+                vec2 lp; vec2_set(&lp, (float)curX + depth * frac * dirX, (float)curY + depth * frac * dirY);
+                vec2 ls; vec2_set(&ls, (float)sx, (float)sy);
+                obs_sceneitem_set_pos(lIt, &lp);
+                obs_sceneitem_set_scale(lIt, &ls);
+                obs_sceneitem_set_rot(lIt, (float)curRot);
+                obs_sceneitem_set_order(lIt, OBS_ORDER_MOVE_TOP);
+        }
+}
+if (obs_sceneitem_t *topTxtIt = obs_scene_find_source(privateScene, "Encodetron Studio Text"))
+        obs_sceneitem_set_order(topTxtIt, OBS_ORDER_MOVE_TOP);
+}
 }
 obs_source_update(ts, st);
 if (hitT >= 0 && lastMirroredClip[4] != hitT) { lastMirroredClip[4] = hitT; mirrorFiltersToDeck(ts, nullptr, getClipFilterHolder(hitT)); }
 obs_source_set_enabled(ts, hitT >= 0);
+if (hitT < 0) {
+for (int L = 0; L < 16; L++)
+if (privateText3dLayers[L]) obs_source_set_enabled(privateText3dLayers[L], false);
+}
 }
 }
 void refreshList()
@@ -2803,17 +3745,47 @@ if (v1Clips.isEmpty() || nextIn == 0) {
 	return;
 }
 QStringList fc;
+int expBd = bitDepthCombo ? bitDepthCombo->currentData().toInt() : 8;
+int brMode = brightnessCombo ? brightnessCombo->currentIndex() : 0;
+bool srcIsHdr = false;
+bool srcIsBt2020Sdr = false;
+QString srcTrc = "bt2020-12";
 for (qsizetype i = 0; i < v1Clips.size(); i++) {
 int v1Idx = -1; for (int k = 0; k < clips.size(); k++) if (clips[k].track == 0 && clips[k].timelinePosMs == v1Clips[i].timelinePosMs && clips[k].startMs == v1Clips[i].startMs) { v1Idx = k; break; }
 const auto &c = v1Clips[i];
-fc << QString("[%1:v]trim=start=%2:end=%3,setpts=PTS-STARTPTS,scale=%4:%5:force_original_aspect_ratio=decrease,pad=%4:%5:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=60,format=yuv420p%6[v1_%7]")
+
+if (!v1Clips.isEmpty() && v1Clips[0].assetIndex >= 0 && v1Clips[0].assetIndex < assets.size()) {
+	QProcess prb;
+	prb.start("ffprobe", {"-v", "error", "-select_streams", "v:0", "-show_entries", "stream=color_space,color_transfer,color_primaries", "-of", "default=noprint_wrappers=1", assets[v1Clips[0].assetIndex].path});
+	if (prb.waitForFinished(2000)) {
+		QString outP = QString::fromUtf8(prb.readAllStandardOutput()).toLower();
+		if (outP.contains("smpte2084") || outP.contains("arib-std-b67")) {
+			srcIsHdr = true;
+			srcTrc = outP.contains("arib-std-b67") ? "arib-std-b67" : "smpte2084";
+		} else if (outP.contains("bt2020")) {
+			srcIsBt2020Sdr = true;
+			srcTrc = outP.contains("bt2020-10") ? "bt2020-10" : "bt2020-12";
+		}
+	}
+}
+QString pipeFmt = (expBd > 8) ? "yuv444p16le" : "yuv420p";
+QString hdrToneVf;
+if (srcIsHdr && (brMode > 0 || expBd == 8)) {
+	hdrToneVf = ",colorspace=all=bt709:iall=bt2020:fast=1";
+} else if (srcIsBt2020Sdr && (brMode > 0 || expBd == 8)) {
+	hdrToneVf = ",colorspace=all=bt709:iall=bt2020:fast=1";
+}
+QString scaleMatrix = (srcIsBt2020Sdr && brMode == 0) ? ":in_color_matrix=bt2020:out_color_matrix=bt2020:in_range=auto:out_range=auto" : ":in_range=auto:out_range=auto";
+fc << QString("[%1:v]trim=start=%2:end=%3,setpts=PTS-STARTPTS,scale=%4:%5:force_original_aspect_ratio=decrease" + scaleMatrix + ",pad=%4:%5:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=60%8,format=%9%6[v1_%7]")
 .arg(c.assetIndex)
 .arg(c.startMs / 1000.0, 0, 'f', 3)
 .arg(c.endMs / 1000.0, 0, 'f', 3)
 .arg(outW)
 .arg(outH)
 .arg(eqFilter)
-.arg(i);
+.arg(i)
+.arg(hdrToneVf)
+.arg(pipeFmt);
 }
 int fadeMs = fadeCombo->currentData().toInt();
 QString transType = transTypeCombo ? transTypeCombo->currentData().toString() : "fade";
@@ -2921,6 +3893,56 @@ QString nx = QString("[v3o_%1]").arg(i);
 fc << QString("%1[v3s_%2]overlay=%6:format=auto:enable='between(t,%3,%4)'%5").arg(curVideoOut).arg(i).arg(stTl, 0, 'f', 3).arg(enTl, 0, 'f', 3).arg(nx).arg(imgOvPos);
 curVideoOut = nx;
 }
+for (qsizetype ti = 0; ti < txtClips.size(); ti++) {
+const auto &tc = txtClips[ti];
+if (tc.overlayText.trimmed().isEmpty()) continue;
+QImage txtImg(outW, outH, QImage::Format_ARGB32_Premultiplied);
+txtImg.fill(Qt::transparent);
+{
+QPainter tp(&txtImg);
+tp.setRenderHint(QPainter::Antialiasing, true);
+tp.setRenderHint(QPainter::TextAntialiasing, true);
+QFont tf(tc.fontFamily, tc.fontSize, QFont::Bold);
+tp.setFont(tf);
+const double deg2rad = 3.14159265358979323846 / 180.0;
+double sx = tc.scale * std::max(0.08, std::cos(tc.tiltY * deg2rad));
+double sy = tc.scale * std::max(0.08, std::cos(tc.tiltX * deg2rad));
+double px = (120.0 + tc.posX) * ((double)outW / 1920.0);
+double py = (820.0 + tc.posY + tc.fontSize) * ((double)outH / 1080.0);
+tp.translate(px, py);
+tp.rotate(tc.rotation);
+tp.scale(sx * ((double)outW / 1920.0), sy * ((double)outH / 1080.0));
+uint32_t cBase = tc.textColor;
+int r0 = cBase & 0xFF, g0 = (cBase >> 8) & 0xFF, b0 = (cBase >> 16) & 0xFF;
+int alpha = (int)std::lround(std::clamp(tc.opacity, 0.0, 1.0) * 255.0);
+int steps = std::max(0, tc.extrudeDepth * 2);
+double dirX = 0.65 + std::sin(tc.tiltY * deg2rad) * 1.85;
+double dirY = 0.72 + std::sin(tc.tiltX * deg2rad) * 1.85;
+for (int s = steps; s >= 1; s--) {
+double frac = (double)s / std::max(1, steps);
+double shade = 0.15 + 0.48 * (1.0 - frac);
+tp.setPen(QColor(std::clamp((int)(r0 * shade), 8, 255),
+std::clamp((int)(g0 * shade), 8, 255),
+std::clamp((int)(b0 * shade), 8, 255), alpha));
+tp.drawText(QPointF(s * 0.5 * dirX, s * 0.5 * dirY), tc.overlayText);
+}
+QLinearGradient fg(0, -tc.fontSize, 0, 8);
+fg.setColorAt(0.0, QColor(std::min(255, r0 + 52), std::min(255, g0 + 52), std::min(255, b0 + 52), alpha));
+fg.setColorAt(1.0, QColor(r0, g0, b0, alpha));
+tp.setPen(QPen(QBrush(fg), 1.0));
+tp.drawText(QPointF(0, 0), tc.overlayText);
+}
+QString pngPath = QDir::temp().filePath(QString("encodetron_3dtxt%1_%2.png").arg(QCoreApplication::applicationPid()).arg(ti));
+txtImg.save(pngPath, "PNG");
+int inIdx = (int)args.count("-i");
+args << "-loop" << "1" << "-i" << pngPath;
+double stTl = tc.timelinePosMs / 1000.0;
+double enTl = stTl + std::max(0.1, (tc.endMs - tc.startMs) / 1000.0);
+QString nx = QString("[vtxt_%1]").arg(ti);
+fc << QString("%1[%2:v]format=rgba,overlay=0:0:format=auto:enable='between(t,%3,%4)':shortest=1%5")
+.arg(curVideoOut).arg(inIdx).arg(stTl, 0, 'f', 3).arg(enTl, 0, 'f', 3).arg(nx);
+curVideoOut = nx;
+}
 if (vCodecCombo && vCodecCombo->currentData().toString().endsWith("_vulkan")) {
 	int bdTmp = bitDepthCombo ? bitDepthCombo->currentData().toInt() : 8;
 	fc << QString("%1format=%2,hwupload[vout]").arg(curVideoOut).arg(bdTmp >= 10 ? "p010le" : "nv12");
@@ -2970,6 +3992,23 @@ if (vcodec == "libvvenc") {
 }
 if (vcodec != "dnxhd" && !vcodec.endsWith("_vulkan"))
 	vEncArgs << "-pix_fmt" << pixFmt;
+if (srcIsHdr && !(brMode > 0 || expBd == 8)) {
+        vEncArgs << "-color_primaries" << "bt2020" << "-color_trc" << srcTrc << "-colorspace" << "bt2020nc";
+} else if (srcIsBt2020Sdr && brMode == 0 && expBd > 8) {
+        vEncArgs << "-color_primaries" << "bt2020" << "-color_trc" << srcTrc << "-colorspace" << "bt2020nc";
+}
+bool srcIsFullRange = false;
+if (!v1Clips.isEmpty() && v1Clips[0].assetIndex >= 0 && v1Clips[0].assetIndex < assets.size()) {
+	QProcess prR;
+	prR.start("ffprobe", {"-v", "error", "-select_streams", "v:0", "-show_entries", "stream=color_range,pix_fmt", "-of", "default=noprint_wrappers=1", assets[v1Clips[0].assetIndex].path});
+	if (prR.waitForFinished(1500)) {
+		QString rOut = QString::fromUtf8(prR.readAllStandardOutput()).toLower();
+		if (rOut.contains("color_range=pc") || rOut.contains("yuvj"))
+			srcIsFullRange = true;
+	}
+}
+if (srcIsFullRange)
+	vEncArgs << "-color_range" << "pc";
 QString selRc = rateCtrlCombo ? rateCtrlCombo->currentData().toString() : "auto";
 int selVal = rateValSpin ? rateValSpin->value() : 18;
 if (selRc != "auto") {
@@ -3036,11 +4075,20 @@ if (vcodec.endsWith("_nvenc")) {
 if (customFfmpegInput && !customFfmpegInput->text().trimmed().isEmpty()) {
 	vEncArgs << QProcess::splitCommand(customFfmpegInput->text().trimmed());
 }
-args << "-filter_complex" << fc.join(";") << "-map" << "[vout]" << "-map" << "[aout]" << vEncArgs << "-c:a" << acodec << ((acodec == "flac" || acodec == "alac" || acodec.startsWith("pcm_")) ? QStringList() : QStringList{"-b:a", QString("%1k").arg(audBitrate)}) << "-strict" << "-2" << lastExportPath;
+args << "-filter_complex" << fc.join(";") << "-map" << "[vout]" << "-map" << "[aout]" << vEncArgs << "-c:a" << acodec << ((acodec == "flac" || acodec == "alac" || acodec.startsWith("pcm_")) ? QStringList() : QStringList{"-b:a", QString("%1k").arg(audBitrate)}) << "-strict" << "-2";
+QString finalUsbTarget;
+QString renderOutPath = lastExportPath;
+if (lastExportPath.startsWith("/run/media/") || lastExportPath.startsWith("/media/")) {
+        finalUsbTarget = lastExportPath;
+        QString ext = QFileInfo(lastExportPath).suffix();
+        renderOutPath = QString("%1/encodetron_stage_%2.%3").arg(QDir::tempPath(), QString::number(QDateTime::currentMSecsSinceEpoch()), ext.isEmpty() ? "mp4" : ext);
+}
+args << renderOutPath;
 exportProc = new QProcess(this);
 { QProcessEnvironment env = QProcessEnvironment::systemEnvironment(); env.insert("LD_LIBRARY_PATH", QCoreApplication::applicationDirPath() + "/../lib:/opt/encodetron/lib:" + env.value("LD_LIBRARY_PATH")); env.remove("LD_PRELOAD"); exportProc->setProcessEnvironment(env); }
 exportBtn->setEnabled(false);
 stopBtn->setEnabled(true);
+setRenderUiLocked(true);
 progressBar->setValue(0);
 connect(exportProc, &QProcess::readyReadStandardOutput, this, [this]() {
 if (!exportProc)
@@ -3052,7 +4100,7 @@ progressBar->setValue((int)std::clamp((us * 100) / expectedExportUs, (int64_t)0,
 }
 }
 });
-connect(exportProc, &QProcess::finished, this, [this](int exitCode, QProcess::ExitStatus status) {
+connect(exportProc, &QProcess::finished, this, [this, finalUsbTarget, renderOutPath](int exitCode, QProcess::ExitStatus status) {
 QString errText; { QFile lf("/tmp/encodetron_export.log"); if (lf.open(QIODevice::ReadOnly)) errText = QString::fromUtf8(lf.readAll()).trimmed(); } if (errText.isEmpty() && exportProc) errText = exportProc->errorString();
 if (exportProc) {
 exportProc->deleteLater();
@@ -3060,9 +4108,25 @@ exportProc = nullptr;
 }
 exportBtn->setEnabled(true);
 stopBtn->setEnabled(false);
+setRenderUiLocked(false);
 if (!exportAborted && status == QProcess::NormalExit && exitCode == 0) {
 progressBar->setValue(100);
-statusLabel->setText(QString("⚡ Multi-Track Export complete! Saved: %1").arg(lastExportPath));
+if (!finalUsbTarget.isEmpty() && QFileInfo::exists(renderOutPath)) {
+        qint64 sz = QFileInfo(renderOutPath).size();
+        if (sz >= 4294967290LL) {
+                statusLabel->setText(QString("⚠ File > 4GB (FAT32 limit), saved on SSD: %1").arg(renderOutPath));
+        } else {
+                QFile::remove(finalUsbTarget);
+                if (QFile::copy(renderOutPath, finalUsbTarget)) {
+                        QFile::remove(renderOutPath);
+                        statusLabel->setText(QString("⚡ Exported to USB: %1").arg(finalUsbTarget));
+                } else {
+                        statusLabel->setText(QString("⚠ USB copy failed, saved on SSD: %1").arg(renderOutPath));
+                }
+        }
+} else {
+        statusLabel->setText(QString("⚡ Multi-Track Export complete! Saved: %1").arg(lastExportPath));
+}
 } else {
 progressBar->setValue(0);
 statusLabel->setText(exportAborted ? "Export aborted." : QString("Export error: %1").arg(errText));
@@ -3080,6 +4144,64 @@ connect(exportProc, &QProcess::errorOccurred, this, [this](QProcess::ProcessErro
 	});
 	exportProc->start(findEncodetronTool("ffmpeg"), args);
 }
+void setRenderUiLocked(bool locked)
+{
+	/* Lock every interactive widget inside Video Studio except Stop */
+	for (QWidget *w : findChildren<QWidget *>()) {
+		if (!w || w == progressBar || w == statusLabel)
+			continue;
+		if (w == stopBtn) {
+			w->setEnabled(locked);
+			continue;
+		}
+		if (qobject_cast<QAbstractButton *>(w) ||
+		    qobject_cast<QAbstractSpinBox *>(w) ||
+		    qobject_cast<QComboBox *>(w) ||
+		    qobject_cast<QLineEdit *>(w) ||
+		    qobject_cast<QAbstractSlider *>(w) ||
+		    qobject_cast<QAbstractItemView *>(w) ||
+		    w == timelineBar) {
+			w->setEnabled(!locked);
+		}
+	}
+	/* Lock top bar buttons and main window menu bar except Back to Broadcast Studio Mode */
+	if (QWidget *topWin = window()) {
+		for (QAbstractButton *b : topWin->findChildren<QAbstractButton *>()) {
+			if (!b) continue;
+			if (b->text().contains("Back to Broadcast") || b->text().contains("Return to Video")) {
+				b->setEnabled(true);
+				if (b->text().contains("Back to Broadcast"))
+					b->setText(locked ? "Stop & Go Back to Broadcast Studio Mode" : "← Back to Broadcast Studio Mode");
+				continue;
+			}
+			if (b == stopBtn) continue;
+			if (!isAncestorOf(b))
+				b->setEnabled(!locked);
+		}
+		if (auto *mw = qobject_cast<QMainWindow *>(topWin)) {
+			if (mw->menuBar()) {
+				if (locked) {
+					for (QAction *act : mw->menuBar()->actions())
+						if (act) act->setEnabled(false);
+				} else {
+					for (QAction *act : mw->menuBar()->actions()) {
+						if (!act || !act->menu()) continue;
+						QString obj = act->menu()->objectName().toLower();
+						QString ttl = act->text().remove(QChar('&')).trimmed().toLower();
+						bool keep = (obj.contains("file") || obj.contains("profile") ||
+							     obj.contains("tools") || obj.contains("help") ||
+							     ttl == "file" || ttl == "datei" ||
+							     ttl == "profile" || ttl == "profil" ||
+							     ttl == "tools" || ttl == "werkzeuge" ||
+							     ttl == "help" || ttl == "hilfe");
+						act->setEnabled(keep);
+					}
+				}
+			}
+		}
+	}
+}
+
 void abortFastOfflineExport()
 {
 if (exportProc) {
@@ -3102,7 +4224,7 @@ timelinePlaying = false;
 if (!clips.isEmpty())
 syncAllTracksAt(timelinePlayMs);
 currentPlayheadMs = timelinePlayMs;
-playPauseBtn->setText(timelinePlaying ? "Pause" : "Play");
+playPauseBtn->setText(timelinePlaying ? "⏸" : "▶");
 timeLabel->setText(QString("%1 / %2").arg(fmtMs(timelinePlayMs), fmtMs(endMs)));
 timelineBar->durationMs = endMs;
 timelineBar->currentMs = timelinePlayMs;
@@ -3125,9 +4247,10 @@ QProcess *voiceRecProc = nullptr, *exportProc = nullptr;
 	OBSSource privateDecks[6];
 	QMap<QString, OBSSource> assetFilterHolders, clipFilterHolders;
 	int lastMirroredClip[6] = {-1, -1, -1, -1, -1, -1};
-	OBSSource privateTextSrc;
+	OBSSource privateTextSrc, privateText3dShadowSrc, privateText3dLayers[16];
+QSpinBox *txtDepthSpin = nullptr;
 	OBSQTDisplay *studioPreview = nullptr;
-QString voiceRecPath, lastExportPath;
+QString voiceRecPath, lastExportPath, activeProjectEtmPath;
 int activeAssetIdx = -1, auxAssetIdx[6] = {-1, -1, -1, -1, -1, -1};
 bool trackMuted[6] = {}, timelinePlaying = false, exportAborted = false;
 int64_t inMs = 0, outMs = 0, vfxStartMs = -1, vfxEndMs = -1, timelinePlayMs = 0, currentPlayheadMs = 0, voiceRecAnchorMs = 0, voiceRecStartEpochMs = 0, expectedExportUs = 1;
@@ -3190,6 +4313,178 @@ studioBtn->setCheckable(true);
 studioBtn->setMinimumHeight(28);
 if (auto *lay = ui->controlsFrame->layout())
 	lay->addWidget(studioBtn);
+{
+	static bool cubeHooked = false;
+	if (!cubeHooked) {
+		cubeHooked = true;
+		class Cube3dInputController : public QObject {
+		public:
+			bool dragging = false;
+			QPoint lastPos;
+			OBSSource findActiveCubeFilter()
+			{
+				struct Ctx { OBSSource found; } ctx{nullptr};
+				auto enumFlt = [](obs_source_t *, obs_source_t *flt, void *p) {
+					auto *c = static_cast<Ctx *>(p);
+					if (!c->found && obs_source_enabled(flt) &&
+					    strcmp(obs_source_get_id(flt), "encodetron_3d_cube_filter") == 0)
+						c->found = flt;
+				};
+				if (OBSSourceAutoRelease curSc = obs_frontend_get_current_scene()) {
+					obs_source_enum_filters(curSc, enumFlt, &ctx);
+					if (ctx.found)
+						return ctx.found;
+				}
+				obs_enum_scenes([](void *p, obs_source_t *s) -> bool {
+					auto *c = static_cast<Ctx *>(p);
+					if (!c->found && s)
+						obs_source_enum_filters(s, [](obs_source_t *, obs_source_t *flt, void *pp) {
+							auto *cc = static_cast<Ctx *>(pp);
+							if (!cc->found && obs_source_enabled(flt) &&
+							    strcmp(obs_source_get_id(flt), "encodetron_3d_cube_filter") == 0)
+								cc->found = flt;
+						}, c);
+					return !c->found;
+				}, &ctx);
+				if (ctx.found)
+					return ctx.found;
+				obs_enum_sources([](void *p, obs_source_t *s) -> bool {
+					auto *c = static_cast<Ctx *>(p);
+					if (!c->found && s)
+						obs_source_enum_filters(s, [](obs_source_t *, obs_source_t *flt, void *pp) {
+							auto *cc = static_cast<Ctx *>(pp);
+							if (!cc->found && obs_source_enabled(flt) &&
+							    strcmp(obs_source_get_id(flt), "encodetron_3d_cube_filter") == 0)
+								cc->found = flt;
+						}, c);
+					return !c->found;
+				}, &ctx);
+				return ctx.found;
+			}
+			bool eventFilter(QObject *obj, QEvent *ev) override
+			{
+				if (ev->type() == QEvent::ShortcutOverride || ev->type() == QEvent::KeyPress) {
+					auto *ke = static_cast<QKeyEvent *>(ev);
+					if (qobject_cast<QLineEdit *>(QApplication::focusWidget()) ||
+					    qobject_cast<QTextEdit *>(QApplication::focusWidget()) ||
+					    qobject_cast<QPlainTextEdit *>(QApplication::focusWidget()))
+						return false;
+					bool isKeypad = (ke->modifiers() & Qt::KeypadModifier) != 0;
+					int k = ke->key();
+#ifdef Q_OS_LINUX
+					quint32 sc = ke->nativeScanCode();
+					quint32 vk = ke->nativeVirtualKey();
+#else
+					quint32 sc = 0;
+					quint32 vk = 0;
+#endif
+					int face = 0;
+					double zoomDelta = 0.0;
+					if (sc == 79 || vk == 0xff95 || vk == 0xffb7 || (isKeypad && (k == Qt::Key_7 || k == Qt::Key_Home))) face = 1;       // Front (Num 7)
+					else if (sc == 85 || vk == 0xff98 || vk == 0xffb6 || (isKeypad && (k == Qt::Key_6 || k == Qt::Key_Right))) face = 2; // Rechts (Num 6)
+					else if (sc == 87 || vk == 0xff9c || vk == 0xffb1 || (isKeypad && (k == Qt::Key_1 || k == Qt::Key_End))) face = 3;   // Hinten (Num 1)
+					else if (sc == 83 || vk == 0xff96 || vk == 0xffb4 || (isKeypad && (k == Qt::Key_4 || k == Qt::Key_Left))) face = 4;  // Links (Num 4)
+					else if (sc == 80 || vk == 0xff97 || vk == 0xffb8 || (isKeypad && (k == Qt::Key_8 || k == Qt::Key_Up))) face = 5;    // Oben (Num 8)
+					else if (sc == 88 || vk == 0xff99 || vk == 0xffb2 || (isKeypad && (k == Qt::Key_2 || k == Qt::Key_Down))) face = 6;  // Unten (Num 2)
+					else if (sc == 86 || vk == 0xffab || (isKeypad && k == Qt::Key_Plus)) zoomDelta = -0.15;
+					else if (sc == 82 || vk == 0xffad || (isKeypad && k == Qt::Key_Minus)) zoomDelta = 0.15;
+
+					if (face > 0 || std::abs(zoomDelta) > 0.001) {
+						if (OBSSource flt = findActiveCubeFilter()) {
+							if (ev->type() == QEvent::KeyPress) {
+								if (face > 0) {
+									static QTimer *npTimer = nullptr;
+									static double tgtY = 0.0, tgtP = 0.0;
+									if (face == 1) { tgtY = 0.0; tgtP = 0.0; }
+									else if (face == 2) { tgtY = -90.0; tgtP = 0.0; }
+									else if (face == 3) { tgtY = 180.0; tgtP = 0.0; }
+									else if (face == 4) { tgtY = 90.0; tgtP = 0.0; }
+									else if (face == 5) { tgtY = 0.0; tgtP = -90.0; }
+									else if (face == 6) { tgtY = 0.0; tgtP = 90.0; }
+									if (!npTimer) {
+										npTimer = new QTimer(qApp);
+										npTimer->setInterval(16);
+										QObject::connect(npTimer, &QTimer::timeout, qApp, [this]() {
+											OBSSource f2 = findActiveCubeFilter();
+											if (!f2) { npTimer->stop(); return; }
+											OBSDataAutoRelease st2 = obs_source_get_settings(f2);
+											double cy = obs_data_get_double(st2, "yaw");
+											double cp = obs_data_get_double(st2, "pitch");
+											double dy = tgtY - cy;
+											double dp = tgtP - cp;
+											if (std::abs(dy) < 0.5 && std::abs(dp) < 0.5) {
+												obs_data_set_double(st2, "yaw", tgtY);
+												obs_data_set_double(st2, "pitch", tgtP);
+												obs_source_update(f2, st2);
+												npTimer->stop();
+												return;
+											}
+											obs_data_set_double(st2, "yaw", cy + dy * 0.22);
+											obs_data_set_double(st2, "pitch", cp + dp * 0.22);
+											obs_source_update(f2, st2);
+										});
+									}
+									npTimer->start();
+								}
+								if (std::abs(zoomDelta) > 0.001) {
+									OBSDataAutoRelease st = obs_source_get_settings(flt);
+									double cd = std::clamp(obs_data_get_double(st, "cam_dist") + zoomDelta, 1.4, 5.0);
+									obs_data_set_double(st, "cam_dist", cd);
+									obs_source_update(flt, st);
+								}
+							}
+							ev->accept();
+							return true;
+						}
+					}
+				} else if (ev->type() == QEvent::MouseButtonPress) {
+					auto *me = static_cast<QMouseEvent *>(ev);
+					if (me->button() == Qt::MiddleButton ||
+					    (me->button() == Qt::LeftButton && (me->modifiers() & Qt::AltModifier))) {
+						if (findActiveCubeFilter()) {
+							dragging = true;
+							lastPos = me->globalPosition().toPoint();
+							return true;
+						}
+					}
+				} else if (ev->type() == QEvent::MouseMove && dragging) {
+					auto *me = static_cast<QMouseEvent *>(ev);
+					QPoint cur = me->globalPosition().toPoint();
+					QPoint d = cur - lastPos;
+					lastPos = cur;
+					if (OBSSource flt = findActiveCubeFilter()) {
+						OBSDataAutoRelease st = obs_source_get_settings(flt);
+						double y = obs_data_get_double(st, "yaw") + d.x() * 0.45;
+						double p = std::clamp(obs_data_get_double(st, "pitch") - d.y() * 0.45, -90.0, 90.0);
+						while (y > 180.0) y -= 360.0;
+						while (y < -180.0) y += 360.0;
+						obs_data_set_double(st, "yaw", y);
+						obs_data_set_double(st, "pitch", p);
+						obs_source_update(flt, st);
+						return true;
+					}
+				} else if (ev->type() == QEvent::MouseButtonRelease && dragging) {
+					dragging = false;
+					return true;
+				} else if (ev->type() == QEvent::Wheel) {
+					auto *we = static_cast<QWheelEvent *>(ev);
+					if (we->modifiers() & Qt::AltModifier) {
+						if (OBSSource flt = findActiveCubeFilter()) {
+							OBSDataAutoRelease st = obs_source_get_settings(flt);
+							double step = (we->angleDelta().y() > 0) ? -0.12 : 0.12;
+							double cd = std::clamp(obs_data_get_double(st, "cam_dist") + step, 1.4, 5.0);
+							obs_data_set_double(st, "cam_dist", cd);
+							obs_source_update(flt, st);
+							return true;
+						}
+					}
+				}
+				return QObject::eventFilter(obj, ev);
+			}
+		};
+		qApp->installEventFilter(new Cube3dInputController());
+	}
+}
 connect(studioBtn, &QPushButton::clicked, this, [this, main, studioBtn, streamOrRecBusy]() {
         static QScrollArea *studioScroll = nullptr;
         static QPointer<QWidget> studioBar;
@@ -3219,11 +4514,17 @@ connect(studioBtn, &QPushButton::clicked, this, [this, main, studioBtn, streamOr
                 };
                 mw->installEventFilter(new StudioCloseRestorer(&hiddenStudioDocks, mw));
         }
+        static QPointer<QDockWidget> studioDock;
         if (!studioScroll && mw) {
-                QStatusBar *origSb = mw->statusBar();
-                auto *outerSb = new QStatusBar(mw);
-                outerSb->setSizeGripEnabled(origSb ? origSb->isSizeGripEnabled() : true);
-                auto *wrap = new QWidget(outerSb);
+                auto *dock = new QDockWidget("Encodetron Video Studio", mw);
+                dock->setObjectName("encodetronVideoStudioDock");
+                dock->setFeatures(QDockWidget::NoDockWidgetFeatures);
+                dock->setAllowedAreas(Qt::BottomDockWidgetArea);
+                auto *emptyTitle = new QWidget(dock);
+                emptyTitle->setFixedHeight(0);
+                dock->setTitleBarWidget(emptyTitle);
+                studioDock = dock;
+                auto *wrap = new QWidget(dock);
                 auto *vbox = new QVBoxLayout(wrap);
                 vbox->setContentsMargins(0, 0, 0, 0);
                 vbox->setSpacing(2);
@@ -3236,13 +4537,132 @@ connect(studioBtn, &QPushButton::clicked, this, [this, main, studioBtn, streamOr
                 auto *barSettingsBtn = new QPushButton("⚙ Settings", studioBar);
                 barSettingsBtn->setMaximumHeight(24);
                 connect(barSettingsBtn, &QPushButton::clicked, this, &OBSBasicControls::SettingsButtonClicked);
+
                 auto *barBackBtn = new QPushButton("← Back to Broadcast Studio Mode", studioBar);
                 barBackBtn->setMaximumHeight(24);
                 barBackBtn->setStyleSheet("font-weight: bold;");
                 connect(barBackBtn, &QPushButton::clicked, studioBtn, &QPushButton::click);
+
+                auto *barRecBtn = new QPushButton("⏺ Record in Broadcast Studio Mode", studioBar);
+                barRecBtn->setMaximumHeight(24);
+                barRecBtn->setStyleSheet("font-weight: bold;");
+                barRecBtn->setToolTip("Switch to OBS Studio Recording view (Streaming locked) and auto-import clip when recording stops");
+
+                connect(barRecBtn, &QPushButton::clicked, this, [this, studioBtn]() {
+                        /* Switch back to OBS Studio view via existing studioBtn toggle */
+                        if (studioBtn->isChecked())
+                                studioBtn->click();
+
+                        /* Lock Streaming & VirtualCam while capturing for Video Studio */
+                        ui->streamButton->setEnabled(false);
+                        ui->broadcastButton->setEnabled(false);
+                        ui->virtualCamButton->setEnabled(false);
+                        studioBtn->setText("🎬 Return to Video Studio");
+                        setClasses(studioBtn, "state-active");
+
+                        /* Watch for recording stop to auto-return to Video Studio and import clip */
+                        auto *watchTimer = new QTimer(this);
+                        watchTimer->setInterval(400);
+                        auto *sawRecording = new bool(false);
+                        connect(watchTimer, &QTimer::timeout, this, [this, watchTimer, studioBtn, sawRecording]() {
+                                bool active = obs_frontend_recording_active();
+                                if (active) {
+                                        *sawRecording = true;
+                                } else if (*sawRecording) {
+                                        watchTimer->stop();
+                                        watchTimer->deleteLater();
+                                        delete sawRecording;
+                                        if (!studioBtn->isChecked())
+                                                studioBtn->click();
+                                        QTimer::singleShot(600, this, [this]() {
+                                                char *lastRec = obs_frontend_get_last_recording();
+                                                if (lastRec && *lastRec) {
+                                                        QString recPath = QString::fromUtf8(lastRec);
+                                                        bfree(lastRec);
+                                                        if (QFileInfo::exists(recPath) && dlg && dlg->timelineBar && dlg->timelineBar->onFilesDropped) {
+                                                                dlg->timelineBar->onFilesDropped(QStringList{recPath}, 0, dlg->currentTimelinePos());
+                                                        }
+                                                } else if (lastRec) {
+                                                        bfree(lastRec);
+                                                }
+                                        });
+                                }
+                        });
+                        watchTimer->start();
+
+                        QTimer::singleShot(150, this, [this]() {
+                                if (!obs_frontend_recording_active() && ui->recordButton->isEnabled())
+                                        ui->recordButton->click();
+                        });
+                });
+
                 barLay->addWidget(barSettingsBtn);
+                barLay->addWidget(barRecBtn);
                 barLay->addStretch(1);
                 barLay->addWidget(barBackBtn);
+                class StudioResizeHandle : public QWidget {
+                public:
+                        QScrollArea *target = nullptr;
+                        QWidget *winRef = nullptr;
+                        bool dragging = false;
+                        int startGlobalY = 0;
+                        int startH = 380;
+                        explicit StudioResizeHandle(QWidget *parent = nullptr) : QWidget(parent)
+                        {
+                                setFixedHeight(7);
+                                setCursor(Qt::SizeVerCursor);
+                                setToolTip("Drag up or down to resize Video Studio height");
+                                setStyleSheet("background-color: #2f3542; border-top: 1px solid #57606f; border-bottom: 1px solid #1e272e;");
+                        }
+                protected:
+                        void paintEvent(QPaintEvent *) override
+                        {
+                                QPainter p(this);
+                                p.fillRect(rect(), QColor(45, 51, 63));
+                                p.setPen(QColor(135, 148, 170));
+                                int cx = width() / 2;
+                                p.drawLine(cx - 24, 2, cx + 24, 2);
+                                p.drawLine(cx - 24, 4, cx + 24, 4);
+                        }
+                        void mousePressEvent(QMouseEvent *e) override
+                        {
+                                if (e->button() == Qt::LeftButton && target) {
+                                        dragging = true;
+                                        startGlobalY = (int)e->globalPosition().y();
+                                        startH = target->height();
+                                        e->accept();
+                                }
+                        }
+                        void mouseMoveEvent(QMouseEvent *e) override
+                        {
+                                if (dragging && target) {
+                                        int dy = startGlobalY - (int)e->globalPosition().y();
+                                        int maxH = winRef ? std::max(260, (winRef->height() * 82) / 100) : 900;
+                                        int newH = std::clamp(startH + dy, 200, maxH);
+                                        target->setFixedHeight(newH);
+                                        e->accept();
+                                }
+                        }
+                        void mouseReleaseEvent(QMouseEvent *e) override
+                        {
+                                if (dragging) {
+                                        dragging = false;
+                                        if (target) {
+                                                if (config_t *cfg = obs_frontend_get_profile_config()) {
+                                                        config_set_int(cfg, "EncodetronVideoStudio", "panelHeight", target->height());
+                                                        config_save_safe(cfg, "tmp", nullptr);
+                                                }
+                                        }
+                                        e->accept();
+                                }
+                        }
+                };
+
+                auto *resizeHandle = new StudioResizeHandle(wrap);
+                resizeHandle->winRef = mw;
+                resizeHandle->setVisible(false);
+                vbox->addWidget(resizeHandle);
+
                 studioBar->setVisible(false);
                 vbox->addWidget(studioBar);
 
@@ -3251,18 +4671,22 @@ connect(studioBtn, &QPushButton::clicked, this, [this, main, studioBtn, streamOr
                 studioScroll->setFrameShape(QFrame::NoFrame);
                 dlg = new EncodetronVideoStudioDialog(studioScroll);
                 studioScroll->setWidget(dlg);
-                studioScroll->setMinimumHeight(350);
-                studioScroll->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
-                outerSb->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Maximum);
-                studioScroll->setVisible(false);
-                vbox->addWidget(studioScroll);
-
-                if (origSb) {
-                        origSb->setSizeGripEnabled(false);
-                        vbox->addWidget(origSb);
+                int savedH = 380;
+                if (config_t *cfg = obs_frontend_get_profile_config()) {
+                        int h = (int)config_get_int(cfg, "EncodetronVideoStudio", "panelHeight");
+                        if (h >= 200 && h <= 1400) savedH = h;
                 }
-                outerSb->addWidget(wrap, 1);
-                mw->setStatusBar(outerSb);
+                studioScroll->setMinimumHeight(180);
+                studioScroll->setMaximumHeight(QWIDGETSIZE_MAX);
+                studioScroll->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
+                resizeHandle->setVisible(false);
+                studioScroll->setVisible(false);
+                vbox->addWidget(studioScroll, 1);
+
+                dock->setWidget(wrap);
+                dock->setVisible(false);
+                mw->addDockWidget(Qt::BottomDockWidgetArea, dock);
+                mw->resizeDocks({dock}, {savedH}, Qt::Vertical);
         }
         if (studioScroll) {
                 static bool wasBroadcastVis = false, wasReplayVis = false, wasSaveReplayVis = false, wasVcamVis = false, wasVcamCfgVis = false;
@@ -3274,11 +4698,8 @@ connect(studioBtn, &QPushButton::clicked, this, [this, main, studioBtn, streamOr
                                 return;
                         }
                         if (main)
-                                main->EnableOutputs(false);
-                        ui->streamButton->setEnabled(false);
-                        ui->recordButton->setEnabled(false);
-                        ui->replayBufferButton->setEnabled(false);
-                        ui->virtualCamButton->setEnabled(false);
+                                main->EnableOutputs(true);
+                        ui->recordButton->setEnabled(true);
                         hiddenStudioDocks.clear();
                         QList<QWidget *> roots;
                         if (mw)
@@ -3289,7 +4710,7 @@ connect(studioBtn, &QPushButton::clicked, this, [this, main, studioBtn, streamOr
                         }
                         for (QWidget *r : roots) {
                                 for (QDockWidget *d : r->findChildren<QDockWidget *>()) {
-                                        if (d && d->isVisible() && !hiddenStudioDocks.contains(d)) {
+                                        if (d && d != studioDock && d->isVisible() && !hiddenStudioDocks.contains(d)) {
                                                 hiddenStudioDocks.append(d);
                                                 d->hide();
                                         }
@@ -3300,6 +4721,7 @@ connect(studioBtn, &QPushButton::clicked, this, [this, main, studioBtn, streamOr
                         wasSaveReplayVis = ui->saveReplayButton->isVisible();
                         wasVcamVis = ui->virtualCamButton->isVisible();
                         wasVcamCfgVis = ui->virtualCamConfigButton->isVisible();
+                        if (studioDock) studioDock->setVisible(true);
                         if (studioBar)
                                 studioBar->setVisible(true);
                         studioScroll->setVisible(true);
@@ -3315,14 +4737,37 @@ connect(studioBtn, &QPushButton::clicked, this, [this, main, studioBtn, streamOr
                         ui->virtualCamButton->setVisible(false);
                         ui->virtualCamConfigButton->setVisible(false);
                         ui->modeSwitch->setVisible(false);
+                        if (mw && mw->menuBar()) {
+                                for (QAction *act : mw->menuBar()->actions()) {
+                                        if (!act || !act->menu()) continue;
+                                        QString obj = act->menu()->objectName().toLower();
+                                        QString ttl = act->text().remove(QChar('&')).trimmed().toLower();
+                                        bool keep = (obj.contains("file") || obj.contains("profile") ||
+                                                     obj.contains("tools") || obj.contains("help") ||
+                                                     ttl == "file" || ttl == "datei" ||
+                                                     ttl == "profile" || ttl == "profil" ||
+                                                     ttl == "tools" || ttl == "werkzeuge" ||
+                                                     ttl == "help" || ttl == "hilfe");
+                                        act->setEnabled(keep);
+                                }
+                        }
                         if (dlg) {
                                 encodetronStudioLog("Video Studio opened");
                                 dlg->isStudioOpen = true;
+                                if (!dlg->hasInitialReloaded) {
+                                        dlg->hasInitialReloaded = true;
+                                        dlg->autoReloadLatestProject();
+                                }
                                 dlg->syncAllTracksAt(dlg->currentTimelinePos());
                                 dlg->switchToStudioScene();
                         }
                 } else {
                         if (dlg) {
+                                if (dlg->stopBtn && dlg->stopBtn->isEnabled()) {
+                                        encodetronStudioLog("Stopping active export before returning to Broadcast Mode");
+                                        dlg->stopBtn->click();
+                                        QApplication::processEvents();
+                                }
                                 encodetronStudioLog("Video Studio closed");
                                 dlg->unloadPrivateStudio();
                         }
@@ -3332,6 +4777,7 @@ connect(studioBtn, &QPushButton::clicked, this, [this, main, studioBtn, streamOr
                         ui->recordButton->setEnabled(true);
                         ui->replayBufferButton->setEnabled(true);
                         ui->virtualCamButton->setEnabled(true);
+                        if (studioDock) studioDock->setVisible(false);
                         if (studioBar)
                                 studioBar->setVisible(false);
                         studioScroll->setVisible(false);
@@ -3351,6 +4797,11 @@ connect(studioBtn, &QPushButton::clicked, this, [this, main, studioBtn, streamOr
                         ui->virtualCamButton->setVisible(wasVcamVis);
                         ui->virtualCamConfigButton->setVisible(wasVcamCfgVis);
                         ui->modeSwitch->setVisible(true);
+                        if (mw && mw->menuBar()) {
+                                for (QAction *act : mw->menuBar()->actions()) {
+                                        if (act) act->setEnabled(true);
+                                }
+                        }
                 }
         }
 });
