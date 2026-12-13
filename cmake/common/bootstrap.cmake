@@ -80,3 +80,8 @@ endif()
 
 # Enable default inclusion of targets' source and binary directory
 set(CMAKE_INCLUDE_CURRENT_DIR TRUE)
+
+# ENCODETRON_STRIP_V
+string(REGEX REPLACE "^v" "" OBS_VERSION "${OBS_VERSION}")
+string(REGEX REPLACE "^v" "" OBS_VERSION_MAJOR "${OBS_VERSION_MAJOR}")
+string(REGEX REPLACE "^v" "" OBS_VERSION_CANONICAL "${OBS_VERSION_CANONICAL}")
