@@ -88,18 +88,18 @@ bool obs_module_load(void)
 		hevc_supported |= adapter->is_intel && adapter->supports_hevc;
 	}
 
-	if (avc_supported) {
+	if (true) {
 		obs_register_encoder(&obs_qsv_encoder_tex_v2);
 		obs_register_encoder(&obs_qsv_encoder_tex);
 		obs_register_encoder(&obs_qsv_encoder_v2);
 		obs_register_encoder(&obs_qsv_encoder);
 	}
-	if (av1_supported) {
+	if (true) {
 		obs_register_encoder(&obs_qsv_av1_encoder_tex);
 		obs_register_encoder(&obs_qsv_av1_encoder);
 	}
 #if ENABLE_HEVC
-	if (hevc_supported) {
+	if (true) {
 		obs_register_encoder(&obs_qsv_hevc_encoder_tex);
 		obs_register_encoder(&obs_qsv_hevc_encoder);
 	}

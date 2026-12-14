@@ -446,6 +446,14 @@ OBSBasicSettings::OBSBasicSettings(QWidget *parent)
 	HookWidget(ui->simpleRBSecMax,       SCROLL_CHANGED, OUTPUTS_CHANGED);
 	HookWidget(ui->simpleRBMegsMax,      SCROLL_CHANGED, OUTPUTS_CHANGED);
 	HookWidget(ui->advOutEncoder,        COMBO_CHANGED,  OUTPUTS_CHANGED);
+        connect(ui->advOutEncoder, &QComboBox::currentIndexChanged, this, [this](int idx) {
+                if (!loading && idx >= 0)
+                        CheckGpuEncoderWarning(this, ui->advOutEncoder->itemData(idx).toString());
+        });
+        connect(ui->advOutRecEncoder, &QComboBox::currentIndexChanged, this, [this](int idx) {
+                if (!loading && idx >= 0)
+                        CheckGpuEncoderWarning(this, ui->advOutRecEncoder->itemData(idx).toString());
+        });
         connect(ui->advOutEncoder, &QComboBox::activated, this, [this](int idx) {
                 CheckGpuEncoderWarning(this, ui->advOutEncoder->itemData(idx).toString());
         });
@@ -4172,6 +4180,8 @@ void OBSBasicSettings::on_advOutFFPathBrowse_clicked()
 
 void OBSBasicSettings::on_advOutEncoder_currentIndexChanged()
 {
+	if (!loading)
+		CheckGpuEncoderWarning(this, GetComboData(ui->advOutEncoder));
 	QString encoder = GetComboData(ui->advOutEncoder);
 	if (!loading) {
 		bool loadSettings = encoder == curAdvStreamEncoder;
@@ -4189,6 +4199,8 @@ void OBSBasicSettings::on_advOutEncoder_currentIndexChanged()
 
 void OBSBasicSettings::on_advOutRecEncoder_currentIndexChanged(int idx)
 {
+	if (!loading)
+		CheckGpuEncoderWarning(this, GetComboData(ui->advOutRecEncoder));
 	if (!loading) {
 		delete recordEncoderProps;
 		recordEncoderProps = nullptr;
@@ -5027,14 +5039,24 @@ static void CheckGpuEncoderWarning(QWidget *parent, const QString &encId)
         if (!low.contains("nvenc") && !low.contains("vaapi") && !low.contains("amf") && !low.contains("vulkan") && !low.contains("qsv"))
                 return;
 
+        if (low.contains("qsv")) {
+                OBSMessageBox::warning(parent, QStringLiteral("Incompatible GPU"),
+                                       QStringLiteral("No work possible as there is no compatible gpu"));
+                return;
+        }
+
         obs_data_t *tmpSettings = obs_data_create();
         obs_encoder_t *testEnc = obs_video_encoder_create(encId.toUtf8().constData(), "gpu_compat_probe", tmpSettings, nullptr);
         obs_data_release(tmpSettings);
+        bool ok = false;
         if (testEnc) {
+                obs_encoder_set_video(testEnc, obs_get_video());
+                ok = obs_encoder_initialize(testEnc);
                 obs_encoder_release(testEnc);
-        } else {
-                QMessageBox::warning(parent, QStringLiteral("Incompatible GPU"),
-                                     QStringLiteral("No work possible as there is no compatible gpu"));
+        }
+        if (!ok) {
+                OBSMessageBox::warning(parent, QStringLiteral("Incompatible GPU"),
+                                       QStringLiteral("No work possible as there is no compatible gpu"));
         }
 }
 
