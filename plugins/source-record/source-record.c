@@ -2463,10 +2463,6 @@ static obs_properties_t *source_record_filter_properties(void *data)
 #ifdef _WIN32
 	obs_properties_t *app_props = obs_get_source_properties("wasapi_process_output_capture");
 	obs_property_t *app_list = app_props ? obs_properties_get(app_props, "window") : NULL;
-#else
-	obs_properties_t *app_props = obs_get_source_properties("pipewire_audio_application_capture");
-	obs_property_t *app_list = app_props ? obs_properties_get(app_props, "AppToAdd") : NULL;
-#endif
 	if (app_list) {
 		size_t cnt = obs_property_list_item_count(app_list);
 		for (size_t i = 0; i < cnt; i++) {
@@ -2478,6 +2474,8 @@ static obs_properties_t *source_record_filter_properties(void *data)
 	}
 	if (app_props)
 		obs_properties_destroy(app_props);
+#endif
+
 	obs_properties_add_group(props, "different_audio", obs_module_text("DifferentAudio"), OBS_GROUP_CHECKABLE, audio);
 
 	obs_properties_t *scale = obs_properties_create();
