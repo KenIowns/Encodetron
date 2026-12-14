@@ -13,6 +13,7 @@
 #include <util/platform.h>
 #include <libavutil/opt.h>
 #include <libavcodec/avcodec.h>
+#include "encodetron_hevc_cqm.h"
 
 /* ------------------------------------------------------------------------- */
 /* Encodetron High-Bit-Depth CPU Encoders: libx265 (12-bit) & FFV1 (16-bit)  */
@@ -94,6 +95,16 @@ static bool hbd_update(struct hbd_sw_encoder *enc, obs_data_t *settings)
 			bitrate = 0;
 			av_opt_set_int(enc->ffve.context->priv_data, "crf", crf, 0);
 		}
+                {
+                        char *sl = build_x265_scaling_list(settings);
+                        if (sl) {
+                                struct dstr x265p = {0};
+                                dstr_printf(&x265p, "scaling-list=%s", sl);
+                                av_opt_set(enc->ffve.context->priv_data, "x265-params", x265p.array, 0);
+                                dstr_free(&x265p);
+                                bfree(sl);
+                        }
+                }
 	}
 	ffmpeg_video_encoder_update(&enc->ffve, bitrate, keyint_sec, voi, &info, ffmpeg_opts);
 	if (bitrate > 0)
@@ -151,6 +162,7 @@ static void x265_defaults(obs_data_t *settings)
 	obs_data_set_default_string(settings, "b_ref_mode", "middle");
 	obs_data_set_default_int(settings, "rc_lookahead", 40);
 	obs_data_set_default_int(settings, "aq_mode", 2);
+        add_hevc_scaling_defaults(settings);
 }
 
 static obs_properties_t *x265_properties(void *unused)
@@ -186,7 +198,8 @@ static obs_properties_t *x265_properties(void *unused)
 	obs_property_list_add_int(aq_x265, "2 - Auto-Variance AQ (Default)", 2);
 	obs_property_list_add_int(aq_x265, "3 - Auto-Variance AQ (Dark Bias)", 3);
 	obs_property_list_add_int(aq_x265, "4 - Auto-Variance AQ (Edge / Biased)", 4);
-	obs_properties_add_text(props, "ffmpeg_opts", obs_module_text("FFmpegOpts"), OBS_TEXT_DEFAULT);
+	add_hevc_scaling_properties(props);
+        obs_properties_add_text(props, "ffmpeg_opts", obs_module_text("FFmpegOpts"), OBS_TEXT_DEFAULT);
 	return props;
 }
 
