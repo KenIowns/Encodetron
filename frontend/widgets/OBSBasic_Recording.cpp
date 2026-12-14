@@ -114,7 +114,8 @@ void OBSBasic::AutoRemux(QString input, bool no_show)
 #include <QFile>
 
 #ifdef _WIN32
-#include <windows.h>
+#include <dxgi.h>
+#pragma comment(lib, "dxgi.lib")
 #endif
 
 static bool HasGpuVendor(const char *hexVendor)
@@ -130,18 +131,27 @@ static bool HasGpuVendor(const char *hexVendor)
 	}
 	return false;
 #elif defined(_WIN32)
-	QString target = QString::fromLatin1(hexVendor).toLower();
-	if (target.startsWith("0x"))
-		target = target.mid(2);
-	QString venTag = QString("ven_%1").arg(target);
-	DISPLAY_DEVICEW dd = {};
-	dd.cb = sizeof(dd);
-	for (DWORD i = 0; EnumDisplayDevicesW(nullptr, i, &dd, 0); ++i) {
-		QString devId = QString::fromWCharArray(dd.DeviceID).toLower();
-		if (devId.contains(venTag))
-			return true;
+	bool ok = false;
+	uint32_t targetId = QString::fromLatin1(hexVendor).toUInt(&ok, 16);
+	if (!ok)
+		return false;
+	IDXGIFactory1 *factory = nullptr;
+	if (FAILED(CreateDXGIFactory1(__uuidof(IDXGIFactory1), (void **)&factory)) || !factory)
+		return false;
+	bool found = false;
+	IDXGIAdapter1 *adapter = nullptr;
+	for (UINT i = 0; factory->EnumAdapters1(i, &adapter) != DXGI_ERROR_NOT_FOUND; ++i) {
+		DXGI_ADAPTER_DESC1 desc = {};
+		if (SUCCEEDED(adapter->GetDesc1(&desc))) {
+			if ((desc.Flags & DXGI_ADAPTER_FLAG_SOFTWARE) == 0 && desc.VendorId == targetId)
+				found = true;
+		}
+		adapter->Release();
+		if (found)
+			break;
 	}
-	return false;
+	factory->Release();
+	return found;
 #else
 	UNUSED_PARAMETER(hexVendor);
 	return false;
