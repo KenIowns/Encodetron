@@ -45,9 +45,7 @@ static char *build_x265_scaling_list(obs_data_t *settings)
         if (astrcmpi(mode, "flat") == 0)
                 return bstrdup("flat");
 
-        const char *cf = obs_data_get_string(settings, "hevc_scaling_file");
-        if (cf && *cf)
-                return bstrdup(cf);
+
 
         uint8_t i4y[16], p4y[16], i4c[16], p4c[16];
         uint8_t i8y[64], p8y[64], i8c[64], p8c[64];
@@ -155,6 +153,106 @@ static bool hevc_export_clicked(obs_properties_t *ppts, obs_property_t *p, void 
         return true;
 }
 
+static void load_hevc_sec(const char *buf, const char *sec, const char *prop_name, obs_data_t *settings, int count, int cols)
+{
+        const char *p = strstr(buf, sec);
+        if (!p) return;
+        p = strchr(p, '=');
+        if (!p) return;
+        p++;
+        uint8_t vals[64];
+        int idx = 0;
+        while (*p && idx < count) {
+                while (*p && (*p < '0' || *p > '9') && *p != '=' && *p != '[') p++;
+                if (!*p || *p == '=' || *p == '[') break;
+                char *endp = NULL;
+                long v = strtol(p, &endp, 10);
+                if (endp == p) { p++; continue; }
+                vals[idx++] = (uint8_t)(v < 1 ? 1 : (v > 255 ? 255 : v));
+                p = endp;
+        }
+        if (idx == count) {
+                if (count == 1) {
+                        obs_data_set_int(settings, prop_name, vals[0]);
+                } else {
+                        struct dstr out = {0};
+                        for (int i = 0; i < count; i++)
+                                dstr_catf(&out, "%d%s", (int)vals[i], (i + 1 < count) ? ((i + 1) % cols == 0 ? ",\n" : ", ") : "");
+                        obs_data_set_string(settings, prop_name, out.array);
+                        dstr_free(&out);
+                }
+        }
+}
+
+static bool hevc_file_modified(obs_properties_t *ppts, obs_property_t *p, obs_data_t *settings)
+{
+        UNUSED_PARAMETER(ppts); UNUSED_PARAMETER(p);
+        const char *cf = obs_data_get_string(settings, "hevc_scaling_file");
+        if (!cf || !*cf) return false;
+        FILE *fp = fopen(cf, "rb");
+        if (!fp) return false;
+        fseek(fp, 0, SEEK_END);
+        long sz = ftell(fp);
+        fseek(fp, 0, SEEK_SET);
+        if (sz > 0 && sz < 262144) {
+                char *buf = bzalloc(sz + 1);
+                if (fread(buf, 1, sz, fp) == (size_t)sz) {
+                        load_hevc_sec(buf, "INTRA4X4_LUMA", "hevc_i4_luma", settings, 16, 4);
+                        load_hevc_sec(buf, "INTER4X4_LUMA", "hevc_p4_luma", settings, 16, 4);
+                        load_hevc_sec(buf, "INTRA4X4_CHROMAU", "hevc_i4_chroma", settings, 16, 4);
+                        load_hevc_sec(buf, "INTER4X4_CHROMAU", "hevc_p4_chroma", settings, 16, 4);
+                        load_hevc_sec(buf, "INTRA8X8_LUMA", "hevc_i8_luma", settings, 64, 8);
+                        load_hevc_sec(buf, "INTER8X8_LUMA", "hevc_p8_luma", settings, 64, 8);
+                        load_hevc_sec(buf, "INTRA8X8_CHROMAU", "hevc_i8_chroma", settings, 64, 8);
+                        load_hevc_sec(buf, "INTER8X8_CHROMAU", "hevc_p8_chroma", settings, 64, 8);
+                        load_hevc_sec(buf, "INTRA16X16_LUMA\n", "hevc_i16_luma", settings, 64, 8);
+                        load_hevc_sec(buf, "INTRA16X16_LUMA =", "hevc_i16_luma", settings, 64, 8);
+                        load_hevc_sec(buf, "INTER16X16_LUMA =", "hevc_p16_luma", settings, 64, 8);
+                        load_hevc_sec(buf, "INTRA16X16_CHROMAU =", "hevc_i16_chroma", settings, 64, 8);
+                        load_hevc_sec(buf, "INTER16X16_CHROMAU =", "hevc_p16_chroma", settings, 64, 8);
+                        load_hevc_sec(buf, "INTRA32X32_LUMA =", "hevc_i32_luma", settings, 64, 8);
+                        load_hevc_sec(buf, "INTER32X32_LUMA =", "hevc_p32_luma", settings, 64, 8);
+                        load_hevc_sec(buf, "INTRA16X16_LUMA_DC", "hevc_dc_i16_luma", settings, 1, 1);
+                        load_hevc_sec(buf, "INTER16X16_LUMA_DC", "hevc_dc_p16_luma", settings, 1, 1);
+                        load_hevc_sec(buf, "INTRA16X16_CHROMAU_DC", "hevc_dc_i16_chroma", settings, 1, 1);
+                        load_hevc_sec(buf, "INTER16X16_CHROMAU_DC", "hevc_dc_p16_chroma", settings, 1, 1);
+                        load_hevc_sec(buf, "INTRA32X32_LUMA_DC", "hevc_dc_i32_luma", settings, 1, 1);
+                        load_hevc_sec(buf, "INTER32X32_LUMA_DC", "hevc_dc_p32_luma", settings, 1, 1);
+                }
+                bfree(buf);
+        }
+        fclose(fp);
+        return true;
+}
+
+static bool hevc_empty_clicked(obs_properties_t *ppts, obs_property_t *p, void *data)
+{
+        UNUSED_PARAMETER(ppts); UNUSED_PARAMETER(p); UNUSED_PARAMETER(data);
+        obs_data_t *settings = last_x265_settings;
+        if (!settings) return false;
+        obs_data_set_string(settings, "hevc_scaling_file", "");
+obs_data_set_string(settings, "hevc_i4_luma", "16, 16, 16, 16,\n16, 16, 16, 16,\n16, 16, 16, 16,\n16, 16, 16, 16");
+obs_data_set_string(settings, "hevc_p4_luma", "16, 16, 16, 16,\n16, 16, 16, 16,\n16, 16, 16, 16,\n16, 16, 16, 16");
+obs_data_set_string(settings, "hevc_i8_luma", "16, 16, 16, 16, 16, 16, 16, 16,\n16, 16, 16, 16, 16, 16, 16, 16,\n16, 16, 16, 16, 16, 16, 16, 16,\n16, 16, 16, 16, 16, 16, 16, 16,\n16, 16, 16, 16, 16, 16, 16, 16,\n16, 16, 16, 16, 16, 16, 16, 16,\n16, 16, 16, 16, 16, 16, 16, 16,\n16, 16, 16, 16, 16, 16, 16, 16");
+obs_data_set_string(settings, "hevc_p8_luma", "16, 16, 16, 16, 16, 16, 16, 16,\n16, 16, 16, 16, 16, 16, 16, 16,\n16, 16, 16, 16, 16, 16, 16, 16,\n16, 16, 16, 16, 16, 16, 16, 16,\n16, 16, 16, 16, 16, 16, 16, 16,\n16, 16, 16, 16, 16, 16, 16, 16,\n16, 16, 16, 16, 16, 16, 16, 16,\n16, 16, 16, 16, 16, 16, 16, 16");
+obs_data_set_string(settings, "hevc_i16_luma", "16, 16, 16, 16, 16, 16, 16, 16,\n16, 16, 16, 16, 16, 16, 16, 16,\n16, 16, 16, 16, 16, 16, 16, 16,\n16, 16, 16, 16, 16, 16, 16, 16,\n16, 16, 16, 16, 16, 16, 16, 16,\n16, 16, 16, 16, 16, 16, 16, 16,\n16, 16, 16, 16, 16, 16, 16, 16,\n16, 16, 16, 16, 16, 16, 16, 16");
+obs_data_set_int(settings, "hevc_dc_i16_luma", 16);
+obs_data_set_string(settings, "hevc_p16_luma", "16, 16, 16, 16, 16, 16, 16, 16,\n16, 16, 16, 16, 16, 16, 16, 16,\n16, 16, 16, 16, 16, 16, 16, 16,\n16, 16, 16, 16, 16, 16, 16, 16,\n16, 16, 16, 16, 16, 16, 16, 16,\n16, 16, 16, 16, 16, 16, 16, 16,\n16, 16, 16, 16, 16, 16, 16, 16,\n16, 16, 16, 16, 16, 16, 16, 16");
+obs_data_set_int(settings, "hevc_dc_p16_luma", 16);
+obs_data_set_string(settings, "hevc_i32_luma", "16, 16, 16, 16, 16, 16, 16, 16,\n16, 16, 16, 16, 16, 16, 16, 16,\n16, 16, 16, 16, 16, 16, 16, 16,\n16, 16, 16, 16, 16, 16, 16, 16,\n16, 16, 16, 16, 16, 16, 16, 16,\n16, 16, 16, 16, 16, 16, 16, 16,\n16, 16, 16, 16, 16, 16, 16, 16,\n16, 16, 16, 16, 16, 16, 16, 16");
+obs_data_set_int(settings, "hevc_dc_i32_luma", 16);
+obs_data_set_string(settings, "hevc_p32_luma", "16, 16, 16, 16, 16, 16, 16, 16,\n16, 16, 16, 16, 16, 16, 16, 16,\n16, 16, 16, 16, 16, 16, 16, 16,\n16, 16, 16, 16, 16, 16, 16, 16,\n16, 16, 16, 16, 16, 16, 16, 16,\n16, 16, 16, 16, 16, 16, 16, 16,\n16, 16, 16, 16, 16, 16, 16, 16,\n16, 16, 16, 16, 16, 16, 16, 16");
+obs_data_set_int(settings, "hevc_dc_p32_luma", 16);
+obs_data_set_string(settings, "hevc_i4_chroma", "16, 16, 16, 16,\n16, 16, 16, 16,\n16, 16, 16, 16,\n16, 16, 16, 16");
+obs_data_set_string(settings, "hevc_p4_chroma", "16, 16, 16, 16,\n16, 16, 16, 16,\n16, 16, 16, 16,\n16, 16, 16, 16");
+obs_data_set_string(settings, "hevc_i8_chroma", "16, 16, 16, 16, 16, 16, 16, 16,\n16, 16, 16, 16, 16, 16, 16, 16,\n16, 16, 16, 16, 16, 16, 16, 16,\n16, 16, 16, 16, 16, 16, 16, 16,\n16, 16, 16, 16, 16, 16, 16, 16,\n16, 16, 16, 16, 16, 16, 16, 16,\n16, 16, 16, 16, 16, 16, 16, 16,\n16, 16, 16, 16, 16, 16, 16, 16");
+obs_data_set_string(settings, "hevc_p8_chroma", "16, 16, 16, 16, 16, 16, 16, 16,\n16, 16, 16, 16, 16, 16, 16, 16,\n16, 16, 16, 16, 16, 16, 16, 16,\n16, 16, 16, 16, 16, 16, 16, 16,\n16, 16, 16, 16, 16, 16, 16, 16,\n16, 16, 16, 16, 16, 16, 16, 16,\n16, 16, 16, 16, 16, 16, 16, 16,\n16, 16, 16, 16, 16, 16, 16, 16");
+obs_data_set_string(settings, "hevc_i16_chroma", "16, 16, 16, 16, 16, 16, 16, 16,\n16, 16, 16, 16, 16, 16, 16, 16,\n16, 16, 16, 16, 16, 16, 16, 16,\n16, 16, 16, 16, 16, 16, 16, 16,\n16, 16, 16, 16, 16, 16, 16, 16,\n16, 16, 16, 16, 16, 16, 16, 16,\n16, 16, 16, 16, 16, 16, 16, 16,\n16, 16, 16, 16, 16, 16, 16, 16");
+obs_data_set_int(settings, "hevc_dc_i16_chroma", 16);
+obs_data_set_string(settings, "hevc_p16_chroma", "16, 16, 16, 16, 16, 16, 16, 16,\n16, 16, 16, 16, 16, 16, 16, 16,\n16, 16, 16, 16, 16, 16, 16, 16,\n16, 16, 16, 16, 16, 16, 16, 16,\n16, 16, 16, 16, 16, 16, 16, 16,\n16, 16, 16, 16, 16, 16, 16, 16,\n16, 16, 16, 16, 16, 16, 16, 16,\n16, 16, 16, 16, 16, 16, 16, 16");
+obs_data_set_int(settings, "hevc_dc_p16_chroma", 16);
+return true;
+}
 static bool hevc_scaling_modified(obs_properties_t *ppts, obs_property_t *p, obs_data_t *settings)
 {
         last_x265_settings = settings;
@@ -168,6 +266,8 @@ static bool hevc_scaling_modified(obs_properties_t *ppts, obs_property_t *p, obs
         p = obs_properties_get(ppts, "hevc_group_chroma");
         obs_property_set_visible(p, is_custom);
         p = obs_properties_get(ppts, "hevc_export_btn");
+        obs_property_set_visible(p, is_custom);
+        p = obs_properties_get(ppts, "hevc_empty_btn");
         obs_property_set_visible(p, is_custom);
         return true;
 }
@@ -208,6 +308,7 @@ obs_property_list_add_string(hevc_list, "Custom", "custom");
 obs_property_set_modified_callback(hevc_list, hevc_scaling_modified);
 obs_property_set_visible(obs_properties_add_path(props, "hevc_scaling_file", "HEVC Scaling List File (.cfg)", OBS_PATH_FILE,
 "HEVC Scaling List (.cfg .txt);;All Files (.)", NULL), false);
+        obs_property_set_modified_callback(obs_properties_get(props, "hevc_scaling_file"), hevc_file_modified);
 obs_properties_t *luma_g = obs_properties_create();
 obs_properties_add_text(luma_g, "hevc_i4_luma", "Intra 4x4 Luma (16 values)", OBS_TEXT_MULTILINE);
 obs_properties_add_text(luma_g, "hevc_p4_luma", "Inter 4x4 Luma (16 values)", OBS_TEXT_MULTILINE);
@@ -233,4 +334,5 @@ obs_properties_add_text(chroma_g, "hevc_p16_chroma", "Inter 16x16 Chroma (64 val
 obs_properties_add_int(chroma_g, "hevc_dc_p16_chroma", "Inter 16x16 Chroma DC", 1, 255, 1);
 obs_property_set_visible(obs_properties_add_group(props, "hevc_group_chroma", "HEVC Custom Scaling — Chroma (Cb / Cr)", OBS_GROUP_NORMAL, chroma_g), false);
 obs_property_set_visible(obs_properties_add_button2(props, "hevc_export_btn", "Export HEVC Scaling List (.cfg)", hevc_export_clicked, NULL), false);
+        obs_property_set_visible(obs_properties_add_button2(props, "hevc_empty_btn", "Empty 4 List", hevc_empty_clicked, NULL), false);
 }
