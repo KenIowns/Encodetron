@@ -349,6 +349,104 @@ static void register_encoder_if_available(struct obs_encoder_info *info, const c
 	}
 }
 
+
+static const char *stub_amf_h264_name(void *u) { UNUSED_PARAMETER(u); return "AMD HW H.264 (AVC)"; }
+static const char *stub_amf_hevc_name(void *u) { UNUSED_PARAMETER(u); return "AMD HW H.265 (HEVC)"; }
+static const char *stub_amf_av1_name(void *u) { UNUSED_PARAMETER(u); return "AMD HW AV1"; }
+static const char *stub_vaapi_h264_name(void *u) { UNUSED_PARAMETER(u); return "FFmpeg VAAPI H.264"; }
+static const char *stub_vaapi_hevc_name(void *u) { UNUSED_PARAMETER(u); return "FFmpeg VAAPI HEVC"; }
+static const char *stub_vaapi_av1_name(void *u) { UNUSED_PARAMETER(u); return "FFmpeg VAAPI AV1"; }
+static const char *stub_vt_h264_name(void *u) { UNUSED_PARAMETER(u); return "Apple VT H264 Hardware Encoder"; }
+static const char *stub_vt_hevc_name(void *u) { UNUSED_PARAMETER(u); return "Apple VT HEVC Hardware Encoder"; }
+static const char *stub_vt_prores_name(void *u) { UNUSED_PARAMETER(u); return "Apple VT ProRes Hardware Encoder"; }
+
+static void *stub_gpu_create(obs_data_t *settings, obs_encoder_t *encoder)
+{
+        UNUSED_PARAMETER(settings);
+        obs_encoder_set_last_error(encoder, "No work possible as there is no compatible gpu");
+        return NULL;
+}
+static void stub_gpu_destroy(void *data) { UNUSED_PARAMETER(data); }
+static bool stub_gpu_encode(void *data, struct encoder_frame *frame, struct encoder_packet *packet, bool *received_packet)
+{
+        UNUSED_PARAMETER(data); UNUSED_PARAMETER(frame); UNUSED_PARAMETER(packet); UNUSED_PARAMETER(received_packet);
+        return false;
+}
+static void stub_gpu_defaults(obs_data_t *settings)
+{
+        obs_data_set_default_int(settings, "bitrate", 6000);
+        obs_data_set_default_int(settings, "gpu_target_qp", -1);
+        obs_data_set_default_int(settings, "gpu_min_qp", -1);
+        obs_data_set_default_int(settings, "gpu_max_qp", -1);
+}
+static obs_properties_t *stub_gpu_properties(void *unused)
+{
+        UNUSED_PARAMETER(unused);
+        obs_properties_t *props = obs_properties_create();
+        obs_properties_add_int(props, "bitrate", "Bitrate", 50, 300000, 50);
+        obs_property_t *p_tqp = obs_properties_add_int(props, "gpu_target_qp", "Target / Average QP (-1 = Default)", -1, 255, 1);
+        obs_property_set_long_description(p_tqp, "Target / Average QP. Leave at -1 for encoder default.");
+        obs_property_t *p_minqp = obs_properties_add_int(props, "gpu_min_qp", "Minimum QP (-1 = Default — Warning: Do not change unless needed)", -1, 255, 1);
+        obs_property_set_long_description(p_minqp, "WARNING: Leave Minimum QP at -1 (Default). Changing Min/Max QP can cause severe bitrate spikes or artifacts — only adjust Target QP.");
+        obs_property_t *p_maxqp = obs_properties_add_int(props, "gpu_max_qp", "Maximum QP (-1 = Default — Warning: Do not change unless needed)", -1, 255, 1);
+        obs_property_set_long_description(p_maxqp, "WARNING: Leave Maximum QP at -1 (Default). Changing Min/Max QP can cause severe bitrate spikes or blockiness — only adjust Target QP.");
+        return props;
+}
+
+#if !defined(_WIN32) || defined(_M_ARM64)
+static struct obs_encoder_info stub_amf_h264_info = {
+        .id = "h264_texture_amf", .type = OBS_ENCODER_VIDEO, .codec = "h264",
+        .get_name = stub_amf_h264_name, .create = stub_gpu_create, .destroy = stub_gpu_destroy,
+        .encode = stub_gpu_encode, .get_defaults = stub_gpu_defaults, .get_properties = stub_gpu_properties,
+};
+static struct obs_encoder_info stub_amf_hevc_info = {
+        .id = "h265_texture_amf", .type = OBS_ENCODER_VIDEO, .codec = "hevc",
+        .get_name = stub_amf_hevc_name, .create = stub_gpu_create, .destroy = stub_gpu_destroy,
+        .encode = stub_gpu_encode, .get_defaults = stub_gpu_defaults, .get_properties = stub_gpu_properties,
+};
+static struct obs_encoder_info stub_amf_av1_info = {
+        .id = "av1_texture_amf", .type = OBS_ENCODER_VIDEO, .codec = "av1",
+        .get_name = stub_amf_av1_name, .create = stub_gpu_create, .destroy = stub_gpu_destroy,
+        .encode = stub_gpu_encode, .get_defaults = stub_gpu_defaults, .get_properties = stub_gpu_properties,
+};
+#endif
+
+#ifndef LIBAVUTIL_VAAPI_AVAILABLE
+static struct obs_encoder_info stub_vaapi_h264_info = {
+        .id = "ffmpeg_vaapi", .type = OBS_ENCODER_VIDEO, .codec = "h264",
+        .get_name = stub_vaapi_h264_name, .create = stub_gpu_create, .destroy = stub_gpu_destroy,
+        .encode = stub_gpu_encode, .get_defaults = stub_gpu_defaults, .get_properties = stub_gpu_properties,
+};
+static struct obs_encoder_info stub_vaapi_hevc_info = {
+        .id = "hevc_ffmpeg_vaapi", .type = OBS_ENCODER_VIDEO, .codec = "hevc",
+        .get_name = stub_vaapi_hevc_name, .create = stub_gpu_create, .destroy = stub_gpu_destroy,
+        .encode = stub_gpu_encode, .get_defaults = stub_gpu_defaults, .get_properties = stub_gpu_properties,
+};
+static struct obs_encoder_info stub_vaapi_av1_info = {
+        .id = "av1_ffmpeg_vaapi", .type = OBS_ENCODER_VIDEO, .codec = "av1",
+        .get_name = stub_vaapi_av1_name, .create = stub_gpu_create, .destroy = stub_gpu_destroy,
+        .encode = stub_gpu_encode, .get_defaults = stub_gpu_defaults, .get_properties = stub_gpu_properties,
+};
+#endif
+
+#ifndef __APPLE__
+static struct obs_encoder_info stub_vt_h264_info = {
+        .id = "com.apple.videotoolbox.videoencoder.ave.avc", .type = OBS_ENCODER_VIDEO, .codec = "h264",
+        .get_name = stub_vt_h264_name, .create = stub_gpu_create, .destroy = stub_gpu_destroy,
+        .encode = stub_gpu_encode, .get_defaults = stub_gpu_defaults, .get_properties = stub_gpu_properties,
+};
+static struct obs_encoder_info stub_vt_hevc_info = {
+        .id = "com.apple.videotoolbox.videoencoder.ave.hevc", .type = OBS_ENCODER_VIDEO, .codec = "hevc",
+        .get_name = stub_vt_hevc_name, .create = stub_gpu_create, .destroy = stub_gpu_destroy,
+        .encode = stub_gpu_encode, .get_defaults = stub_gpu_defaults, .get_properties = stub_gpu_properties,
+};
+static struct obs_encoder_info stub_vt_prores_info = {
+        .id = "com.apple.videotoolbox.videoencoder.prores", .type = OBS_ENCODER_VIDEO, .codec = "prores",
+        .get_name = stub_vt_prores_name, .create = stub_gpu_create, .destroy = stub_gpu_destroy,
+        .encode = stub_gpu_encode, .get_defaults = stub_gpu_defaults, .get_properties = stub_gpu_properties,
+};
+#endif
+
 bool obs_module_load(void)
 {
 	obs_register_source(&ffmpeg_source);
@@ -391,7 +489,23 @@ bool obs_module_load(void)
 #endif
 
 #if defined(_WIN32) && !defined(_M_ARM64)
-	amf_load();
+        amf_load();
+#else
+        obs_register_encoder(&stub_amf_h264_info);
+        obs_register_encoder(&stub_amf_hevc_info);
+        obs_register_encoder(&stub_amf_av1_info);
+#endif
+
+#ifndef LIBAVUTIL_VAAPI_AVAILABLE
+        obs_register_encoder(&stub_vaapi_h264_info);
+        obs_register_encoder(&stub_vaapi_hevc_info);
+        obs_register_encoder(&stub_vaapi_av1_info);
+#endif
+
+#ifndef __APPLE__
+        obs_register_encoder(&stub_vt_h264_info);
+        obs_register_encoder(&stub_vt_hevc_info);
+        obs_register_encoder(&stub_vt_prores_info);
 #endif
 
 #ifdef LIBAVUTIL_VAAPI_AVAILABLE
