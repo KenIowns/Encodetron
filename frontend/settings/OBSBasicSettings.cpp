@@ -186,6 +186,20 @@ static void CheckGpuEncoderWarning(QWidget *parent, const QString &encId)
 	}
 }
 
+bool EncoderAvailable(const char *encoder)
+{
+        const char *val;
+        int i = 0;
+
+        while (obs_enum_encoder_types(i++, &val)) {
+                if (strcmp(val, encoder) == 0) {
+                        return true;
+                }
+        }
+
+        return false;
+}
+
 void OBSBasicSettings::FillSimpleRecordingValues()
 {
 #define ADD_QUALITY(str) \
