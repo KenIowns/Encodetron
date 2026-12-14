@@ -25,6 +25,8 @@ target_sources(
   PRIVATE
     $<$<BOOL:${_HAS_PIPEWIRE_CAMERA}>:camera-portal.c>
     $<$<BOOL:${_HAS_PIPEWIRE_CAMERA}>:camera-portal.h>
+    audio-helpers.c
+    audio-helpers.h
     formats.c
     formats.h
     linux-pipewire.c

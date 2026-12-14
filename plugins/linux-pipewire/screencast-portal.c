@@ -20,6 +20,7 @@
 
 #include "pipewire.h"
 #include "portal.h"
+#include "audio-helpers.h"
 
 #include <gio/gunixfdlist.h>
 
@@ -57,6 +58,8 @@ struct screencast_portal_capture {
 
 	obs_pipewire *obs_pw;
 	obs_pipewire_stream *obs_pw_stream;
+	obs_source_t *audio_source;
+	bool capture_audio;
 };
 
 /* ------------------------------------------------- */
@@ -509,6 +512,10 @@ static const char *screencast_portal_window_capture_get_name(void *data)
 	return obs_module_text("PipeWireWindowCapture");
 }
 
+static void pw_child_enum(void *d, obs_source_enum_proc_t cb, void *p) { struct screencast_portal_capture *c = d; if (c && c->audio_source) cb(c->source, c->audio_source, p); }
+static void pw_audio_tick(void *d, float sec) { UNUSED_PARAMETER(sec); struct screencast_portal_capture *c = d; if (c && c->capture_audio && !c->audio_source && audio_capture_available()) setup_audio_source(c->source, &c->audio_source, obs_data_get_string(c->settings, "audio_app"), true); }
+static bool pw_refresh_cb(obs_properties_t *props, obs_property_t *prop, void *d) { UNUSED_PARAMETER(prop); UNUSED_PARAMETER(d); obs_property_t *ap = obs_properties_get(props, "audio_app"); if (ap) populate_pw_audio_apps(ap); return true; }
+
 static void *screencast_portal_desktop_capture_create(obs_data_t *settings, obs_source_t *source)
 {
 	struct screencast_portal_capture *capture;
@@ -519,7 +526,10 @@ static void *screencast_portal_desktop_capture_create(obs_data_t *settings, obs_
 	capture->restore_token = bstrdup(obs_data_get_string(settings, "RestoreToken"));
 	capture->source = source;
 
+	capture->settings = settings;
+	capture->capture_audio = obs_data_get_bool(settings, SETTING_CAPTURE_AUDIO);
 	init_screencast_capture(capture);
+	if (audio_capture_available()) setup_audio_source(capture->source, &capture->audio_source, obs_data_get_string(settings, "audio_app"), capture->capture_audio);
 
 	return capture;
 }
@@ -533,7 +543,10 @@ static void *screencast_portal_window_capture_create(obs_data_t *settings, obs_s
 	capture->restore_token = bstrdup(obs_data_get_string(settings, "RestoreToken"));
 	capture->source = source;
 
+	capture->settings = settings;
+	capture->capture_audio = obs_data_get_bool(settings, SETTING_CAPTURE_AUDIO);
 	init_screencast_capture(capture);
+	if (audio_capture_available()) setup_audio_source(capture->source, &capture->audio_source, obs_data_get_string(settings, "audio_app"), capture->capture_audio);
 
 	return capture;
 }
@@ -548,7 +561,10 @@ static void *screencast_portal_capture_create(obs_data_t *settings, obs_source_t
 	capture->restore_token = bstrdup(obs_data_get_string(settings, "RestoreToken"));
 	capture->source = source;
 
+	capture->settings = settings;
+	capture->capture_audio = obs_data_get_bool(settings, SETTING_CAPTURE_AUDIO);
 	init_screencast_capture(capture);
+	if (audio_capture_available()) setup_audio_source(capture->source, &capture->audio_source, obs_data_get_string(settings, "audio_app"), capture->capture_audio);
 
 	return capture;
 }
@@ -570,6 +586,7 @@ static void screencast_portal_capture_destroy(void *data)
 
 	g_clear_pointer(&capture->restore_token, bfree);
 
+	destroy_audio_source(capture->source, &capture->audio_source);
 	g_clear_pointer(&capture->obs_pw_stream, obs_pipewire_stream_destroy);
 	obs_pipewire_destroy(capture->obs_pw);
 	g_cancellable_cancel(capture->cancellable);
@@ -587,6 +604,7 @@ static void screencast_portal_capture_save(void *data, obs_data_t *settings)
 static void screencast_portal_capture_get_defaults(obs_data_t *settings)
 {
 	obs_data_set_default_bool(settings, "ShowCursor", true);
+	obs_data_set_default_bool(settings, SETTING_CAPTURE_AUDIO, true);
 	obs_data_set_default_string(settings, "RestoreToken", NULL);
 }
 
@@ -613,6 +631,10 @@ static obs_properties_t *screencast_portal_capture_get_properties(void *data)
 	properties = obs_properties_create();
 	obs_properties_add_button2(properties, "Reload", obs_module_text(reload_string_id), reload_session_cb, capture);
 	obs_properties_add_bool(properties, "ShowCursor", obs_module_text("ShowCursor"));
+	obs_properties_add_bool(properties, SETTING_CAPTURE_AUDIO, "Capture Application Audio");
+	obs_property_t *ap = obs_properties_add_list(properties, "audio_app", "Application Audio Target", OBS_COMBO_TYPE_EDITABLE, OBS_COMBO_FORMAT_STRING);
+	populate_pw_audio_apps(ap);
+	obs_properties_add_button2(properties, "RefreshApps", "Refresh Running Apps", pw_refresh_cb, capture);
 
 	return properties;
 }
@@ -625,6 +647,9 @@ static void screencast_portal_capture_update(void *data, obs_data_t *settings)
 
 	if (capture->obs_pw_stream)
 		obs_pipewire_stream_set_cursor_visible(capture->obs_pw_stream, capture->cursor_visible);
+	capture->settings = settings;
+	capture->capture_audio = obs_data_get_bool(settings, SETTING_CAPTURE_AUDIO);
+	if (audio_capture_available()) setup_audio_source(capture->source, &capture->audio_source, obs_data_get_string(settings, "audio_app"), capture->capture_audio);
 }
 
 static void screencast_portal_capture_show(void *data)
@@ -673,6 +698,7 @@ static void screencast_portal_capture_video_render(void *data, gs_effect_t *effe
 
 void screencast_portal_load(void)
 {
+	obs_set_output_source(5, NULL);
 	uint32_t available_capture_types = get_available_capture_types();
 	bool desktop_capture_available = (available_capture_types & PORTAL_CAPTURE_TYPE_MONITOR) != 0;
 	bool window_capture_available = (available_capture_types & PORTAL_CAPTURE_TYPE_WINDOW) != 0;
@@ -692,7 +718,7 @@ void screencast_portal_load(void)
 	const struct obs_source_info screencast_portal_desktop_capture_info = {
 		.id = "pipewire-desktop-capture-source",
 		.type = OBS_SOURCE_TYPE_INPUT,
-		.output_flags = OBS_SOURCE_VIDEO | OBS_SOURCE_DO_NOT_DUPLICATE | OBS_SOURCE_CAP_OBSOLETE,
+		.output_flags = OBS_SOURCE_VIDEO | OBS_SOURCE_AUDIO | OBS_SOURCE_DO_NOT_DUPLICATE | OBS_SOURCE_CAP_OBSOLETE,
 		.get_name = screencast_portal_desktop_capture_get_name,
 		.create = screencast_portal_desktop_capture_create,
 		.destroy = screencast_portal_capture_destroy,
@@ -705,6 +731,8 @@ void screencast_portal_load(void)
 		.get_width = screencast_portal_capture_get_width,
 		.get_height = screencast_portal_capture_get_height,
 		.video_render = screencast_portal_capture_video_render,
+		.video_tick = pw_audio_tick,
+		.enum_active_sources = pw_child_enum,
 		.icon_type = OBS_ICON_TYPE_DESKTOP_CAPTURE,
 	};
 	if (desktop_capture_available)
@@ -714,7 +742,7 @@ void screencast_portal_load(void)
 	const struct obs_source_info screencast_portal_window_capture_info = {
 		.id = "pipewire-window-capture-source",
 		.type = OBS_SOURCE_TYPE_INPUT,
-		.output_flags = OBS_SOURCE_VIDEO | OBS_SOURCE_DO_NOT_DUPLICATE | OBS_SOURCE_CAP_OBSOLETE,
+		.output_flags = OBS_SOURCE_VIDEO | OBS_SOURCE_AUDIO | OBS_SOURCE_DO_NOT_DUPLICATE | OBS_SOURCE_CAP_OBSOLETE,
 		.get_name = screencast_portal_window_capture_get_name,
 		.create = screencast_portal_window_capture_create,
 		.destroy = screencast_portal_capture_destroy,
@@ -727,6 +755,8 @@ void screencast_portal_load(void)
 		.get_width = screencast_portal_capture_get_width,
 		.get_height = screencast_portal_capture_get_height,
 		.video_render = screencast_portal_capture_video_render,
+		.video_tick = pw_audio_tick,
+		.enum_active_sources = pw_child_enum,
 		.icon_type = OBS_ICON_TYPE_WINDOW_CAPTURE,
 	};
 	if (window_capture_available)
@@ -736,7 +766,7 @@ void screencast_portal_load(void)
 	const struct obs_source_info screencast_portal_capture_info = {
 		.id = "pipewire-screen-capture-source",
 		.type = OBS_SOURCE_TYPE_INPUT,
-		.output_flags = OBS_SOURCE_VIDEO | OBS_SOURCE_DO_NOT_DUPLICATE,
+		.output_flags = OBS_SOURCE_VIDEO | OBS_SOURCE_AUDIO | OBS_SOURCE_DO_NOT_DUPLICATE,
 		.get_name = screencast_portal_desktop_capture_get_name,
 		.create = screencast_portal_capture_create,
 		.destroy = screencast_portal_capture_destroy,
@@ -749,6 +779,8 @@ void screencast_portal_load(void)
 		.get_width = screencast_portal_capture_get_width,
 		.get_height = screencast_portal_capture_get_height,
 		.video_render = screencast_portal_capture_video_render,
+		.video_tick = pw_audio_tick,
+		.enum_active_sources = pw_child_enum,
 		.icon_type = OBS_ICON_TYPE_DESKTOP_CAPTURE,
 	};
 	obs_register_source(&screencast_portal_capture_info);
