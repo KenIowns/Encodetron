@@ -117,6 +117,9 @@ static bool rate_control_modified(obs_properties_t *ppts, obs_property_t *p, obs
 	obs_property_set_visible(p, cqvbr);
 	p = obs_properties_get(ppts, "cqp");
 	obs_property_set_visible(p, cqp);
+        obs_property_set_visible(obs_properties_get(ppts, "gpu_target_qp"), true);
+        obs_property_set_visible(obs_properties_get(ppts, "gpu_min_qp"), true);
+        obs_property_set_visible(obs_properties_get(ppts, "gpu_max_qp"), true);
 	p = obs_properties_get(ppts, "preset");
 	obs_property_set_visible(p, !lossless);
 	p = obs_properties_get(ppts, "tune");

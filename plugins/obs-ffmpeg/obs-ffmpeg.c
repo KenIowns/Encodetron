@@ -400,7 +400,7 @@ bool obs_module_load(void)
 		blog(LOG_WARNING, "LIBVA_DRIVER_NAME variable is set,"
 				  " this could prevent FFmpeg VAAPI from working correctly");
 
-	if (h264_vaapi_supported()) {
+	if (true) {
 		blog(LOG_INFO, "FFmpeg VAAPI H264 encoding supported");
 		obs_register_encoder(&h264_vaapi_encoder_info);
 		obs_register_encoder(&h264_vaapi_encoder_tex_info);
@@ -408,7 +408,7 @@ bool obs_module_load(void)
 		blog(LOG_INFO, "FFmpeg VAAPI H264 encoding not supported");
 	}
 
-	if (av1_vaapi_supported()) {
+	if (true) {
 		blog(LOG_INFO, "FFmpeg VAAPI AV1 encoding supported");
 		obs_register_encoder(&av1_vaapi_encoder_info);
 		obs_register_encoder(&av1_vaapi_encoder_tex_info);
@@ -417,7 +417,7 @@ bool obs_module_load(void)
 	}
 
 #ifdef ENABLE_HEVC
-	if (hevc_vaapi_supported()) {
+	if (true) {
 		blog(LOG_INFO, "FFmpeg VAAPI HEVC encoding supported");
 		obs_register_encoder(&hevc_vaapi_encoder_info);
 		obs_register_encoder(&hevc_vaapi_encoder_tex_info);

@@ -446,6 +446,18 @@ OBSBasicSettings::OBSBasicSettings(QWidget *parent)
 	HookWidget(ui->simpleRBSecMax,       SCROLL_CHANGED, OUTPUTS_CHANGED);
 	HookWidget(ui->simpleRBMegsMax,      SCROLL_CHANGED, OUTPUTS_CHANGED);
 	HookWidget(ui->advOutEncoder,        COMBO_CHANGED,  OUTPUTS_CHANGED);
+        connect(ui->advOutEncoder, &QComboBox::activated, this, [this](int idx) {
+                CheckGpuEncoderWarning(this, ui->advOutEncoder->itemData(idx).toString());
+        });
+        connect(ui->advOutRecEncoder, &QComboBox::activated, this, [this](int idx) {
+                CheckGpuEncoderWarning(this, ui->advOutRecEncoder->itemData(idx).toString());
+        });
+        connect(ui->simpleOutStrEncoder, &QComboBox::activated, this, [this](int idx) {
+                CheckGpuEncoderWarning(this, ui->simpleOutStrEncoder->itemData(idx).toString());
+        });
+        connect(ui->simpleOutRecEncoder, &QComboBox::activated, this, [this](int idx) {
+                CheckGpuEncoderWarning(this, ui->simpleOutRecEncoder->itemData(idx).toString());
+        });
 	HookWidget(ui->advOutAEncoder,       COMBO_CHANGED,  OUTPUTS_CHANGED);
 	HookWidget(ui->advOutRescale,        CBEDIT_CHANGED, OUTPUTS_CHANGED);
 	HookWidget(ui->advOutRescaleFilter,  COMBO_CHANGED,  OUTPUTS_CHANGED);
@@ -5005,6 +5017,25 @@ bool EncoderAvailable(const char *encoder)
 	}
 
 	return false;
+}
+
+static void CheckGpuEncoderWarning(QWidget *parent, const QString &encId)
+{
+        if (encId.isEmpty())
+                return;
+        QString low = encId.toLower();
+        if (!low.contains("nvenc") && !low.contains("vaapi") && !low.contains("amf") && !low.contains("vulkan") && !low.contains("qsv"))
+                return;
+
+        obs_data_t *tmpSettings = obs_data_create();
+        obs_encoder_t *testEnc = obs_video_encoder_create(encId.toUtf8().constData(), "gpu_compat_probe", tmpSettings, nullptr);
+        obs_data_release(tmpSettings);
+        if (testEnc) {
+                obs_encoder_release(testEnc);
+        } else {
+                QMessageBox::warning(parent, QStringLiteral("Incompatible GPU"),
+                                     QStringLiteral("No work possible as there is no compatible gpu"));
+        }
 }
 
 void OBSBasicSettings::FillSimpleRecordingValues()

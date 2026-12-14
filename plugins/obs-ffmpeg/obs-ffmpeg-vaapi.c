@@ -220,6 +220,7 @@ static bool vaapi_init_codec(struct vaapi_encoder *enc, const char *path)
 		enc->context->rc_buffer_size = enc->context->rc_max_rate > 0 ? enc->context->rc_max_rate : enc->context->bit_rate;
 	}
 
+        obs_data_t *settings = obs_encoder_get_settings(enc->encoder);
         int target_qp = (int)obs_data_get_int(settings, "gpu_target_qp");
         int min_qp = (int)obs_data_get_int(settings, "gpu_min_qp");
         int max_qp = (int)obs_data_get_int(settings, "gpu_max_qp");
@@ -1075,7 +1076,10 @@ static bool rate_control_modified(obs_properties_t *ppts, obs_property_t *p, obs
 	set_visible(ppts, "bufsize", rc_mode->bitrate && use_buf);
 	set_visible(ppts, "maxrate", rc_mode->maxrate);
 
-	return true;
+	obs_property_set_visible(obs_properties_get(ppts, "gpu_target_qp"), true);
+        obs_property_set_visible(obs_properties_get(ppts, "gpu_min_qp"), true);
+        obs_property_set_visible(obs_properties_get(ppts, "gpu_max_qp"), true);
+        return true;
 }
 
 static bool use_bufsize_modified(obs_properties_t *ppts, obs_property_t *p, obs_data_t *settings)
