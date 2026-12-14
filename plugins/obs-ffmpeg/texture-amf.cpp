@@ -2732,7 +2732,8 @@ static bool enum_luids(void *param, uint32_t idx, uint64_t luid)
 }
 
 extern "C" void amf_load(void)
-try {
+{
+	try {
 	AMF_RESULT res;
 	HMODULE amf_module_test;
 
@@ -2883,6 +2884,7 @@ try {
 #endif
                 register_av1();
         }
+}
 
 
 extern "C" void amf_unload(void)

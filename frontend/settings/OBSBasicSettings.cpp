@@ -572,6 +572,9 @@ OBSBasicSettings::OBSBasicSettings(QWidget *parent)
 	HookWidget(ui->simpleRBSecMax,       SCROLL_CHANGED, OUTPUTS_CHANGED);
 	HookWidget(ui->simpleRBMegsMax,      SCROLL_CHANGED, OUTPUTS_CHANGED);
 	HookWidget(ui->advOutEncoder,        COMBO_CHANGED,  OUTPUTS_CHANGED);
+	connect(ui->advOutEncoder, &QComboBox::activated, this, [this](int idx) {
+		CheckGpuEncoderWarning(this, ui->advOutEncoder->itemData(idx).toString());
+	});
         connect(ui->advOutRecEncoder, &QComboBox::currentIndexChanged, this, [this](int idx) {
                 if (!loading && idx >= 0)
                         CheckGpuEncoderWarning(this, ui->advOutRecEncoder->itemData(idx).toString());
