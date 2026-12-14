@@ -1,6 +1,7 @@
 cmake_minimum_required(VERSION 3.28...3.30)
 
 find_package(X11 REQUIRED)
+find_package(PipeWire 0.3.33 REQUIRED)
 
 find_package(
   XCB
@@ -13,6 +14,8 @@ add_library(OBS::capture ALIAS linux-capture)
 target_sources(
   linux-capture
   PRIVATE
+    ../linux-pipewire/audio-helpers.c
+    ../linux-pipewire/audio-helpers.h
     linux-capture.c
     xcomposite-input.c
     xcomposite-input.h
@@ -25,7 +28,7 @@ target_sources(
 
 target_link_libraries(
   linux-capture
-  PRIVATE OBS::libobs OBS::glad X11::X11 XCB::XCB XCB::XFIXES XCB::RANDR XCB::SHM XCB::XINERAMA XCB::COMPOSITE
+  PRIVATE OBS::libobs OBS::glad X11::X11 XCB::XCB XCB::XFIXES XCB::RANDR XCB::SHM XCB::XINERAMA XCB::COMPOSITE PipeWire::PipeWire
 )
 
 set_target_properties_obs(linux-capture PROPERTIES FOLDER plugins PREFIX "")

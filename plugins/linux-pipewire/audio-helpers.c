@@ -184,6 +184,7 @@ void setup_audio_source(obs_source_t *parent, obs_source_t **child, const char *
 	}
 	if (a && strcmp(a->target, clean) == 0) return;
 	if (a) { stop_native_pw(a); *child = NULL; }
+	pw_init(NULL, NULL);
 	a = bzalloc(sizeof(struct pw_native_audio));
 	a->parent = parent;
 	snprintf(a->target, sizeof(a->target), "%s", clean);

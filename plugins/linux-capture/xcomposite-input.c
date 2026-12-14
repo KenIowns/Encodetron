@@ -16,6 +16,7 @@
 #include <ctype.h>
 
 #include "xhelpers.h"
+#include "../linux-pipewire/audio-helpers.h"
 #include "xcursor-xcb.h"
 #include "xcomposite-input.h"
 #include <util/platform.h>
@@ -43,6 +44,8 @@ struct xcompcap {
 
 	const char *windowName;
 	xcb_window_t win;
+	obs_source_t *audio_source;
+	bool capture_audio;
 	int crop_top;
 	int crop_left;
 	int crop_right;
@@ -576,6 +579,7 @@ static void xcompcap_destroy(void *data)
 	obs_enter_graphics();
 	pthread_mutex_lock(&s->lock);
 
+	destroy_audio_source(s->source, &s->audio_source);
 	watcher_unregister(conn, s);
 	xcomp_cleanup_pixmap(disp, s);
 
@@ -728,6 +732,8 @@ static inline bool compare_ids(const char *id1, const char *id2)
 	return id1 && id2 && strcmp(id1, id2) == 0;
 }
 
+static bool xcomp_refresh_apps_cb(obs_properties_t *props, obs_property_t *prop, void *d) { UNUSED_PARAMETER(prop); UNUSED_PARAMETER(d); obs_property_t *ap = obs_properties_get(props, "audio_app"); if (ap) populate_pw_audio_apps(ap); return true; }
+
 static obs_properties_t *xcompcap_props(void *data)
 {
 	struct xcompcap *s = (struct xcompcap *)data;
@@ -833,6 +839,10 @@ static obs_properties_t *xcompcap_props(void *data)
 	obs_properties_add_bool(props, "include_border", obs_module_text("IncludeXBorder"));
 
 	obs_properties_add_bool(props, "exclude_alpha", obs_module_text("ExcludeAlpha"));
+	obs_properties_add_bool(props, SETTING_CAPTURE_AUDIO, "Capture Application Audio");
+	obs_property_t *ap = obs_properties_add_list(props, "audio_app", "Application Audio Target", OBS_COMBO_TYPE_EDITABLE, OBS_COMBO_FORMAT_STRING);
+	populate_pw_audio_apps(ap);
+	obs_properties_add_button2(props, "RefreshApps", "Refresh Running Apps", xcomp_refresh_apps_cb, s);
 
 	return props;
 }
@@ -847,6 +857,7 @@ static void xcompcap_defaults(obs_data_t *settings)
 	obs_data_set_default_bool(settings, "show_cursor", true);
 	obs_data_set_default_bool(settings, "include_border", false);
 	obs_data_set_default_bool(settings, "exclude_alpha", false);
+	obs_data_set_default_bool(settings, SETTING_CAPTURE_AUDIO, true);
 }
 
 static void xcompcap_update(void *data, obs_data_t *settings)
@@ -878,6 +889,16 @@ static void xcompcap_update(void *data, obs_data_t *settings)
 	bfree(prev_name);
 
 	s->win = xcomp_find_window(conn, disp, s->windowName);
+	s->capture_audio = obs_data_get_bool(settings, SETTING_CAPTURE_AUDIO);
+	const char *req_app = obs_data_get_string(settings, "audio_app");
+	char auto_cls[ 256 ] = {0};
+	if ((!req_app || !*req_app || strncasecmp(req_app, "Auto", 4) == 0) && xcomp_window_exists(conn, s->win)) {
+		struct dstr wcls = xcomp_window_class(conn, s->win);
+		if (wcls.array && *wcls.array) snprintf(auto_cls, sizeof(auto_cls), "%s", wcls.array);
+		dstr_free(&wcls);
+		if (*auto_cls) req_app = auto_cls;
+	}
+	setup_audio_source(s->source, &s->audio_source, req_app, s->capture_audio);
 	if (!s->window_hooked && xcomp_window_exists(conn, s->win)) {
 		s->window_hooked = true;
 
@@ -959,7 +980,7 @@ void xcomposite_load(void)
 
 	struct obs_source_info sinfo = {
 		.id = "xcomposite_input",
-		.output_flags = OBS_SOURCE_VIDEO | OBS_SOURCE_CUSTOM_DRAW | OBS_SOURCE_DO_NOT_DUPLICATE,
+		.output_flags = OBS_SOURCE_VIDEO | OBS_SOURCE_AUDIO | OBS_SOURCE_CUSTOM_DRAW | OBS_SOURCE_DO_NOT_DUPLICATE,
 		.get_name = xcompcap_getname,
 		.create = xcompcap_create,
 		.destroy = xcompcap_destroy,

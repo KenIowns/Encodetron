@@ -27,6 +27,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <util/dstr.h>
 #include "xcursor-xcb.h"
 #include "xhelpers.h"
+#include "../linux-pipewire/audio-helpers.h"
 
 #define XSHM_DATA(voidptr) struct xshm_data *data = voidptr;
 
@@ -36,6 +37,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 struct xshm_data {
 	obs_source_t *source;
+	obs_source_t *audio_source;
 
 	xcb_connection_t *xcb;
 	xcb_screen_t *xcb_screen;
@@ -287,6 +289,7 @@ static void xshm_update(void *vptr, obs_data_t *settings)
 	data->cut_bot = obs_data_get_int(settings, "cut_bot");
 
 	xshm_capture_start(data);
+	setup_audio_source(data->source, &data->audio_source, obs_data_get_string(settings, "audio_app"), obs_data_get_bool(settings, SETTING_CAPTURE_AUDIO));
 }
 
 /**
@@ -301,6 +304,7 @@ static void xshm_defaults(obs_data_t *defaults, int ver)
 	obs_data_set_default_int(defaults, "cut_left", 0);
 	obs_data_set_default_int(defaults, "cut_right", 0);
 	obs_data_set_default_int(defaults, "cut_bot", 0);
+	obs_data_set_default_bool(defaults, SETTING_CAPTURE_AUDIO, true);
 }
 
 static void xshm_defaults_v1(obs_data_t *defaults)
@@ -417,6 +421,8 @@ static bool xshm_server_changed(obs_properties_t *props, obs_property_t *p, obs_
 /**
  * Get the properties for the capture
  */
+static bool xshm_refresh_apps_cb(obs_properties_t *props, obs_property_t *prop, void *d) { UNUSED_PARAMETER(prop); UNUSED_PARAMETER(d); obs_property_t *ap = obs_properties_get(props, "audio_app"); if (ap) populate_pw_audio_apps(ap); return true; }
+
 static obs_properties_t *xshm_properties(void *vptr)
 {
 	XSHM_DATA(vptr);
@@ -440,6 +446,10 @@ static obs_properties_t *xshm_properties(void *vptr)
 	prop = obs_properties_add_int(props, "cut_bot", obs_module_text("CropBottom"), 0, 4096, 1);
 	obs_property_int_set_suffix(prop, " px");
 
+	obs_properties_add_bool(props, SETTING_CAPTURE_AUDIO, "Capture Application Audio");
+	obs_property_t *ap = obs_properties_add_list(props, "audio_app", "Application Audio Target", OBS_COMBO_TYPE_EDITABLE, OBS_COMBO_FORMAT_STRING);
+	populate_pw_audio_apps(ap);
+	obs_properties_add_button2(props, "RefreshApps", "Refresh Running Apps", xshm_refresh_apps_cb, data);
 	obs_property_t *server = obs_properties_add_text(props, "server", obs_module_text("XServer"), OBS_TEXT_DEFAULT);
 
 	obs_property_set_modified_callback(advanced, xshm_toggle_advanced);
@@ -463,6 +473,7 @@ static void xshm_destroy(void *vptr)
 	if (!data)
 		return;
 
+	destroy_audio_source(data->source, &data->audio_source);
 	xshm_capture_stop(data);
 
 	bfree(data);
@@ -576,7 +587,7 @@ static uint32_t xshm_getheight(void *vptr)
 struct obs_source_info xshm_input = {
 	.id = "xshm_input",
 	.type = OBS_SOURCE_TYPE_INPUT,
-	.output_flags = OBS_SOURCE_VIDEO | OBS_SOURCE_CUSTOM_DRAW | OBS_SOURCE_DO_NOT_DUPLICATE | OBS_SOURCE_SRGB |
+	.output_flags = OBS_SOURCE_VIDEO | OBS_SOURCE_AUDIO | OBS_SOURCE_CUSTOM_DRAW | OBS_SOURCE_DO_NOT_DUPLICATE | OBS_SOURCE_SRGB |
 			OBS_SOURCE_CAP_OBSOLETE,
 	.get_name = xshm_getname,
 	.create = xshm_create,
@@ -594,7 +605,7 @@ struct obs_source_info xshm_input = {
 struct obs_source_info xshm_input_v2 = {
 	.id = "xshm_input_v2",
 	.type = OBS_SOURCE_TYPE_INPUT,
-	.output_flags = OBS_SOURCE_VIDEO | OBS_SOURCE_CUSTOM_DRAW | OBS_SOURCE_DO_NOT_DUPLICATE | OBS_SOURCE_SRGB,
+	.output_flags = OBS_SOURCE_VIDEO | OBS_SOURCE_AUDIO | OBS_SOURCE_CUSTOM_DRAW | OBS_SOURCE_DO_NOT_DUPLICATE | OBS_SOURCE_SRGB,
 	.get_name = xshm_getname,
 	.create = xshm_create,
 	.destroy = xshm_destroy,
