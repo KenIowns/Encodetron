@@ -10,8 +10,11 @@ MODULE_EXPORT const char *obs_module_description(void)
 	return "NVIDIA Encoder (NVENC) Plugin";
 }
 
+bool encodetron_nvenc_hw_ok = false;
+
 bool obs_module_load(void)
 {
+	{ obs_data_t *pd = obs_get_private_data(); obs_data_set_bool(pd, "encodetron_hw_nvenc", nvenc_supported()); obs_data_release(pd); }
 	if (!nvenc_supported()) {
 		blog(LOG_INFO, "NVENC not supported");
 		return false;

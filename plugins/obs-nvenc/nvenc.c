@@ -448,7 +448,6 @@ static bool init_encoder_h264(struct nvenc_data *enc, obs_data_t *settings)
 	bool lossless = strcmp(enc->props.rate_control, "lossless") == 0;
 
 	if (!init_encoder_base(enc, settings)) {
-		obs_encoder_set_last_error(enc->encoder, "No work possible as there is no compatible gpu");
 		return false;
 	}
 
@@ -611,7 +610,6 @@ static bool init_encoder_h264(struct nvenc_data *enc, obs_data_t *settings)
 static bool init_encoder_hevc(struct nvenc_data *enc, obs_data_t *settings)
 {
 	if (!init_encoder_base(enc, settings)) {
-		obs_encoder_set_last_error(enc->encoder, "No work possible as there is no compatible gpu");
 		return false;
 	}
 
@@ -740,7 +738,6 @@ static bool init_encoder_hevc(struct nvenc_data *enc, obs_data_t *settings)
 static bool init_encoder_av1(struct nvenc_data *enc, obs_data_t *settings)
 {
 	if (!init_encoder_base(enc, settings)) {
-		obs_encoder_set_last_error(enc->encoder, "No work possible as there is no compatible gpu");
 		return false;
 	}
 

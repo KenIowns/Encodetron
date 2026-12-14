@@ -164,6 +164,9 @@ static void obs_qsv_defaults(obs_data_t *settings, int ver, enum qsv_codec codec
 {
 	obs_data_set_default_string(settings, "target_usage", "TU4");
 	obs_data_set_default_int(settings, "bitrate", 5000);
+	obs_data_set_default_int(settings, "gpu_target_qp", -1);
+	obs_data_set_default_int(settings, "gpu_min_qp", -1);
+	obs_data_set_default_int(settings, "gpu_max_qp", -1);
 	obs_data_set_default_int(settings, "max_bitrate", 6000);
 	obs_data_set_default_string(settings, "profile", codec == QSV_CODEC_AVC ? "high" : "main");
 	obs_data_set_default_string(settings, "rate_control", "CBR");
@@ -827,7 +830,6 @@ static void *obs_qsv_create(enum qsv_codec codec, obs_data_t *settings, obs_enco
 						break;
 					}
 					const char *const text = obs_module_text("8bitUnsupportedHdr");
-					obs_encoder_set_last_error(encoder, "No work possible as there is no compatible gpu");
 					error("%s", text);
 					bfree(obsqsv);
 					return NULL;
@@ -1429,7 +1431,7 @@ struct obs_encoder_info obs_qsv_av1_encoder_tex = {
 };
 
 struct obs_encoder_info obs_qsv_av1_encoder = {
-	.id = "obs_qsv11_av1_soft",
+	.id = "obs_qsv11_av1",
 	.type = OBS_ENCODER_VIDEO,
 	.codec = "av1",
 	.get_name = obs_qsv_getname_av1,
@@ -1461,7 +1463,7 @@ struct obs_encoder_info obs_qsv_hevc_encoder_tex = {
 };
 
 struct obs_encoder_info obs_qsv_hevc_encoder = {
-	.id = "obs_qsv11_hevc_soft",
+	.id = "obs_qsv11_hevc",
 	.type = OBS_ENCODER_VIDEO,
 	.codec = "hevc",
 	.get_name = obs_qsv_getname_hevc,

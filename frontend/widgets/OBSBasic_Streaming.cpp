@@ -45,8 +45,72 @@ void OBSBasic::DisplayStreamStartError()
 	QMessageBox::critical(this, QTStr("Output.StartStreamFailed"), message);
 }
 
+#include <QDir>
+#include <QFile>
+
+static bool IsGpuEncoderCompatibleForStart(const char *encId)
+{
+	if (!encId || !*encId)
+		return true;
+	QString low = QString::fromUtf8(encId).toLower();
+	if (!low.contains("nvenc") && !low.contains("vaapi") && !low.contains("amf") && !low.contains("vulkan") && !low.contains("qsv"))
+		return true;
+
+	auto hasVendor = [](const char *hex) -> bool {
+#ifdef __linux__
+		QDir dri("/sys/class/drm");
+		for (const QString &entry : dri.entryList(QStringList() << "card*", QDir::Dirs)) {
+			QFile f("/sys/class/drm/" + entry + "/device/vendor");
+			if (f.open(QIODevice::ReadOnly)) {
+				if (f.readAll().trimmed().toLower() == QString::fromLatin1(hex).toLower())
+					return true;
+			}
+		}
+		return false;
+#else
+		UNUSED_PARAMETER(hex);
+		return true;
+#endif
+	};
+
+	if (low.contains("nvenc"))
+		return hasVendor("0x10de");
+	if (low.contains("qsv"))
+		return hasVendor("0x8086");
+	if (low.contains("amf")) {
+#ifdef _WIN32
+		return hasVendor("0x1002");
+#else
+		return false;
+#endif
+	}
+	if (low.contains("vaapi"))
+		return (hasVendor("0x1002") || hasVendor("0x8086"));
+	if (low.contains("vulkan")) {
+		obs_data_t *tmp = obs_data_create();
+		obs_encoder_t *e = obs_video_encoder_create(encId, "vlk_start_probe", tmp, nullptr);
+		obs_data_release(tmp);
+		if (!e)
+			return false;
+		obs_encoder_release(e);
+		return true;
+	}
+	return true;
+}
+
 void OBSBasic::StartStreaming()
 {
+	{
+		const char *mode = config_get_string(activeConfiguration, "Output", "Mode");
+		const char *enc = (mode && astrcmpi(mode, "Advanced") == 0)
+			? config_get_string(activeConfiguration, "AdvOut", "Encoder")
+			: config_get_string(activeConfiguration, "SimpleOut", "StreamEncoder");
+		if (!IsGpuEncoderCompatibleForStart(enc)) {
+			OBSMessageBox::critical(this, QTStr("Output.StartStreamFailed"),
+			                        QStringLiteral("No work possible as there is no compatible gpu"));
+			return;
+		}
+	}
 	if (outputHandler->StreamingActive()) {
 		return;
 	}

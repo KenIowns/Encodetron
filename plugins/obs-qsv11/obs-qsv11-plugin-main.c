@@ -73,6 +73,8 @@ extern struct obs_encoder_info obs_qsv_av1_encoder;
 extern struct obs_encoder_info obs_qsv_hevc_encoder_tex;
 extern struct obs_encoder_info obs_qsv_hevc_encoder;
 
+bool encodetron_qsv_hw_ok = false;
+
 bool obs_module_load(void)
 {
 	adapter_count = MAX_ADAPTERS;
@@ -89,18 +91,18 @@ bool obs_module_load(void)
 	}
 
 	if (true) {
-		obs_register_encoder(&obs_qsv_encoder_tex_v2);
-		obs_register_encoder(&obs_qsv_encoder_tex);
+		// obs_register_encoder(&obs_qsv_encoder_tex_v2);
+		// obs_register_encoder(&obs_qsv_encoder_tex);
 		obs_register_encoder(&obs_qsv_encoder_v2);
-		obs_register_encoder(&obs_qsv_encoder);
+		// obs_register_encoder(&obs_qsv_encoder);
 	}
 	if (true) {
-		obs_register_encoder(&obs_qsv_av1_encoder_tex);
+		// obs_register_encoder(&obs_qsv_av1_encoder_tex);
 		obs_register_encoder(&obs_qsv_av1_encoder);
 	}
 #if ENABLE_HEVC
 	if (true) {
-		obs_register_encoder(&obs_qsv_hevc_encoder_tex);
+		// obs_register_encoder(&obs_qsv_hevc_encoder_tex);
 		obs_register_encoder(&obs_qsv_hevc_encoder);
 	}
 #endif
