@@ -53,6 +53,10 @@
 #include <QTimer>
 #include <QElapsedTimer>
 
+#ifdef _WIN32
+#include <windows.h>
+#endif
+
 static bool HasGpuVendor(const char *hexVendor)
 {
 #ifdef __linux__
@@ -65,9 +69,22 @@ static bool HasGpuVendor(const char *hexVendor)
 		}
 	}
 	return false;
+#elif defined(_WIN32)
+	QString target = QString::fromLatin1(hexVendor).toLower();
+	if (target.startsWith("0x"))
+		target = target.mid(2);
+	QString venTag = QString("ven_%1").arg(target);
+	DISPLAY_DEVICEW dd = {};
+	dd.cb = sizeof(dd);
+	for (DWORD i = 0; EnumDisplayDevicesW(nullptr, i, &dd, 0); ++i) {
+		QString devId = QString::fromWCharArray(dd.DeviceID).toLower();
+		if (devId.contains(venTag))
+			return true;
+	}
+	return false;
 #else
 	UNUSED_PARAMETER(hexVendor);
-	return true;
+	return false;
 #endif
 }
 
@@ -76,7 +93,7 @@ static void CheckGpuEncoderWarning(QWidget *parent, const QString &encId)
 	if (encId.isEmpty())
 		return;
 	QString low = encId.toLower();
-	if (!low.contains("nvenc") && !low.contains("vaapi") && !low.contains("amf") && !low.contains("vulkan") && !low.contains("qsv"))
+	if (!low.contains("nvenc") && !low.contains("vaapi") && !low.contains("amf") && !low.contains("vulkan") && !low.contains("qsv") && !low.contains("videotoolbox"))
 		return;
 
 	bool compatible = false;
@@ -92,7 +109,7 @@ static void CheckGpuEncoderWarning(QWidget *parent, const QString &encId)
 #endif
 	} else if (low.contains("vaapi")) {
 		compatible = (HasGpuVendor("0x1002") || HasGpuVendor("0x8086"));
-	} else if (low.contains("vulkan")) {
+	} else if (low.contains("vulkan") || low.contains("videotoolbox")) {
 		obs_data_t *tmp = obs_data_create();
 		obs_encoder_t *e = obs_video_encoder_create(encId.toUtf8().constData(), "vlk_probe", tmp, nullptr);
 		obs_data_release(tmp);

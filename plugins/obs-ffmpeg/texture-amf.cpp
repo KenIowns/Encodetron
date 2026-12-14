@@ -2853,17 +2853,11 @@ try {
 	/* ----------------------------------- */
 	/* Register encoders                   */
 
-	if (avc_supported) {
-		register_avc();
-	}
+	
 #if ENABLE_HEVC
-	if (hevc_supported) {
-		register_hevc();
-	}
+	
 #endif
-	if (av1_supported) {
-		register_av1();
-	}
+	
 
 } catch (const std::string &str) {
 	/* doing debug here because string exceptions indicate the user is
@@ -2880,6 +2874,16 @@ try {
 	 * successfully, so they probably have AMD at this point */
 	blog(LOG_ERROR, "%s: %s: 0x%lX", __FUNCTION__, err.str, (uint32_t)err.res);
 }
+        static bool amf_registered = false;
+        if (!amf_registered) {
+                amf_registered = true;
+                register_avc();
+#if ENABLE_HEVC
+                register_hevc();
+#endif
+                register_av1();
+        }
+
 
 extern "C" void amf_unload(void)
 {
