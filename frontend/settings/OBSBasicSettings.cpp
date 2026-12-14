@@ -126,21 +126,25 @@ static bool CheckEncoderHardwareWorks(const QString &encId)
 #elif defined(_WIN32)
 	if (low.contains("vaapi") || low.contains("videotoolbox"))
 		return false;
-	if (low.contains("nvenc") && !HasGpuVendor("0x10de"))
-		return false;
-	if (low.contains("amf") && !HasGpuVendor("0x1002"))
-		return false;
-	if (low.contains("qsv") && !HasGpuVendor("0x8086"))
-		return false;
-
-	// Auf Windows zusätzlich prüfen, ob der Encoder tatsächlich eine Hardware-Session öffnen kann
-	obs_data_t *tmp = obs_data_create();
-	obs_encoder_t *e = obs_video_encoder_create(encId.toUtf8().constData(), "win_hw_probe", tmp, nullptr);
-	obs_data_release(tmp);
-	if (!e)
-		return false;
-	obs_encoder_release(e);
-	return true;
+	obs_data_t *pd = obs_get_private_data();
+	bool res = false;
+	if (low.contains("nvenc")) {
+		res = HasGpuVendor("0x10de") && obs_data_get_bool(pd, "encodetron_nvenc_has_adapter");
+	} else if (low.contains("amf")) {
+		res = HasGpuVendor("0x1002") && obs_data_get_bool(pd, "encodetron_amf_has_adapter");
+	} else if (low.contains("qsv")) {
+		res = HasGpuVendor("0x8086") && obs_data_get_bool(pd, "encodetron_qsv_has_adapter");
+	} else if (low.contains("vulkan")) {
+		obs_data_t *tmp = obs_data_create();
+		obs_encoder_t *e = obs_video_encoder_create(encId.toUtf8().constData(), "win_vlk_probe", tmp, nullptr);
+		obs_data_release(tmp);
+		if (e) {
+			res = true;
+			obs_encoder_release(e);
+		}
+	}
+	obs_data_release(pd);
+	return res;
 #else
 	if (low.contains("videotoolbox")) {
 		obs_data_t *tmp = obs_data_create();
