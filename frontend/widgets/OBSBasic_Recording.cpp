@@ -158,35 +158,24 @@ static bool HasGpuVendor(const char *hexVendor)
 #endif
 }
 
-static bool IsGpuEncoderCompatibleForStart(const char *encId)
+static bool CheckEncoderHardwareWorks(const QString &encId)
 {
-	if (!encId || !*encId)
-		return true;
-	QString low = QString::fromUtf8(encId).toLower();
+	QString low = encId.toLower();
 	if (!low.contains("nvenc") && !low.contains("vaapi") && !low.contains("amf") && !low.contains("vulkan") && !low.contains("qsv") && !low.contains("videotoolbox"))
 		return true;
 
+#ifdef __linux__
 	if (low.contains("nvenc"))
 		return HasGpuVendor("0x10de");
 	if (low.contains("qsv"))
 		return HasGpuVendor("0x8086");
-	if (low.contains("amf")) {
-#ifdef _WIN32
-		return HasGpuVendor("0x1002");
-#else
+	if (low.contains("amf"))
 		return false;
-#endif
-	}
-	if (low.contains("vaapi")) {
-#ifdef __linux__
+	if (low.contains("vaapi"))
 		return (HasGpuVendor("0x1002") || HasGpuVendor("0x8086"));
-#else
-		return false;
-#endif
-	}
-	if (low.contains("vulkan") || low.contains("videotoolbox")) {
+	if (low.contains("vulkan")) {
 		obs_data_t *tmp = obs_data_create();
-		obs_encoder_t *e = obs_video_encoder_create(encId, "gpu_start_probe", tmp, nullptr);
+		obs_encoder_t *e = obs_video_encoder_create(encId.toUtf8().constData(), "vlk_probe", tmp, nullptr);
 		obs_data_release(tmp);
 		if (!e)
 			return false;
@@ -194,6 +183,43 @@ static bool IsGpuEncoderCompatibleForStart(const char *encId)
 		return true;
 	}
 	return true;
+#elif defined(_WIN32)
+	if (low.contains("vaapi") || low.contains("videotoolbox"))
+		return false;
+	if (low.contains("nvenc") && !HasGpuVendor("0x10de"))
+		return false;
+	if (low.contains("amf") && !HasGpuVendor("0x1002"))
+		return false;
+	if (low.contains("qsv") && !HasGpuVendor("0x8086"))
+		return false;
+
+	// Auf Windows zusätzlich prüfen, ob der Encoder tatsächlich eine Hardware-Session öffnen kann
+	obs_data_t *tmp = obs_data_create();
+	obs_encoder_t *e = obs_video_encoder_create(encId.toUtf8().constData(), "win_hw_probe", tmp, nullptr);
+	obs_data_release(tmp);
+	if (!e)
+		return false;
+	obs_encoder_release(e);
+	return true;
+#else
+	if (low.contains("videotoolbox")) {
+		obs_data_t *tmp = obs_data_create();
+		obs_encoder_t *e = obs_video_encoder_create(encId.toUtf8().constData(), "vt_probe", tmp, nullptr);
+		obs_data_release(tmp);
+		if (!e)
+			return false;
+		obs_encoder_release(e);
+		return true;
+	}
+	return false;
+#endif
+}
+
+static bool IsGpuEncoderCompatibleForStart(const char *encId)
+{
+	if (!encId || !*encId)
+		return true;
+	return CheckEncoderHardwareWorks(QString::fromUtf8(encId));
 }
 
 void OBSBasic::StartRecording()
