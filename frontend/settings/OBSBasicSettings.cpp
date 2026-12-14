@@ -103,7 +103,7 @@ static void CheckGpuEncoderWarning(QWidget *parent, const QString &encId)
 	if (encId.isEmpty())
 		return;
 	QString low = encId.toLower();
-	if (!low.contains("nvenc") && !low.contains("vaapi") && !low.contains("amf") && !low.contains("vulkan") && !low.contains("qsv") && !low.contains("videotoolbox"))
+	if (!low.contains("nvenc") && !low.contains("vaapi") && !low.contains("amf") && !low.contains("vulkan") && !low.contains("qsv") && !low.contains("videotoolbox") && !low.contains("v4l2m2m") && !low.contains("rkmpp") && !low.contains("mediacodec"))
 		return;
 
 	bool compatible = false;

@@ -447,6 +447,90 @@ static struct obs_encoder_info stub_vt_prores_info = {
 };
 #endif
 
+
+static const char *stub_nvenc_h264_name(void *u) { UNUSED_PARAMETER(u); return "NVIDIA NVENC H.264"; }
+static const char *stub_nvenc_hevc_name(void *u) { UNUSED_PARAMETER(u); return "NVIDIA NVENC HEVC"; }
+static const char *stub_nvenc_av1_name(void *u) { UNUSED_PARAMETER(u); return "NVIDIA NVENC AV1"; }
+static const char *stub_qsv_h264_name(void *u) { UNUSED_PARAMETER(u); return "QuickSync H.264"; }
+static const char *stub_qsv_hevc_name(void *u) { UNUSED_PARAMETER(u); return "QuickSync HEVC"; }
+static const char *stub_qsv_av1_name(void *u) { UNUSED_PARAMETER(u); return "QuickSync AV1"; }
+static const char *stub_v4l2_h264_name(void *u) { UNUSED_PARAMETER(u); return "V4L2 M2M H.264 Hardware"; }
+static const char *stub_v4l2_hevc_name(void *u) { UNUSED_PARAMETER(u); return "V4L2 M2M HEVC Hardware"; }
+static const char *stub_rkmpp_h264_name(void *u) { UNUSED_PARAMETER(u); return "Rockchip MPP H.264 Hardware"; }
+static const char *stub_rkmpp_hevc_name(void *u) { UNUSED_PARAMETER(u); return "Rockchip MPP HEVC Hardware"; }
+static const char *stub_mc_h264_name(void *u) { UNUSED_PARAMETER(u); return "MediaCodec H.264 Hardware"; }
+static const char *stub_mc_hevc_name(void *u) { UNUSED_PARAMETER(u); return "MediaCodec HEVC Hardware"; }
+static const char *stub_mc_av1_name(void *u) { UNUSED_PARAMETER(u); return "MediaCodec AV1 Hardware"; }
+
+#ifdef __APPLE__
+static struct obs_encoder_info stub_nvenc_h264_info = {
+        .id = "obs_nvenc_h264_tex", .type = OBS_ENCODER_VIDEO, .codec = "h264",
+        .get_name = stub_nvenc_h264_name, .create = stub_gpu_create, .destroy = stub_gpu_destroy,
+        .encode = stub_gpu_encode, .get_defaults = stub_gpu_defaults, .get_properties = stub_gpu_properties,
+};
+static struct obs_encoder_info stub_nvenc_hevc_info = {
+        .id = "obs_nvenc_hevc_tex", .type = OBS_ENCODER_VIDEO, .codec = "hevc",
+        .get_name = stub_nvenc_hevc_name, .create = stub_gpu_create, .destroy = stub_gpu_destroy,
+        .encode = stub_gpu_encode, .get_defaults = stub_gpu_defaults, .get_properties = stub_gpu_properties,
+};
+static struct obs_encoder_info stub_nvenc_av1_info = {
+        .id = "obs_nvenc_av1_tex", .type = OBS_ENCODER_VIDEO, .codec = "av1",
+        .get_name = stub_nvenc_av1_name, .create = stub_gpu_create, .destroy = stub_gpu_destroy,
+        .encode = stub_gpu_encode, .get_defaults = stub_gpu_defaults, .get_properties = stub_gpu_properties,
+};
+static struct obs_encoder_info stub_qsv_h264_info = {
+        .id = "obs_qsv11_v2", .type = OBS_ENCODER_VIDEO, .codec = "h264",
+        .get_name = stub_qsv_h264_name, .create = stub_gpu_create, .destroy = stub_gpu_destroy,
+        .encode = stub_gpu_encode, .get_defaults = stub_gpu_defaults, .get_properties = stub_gpu_properties,
+};
+static struct obs_encoder_info stub_qsv_hevc_info = {
+        .id = "obs_qsv11_hevc", .type = OBS_ENCODER_VIDEO, .codec = "hevc",
+        .get_name = stub_qsv_hevc_name, .create = stub_gpu_create, .destroy = stub_gpu_destroy,
+        .encode = stub_gpu_encode, .get_defaults = stub_gpu_defaults, .get_properties = stub_gpu_properties,
+};
+static struct obs_encoder_info stub_qsv_av1_info = {
+        .id = "obs_qsv11_av1", .type = OBS_ENCODER_VIDEO, .codec = "av1",
+        .get_name = stub_qsv_av1_name, .create = stub_gpu_create, .destroy = stub_gpu_destroy,
+        .encode = stub_gpu_encode, .get_defaults = stub_gpu_defaults, .get_properties = stub_gpu_properties,
+};
+#endif
+
+static struct obs_encoder_info stub_v4l2_h264_info = {
+        .id = "ffmpeg_h264_v4l2m2m", .type = OBS_ENCODER_VIDEO, .codec = "h264",
+        .get_name = stub_v4l2_h264_name, .create = stub_gpu_create, .destroy = stub_gpu_destroy,
+        .encode = stub_gpu_encode, .get_defaults = stub_gpu_defaults, .get_properties = stub_gpu_properties,
+};
+static struct obs_encoder_info stub_v4l2_hevc_info = {
+        .id = "ffmpeg_hevc_v4l2m2m", .type = OBS_ENCODER_VIDEO, .codec = "hevc",
+        .get_name = stub_v4l2_hevc_name, .create = stub_gpu_create, .destroy = stub_gpu_destroy,
+        .encode = stub_gpu_encode, .get_defaults = stub_gpu_defaults, .get_properties = stub_gpu_properties,
+};
+static struct obs_encoder_info stub_rkmpp_h264_info = {
+        .id = "ffmpeg_h264_rkmpp", .type = OBS_ENCODER_VIDEO, .codec = "h264",
+        .get_name = stub_rkmpp_h264_name, .create = stub_gpu_create, .destroy = stub_gpu_destroy,
+        .encode = stub_gpu_encode, .get_defaults = stub_gpu_defaults, .get_properties = stub_gpu_properties,
+};
+static struct obs_encoder_info stub_rkmpp_hevc_info = {
+        .id = "ffmpeg_hevc_rkmpp", .type = OBS_ENCODER_VIDEO, .codec = "hevc",
+        .get_name = stub_rkmpp_hevc_name, .create = stub_gpu_create, .destroy = stub_gpu_destroy,
+        .encode = stub_gpu_encode, .get_defaults = stub_gpu_defaults, .get_properties = stub_gpu_properties,
+};
+static struct obs_encoder_info stub_mc_h264_info = {
+        .id = "ffmpeg_h264_mediacodec", .type = OBS_ENCODER_VIDEO, .codec = "h264",
+        .get_name = stub_mc_h264_name, .create = stub_gpu_create, .destroy = stub_gpu_destroy,
+        .encode = stub_gpu_encode, .get_defaults = stub_gpu_defaults, .get_properties = stub_gpu_properties,
+};
+static struct obs_encoder_info stub_mc_hevc_info = {
+        .id = "ffmpeg_hevc_mediacodec", .type = OBS_ENCODER_VIDEO, .codec = "hevc",
+        .get_name = stub_mc_hevc_name, .create = stub_gpu_create, .destroy = stub_gpu_destroy,
+        .encode = stub_gpu_encode, .get_defaults = stub_gpu_defaults, .get_properties = stub_gpu_properties,
+};
+static struct obs_encoder_info stub_mc_av1_info = {
+        .id = "ffmpeg_av1_mediacodec", .type = OBS_ENCODER_VIDEO, .codec = "av1",
+        .get_name = stub_mc_av1_name, .create = stub_gpu_create, .destroy = stub_gpu_destroy,
+        .encode = stub_gpu_encode, .get_defaults = stub_gpu_defaults, .get_properties = stub_gpu_properties,
+};
+
 bool obs_module_load(void)
 {
 	obs_register_source(&ffmpeg_source);
@@ -506,7 +590,21 @@ bool obs_module_load(void)
         obs_register_encoder(&stub_vt_h264_info);
         obs_register_encoder(&stub_vt_hevc_info);
         obs_register_encoder(&stub_vt_prores_info);
+#else
+        obs_register_encoder(&stub_nvenc_h264_info);
+        obs_register_encoder(&stub_nvenc_hevc_info);
+        obs_register_encoder(&stub_nvenc_av1_info);
+        obs_register_encoder(&stub_qsv_h264_info);
+        obs_register_encoder(&stub_qsv_hevc_info);
+        obs_register_encoder(&stub_qsv_av1_info);
 #endif
+        obs_register_encoder(&stub_v4l2_h264_info);
+        obs_register_encoder(&stub_v4l2_hevc_info);
+        obs_register_encoder(&stub_rkmpp_h264_info);
+        obs_register_encoder(&stub_rkmpp_hevc_info);
+        obs_register_encoder(&stub_mc_h264_info);
+        obs_register_encoder(&stub_mc_hevc_info);
+        obs_register_encoder(&stub_mc_av1_info);
 
 #ifdef LIBAVUTIL_VAAPI_AVAILABLE
 	const char *libva_env = getenv("LIBVA_DRIVER_NAME");
