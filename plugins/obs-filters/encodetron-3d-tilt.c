@@ -71,26 +71,33 @@ static void tilt3d_destroy(void *data)
 	bfree(filter);
 }
 
+static uint32_t tilt3d_calc_bound(struct encodetron_3d_tilt_data *filter, uint32_t min_dim)
+{
+	obs_source_t *target = obs_filter_get_target(filter->context);
+	uint32_t w = target ? obs_source_get_base_width(target) : 0;
+	uint32_t h = target ? obs_source_get_base_height(target) : 0;
+	float hz = fmaxf(0.0f, filter->extrude_depth * 22.0f) + 32.0f;
+	float fw = (float)w + 32.0f;
+	float fh = (float)h + 32.0f;
+	uint32_t diag3d = (uint32_t)ceilf(sqrtf(fw * fw + fh * fh + hz * hz) * 1.25f);
+	uint32_t out = diag3d > min_dim ? diag3d : min_dim;
+	return out > 4096 ? 4096 : out;
+}
+
 static uint32_t tilt3d_get_width(void *data)
 {
 	struct encodetron_3d_tilt_data *filter = data;
 	obs_source_t *target = obs_filter_get_target(filter->context);
 	uint32_t w = target ? obs_source_get_base_width(target) : 0;
-	uint32_t h = target ? obs_source_get_base_height(target) : 0;
-	uint32_t diag = (uint32_t)ceilf(sqrtf((float)w * (float)w + (float)h * (float)h) * 1.15f);
-	uint32_t ow = diag > w ? diag : w;
-	return ow > 4096 ? 4096 : ow;
+	return tilt3d_calc_bound(filter, w);
 }
 
 static uint32_t tilt3d_get_height(void *data)
 {
 	struct encodetron_3d_tilt_data *filter = data;
 	obs_source_t *target = obs_filter_get_target(filter->context);
-	uint32_t w = target ? obs_source_get_base_width(target) : 0;
 	uint32_t h = target ? obs_source_get_base_height(target) : 0;
-	uint32_t diag = (uint32_t)ceilf(sqrtf((float)w * (float)w + (float)h * (float)h) * 1.15f);
-	uint32_t oh = diag > h ? diag : h;
-	return oh > 4096 ? 4096 : oh;
+	return tilt3d_calc_bound(filter, h);
 }
 
 static void tilt3d_render(void *data, gs_effect_t *effect)
@@ -148,10 +155,12 @@ static void tilt3d_render(void *data, gs_effect_t *effect)
 	if (filter->param_in_size)
 		gs_effect_set_vec2(filter->param_in_size, &isz);
 
+	float hz_val = fmaxf(0.0f, filter->extrude_depth * 22.0f);
+	float diag3d_len = sqrtf(fbw * fbw + fbh * fbh + hz_val * hz_val);
 	if (filter->param_height_z)
-		gs_effect_set_float(filter->param_height_z, fmaxf(0.0f, filter->extrude_depth * 22.0f));
+		gs_effect_set_float(filter->param_height_z, hz_val);
 	if (filter->param_persp_dist)
-		gs_effect_set_float(filter->param_persp_dist, diag_len * 2.4f);
+		gs_effect_set_float(filter->param_persp_dist, diag3d_len * 2.6f);
 
 	gs_set_cull_mode(GS_NEITHER);
 	obs_source_process_filter_end(filter->context, filter->effect, ow, oh);

@@ -4932,51 +4932,35 @@ connect(studioBtn, &QPushButton::clicked, this, [this, main, studioBtn, streamOr
                 barRecBtn->setToolTip("Switch to OBS Studio Recording view (Streaming locked) and auto-import clip when recording stops");
 
                 connect(barRecBtn, &QPushButton::clicked, this, [this, studioBtn]() {
+                        /* Ensure configured recording directory exists & is writable; fallback to ~/Videos */
+                        if (config_t *cfg = obs_frontend_get_profile_config()) {
+                                const char *mode = config_get_string(cfg, "Output", "Mode");
+                                bool isAdv = (mode && strcmp(mode, "Advanced") == 0);
+                                const char *sec = isAdv ? "AdvOut" : "SimpleOutput";
+                                const char *key = isAdv ? "RecFilePath" : "FilePath";
+                                const char *fp = config_get_string(cfg, sec, key);
+                                QString recDir = (fp && *fp) ? QString::fromUtf8(fp) : QString();
+                                if (recDir.isEmpty() || !QDir().mkpath(recDir) || !QFileInfo(recDir).isWritable()) {
+                                        QString fallback = QStandardPaths::writableLocation(QStandardPaths::MoviesLocation);
+                                        if (fallback.isEmpty())
+                                                fallback = QDir::homePath() + "/Videos";
+                                        QDir().mkpath(fallback);
+                                        config_set_string(cfg, sec, key, fallback.toUtf8().constData());
+                                        config_save_safe(cfg, "tmp", nullptr);
+                                }
+                        }
+
                         /* Switch back to OBS Studio view via existing studioBtn toggle */
                         if (studioBtn->isChecked())
                                 studioBtn->click();
 
-                        /* Lock Streaming & VirtualCam while capturing for Video Studio */
+                        /* Lock Streaming & VirtualCam while in Broadcaster Capture Mode */
                         ui->streamButton->setEnabled(false);
                         ui->broadcastButton->setEnabled(false);
                         ui->virtualCamButton->setEnabled(false);
-                        studioBtn->setText("🎬 Return to Video Studio");
+                        studioBtn->setEnabled(true);
+                        studioBtn->setText("🎬 Stop & Return to Video Studio");
                         setClasses(studioBtn, "state-active");
-
-                        /* Watch for recording stop to auto-return to Video Studio and import clip */
-                        auto *watchTimer = new QTimer(this);
-                        watchTimer->setInterval(400);
-                        auto *sawRecording = new bool(false);
-                        connect(watchTimer, &QTimer::timeout, this, [this, watchTimer, studioBtn, sawRecording]() {
-                                bool active = obs_frontend_recording_active();
-                                if (active) {
-                                        *sawRecording = true;
-                                } else if (*sawRecording) {
-                                        watchTimer->stop();
-                                        watchTimer->deleteLater();
-                                        delete sawRecording;
-                                        if (!studioBtn->isChecked())
-                                                studioBtn->click();
-                                        QTimer::singleShot(600, this, [this]() {
-                                                char *lastRec = obs_frontend_get_last_recording();
-                                                if (lastRec && *lastRec) {
-                                                        QString recPath = QString::fromUtf8(lastRec);
-                                                        bfree(lastRec);
-                                                        if (QFileInfo::exists(recPath) && dlg && dlg->timelineBar && dlg->timelineBar->onFilesDropped) {
-                                                                dlg->timelineBar->onFilesDropped(QStringList{recPath}, 0, dlg->currentTimelinePos());
-                                                        }
-                                                } else if (lastRec) {
-                                                        bfree(lastRec);
-                                                }
-                                        });
-                                }
-                        });
-                        watchTimer->start();
-
-                        QTimer::singleShot(150, this, [this]() {
-                                if (!obs_frontend_recording_active() && ui->recordButton->isEnabled())
-                                        ui->recordButton->click();
-                        });
                 });
 
                 barLay->addWidget(barSettingsBtn);
@@ -5075,11 +5059,65 @@ connect(studioBtn, &QPushButton::clicked, this, [this, main, studioBtn, streamOr
                 static bool wasBroadcastVis = false, wasReplayVis = false, wasSaveReplayVis = false, wasVcamVis = false, wasVcamCfgVis = false;
                 bool nextVis = !studioScroll->isVisible();
                 if (nextVis) {
-                        if (*streamOrRecBusy || !studioBtn->isEnabled() || ui->streamButton->isChecked() || ui->recordButton->isChecked() || obs_frontend_streaming_active() || obs_frontend_recording_active() || obs_frontend_replay_buffer_active() || obs_frontend_virtualcam_active()) {
+                        if (studioBtn->text().contains("Stop & Return")) {
+                                auto finishReturn = [this, studioBtn, streamOrRecBusy]() {
+                                        *streamOrRecBusy = false;
+                                        ui->recordButton->setChecked(false);
+                                        ui->recordButton->setEnabled(true);
+                                        ui->streamButton->setEnabled(true);
+                                        ui->broadcastButton->setEnabled(true);
+                                        ui->virtualCamButton->setEnabled(true);
+                                        studioBtn->setEnabled(true);
+                                        studioBtn->setChecked(false);
+                                        studioBtn->setText("← Back to Broadcast Studio Mode");
+                                        studioBtn->click();
+                                        QTimer::singleShot(400, this, [this]() {
+                                                char *lastRec = obs_frontend_get_last_recording();
+                                                if (lastRec && *lastRec) {
+                                                        QString recPath = QString::fromUtf8(lastRec);
+                                                        bfree(lastRec);
+                                                        if (QFileInfo::exists(recPath) && dlg && dlg->timelineBar && dlg->timelineBar->onFilesDropped) {
+                                                                dlg->timelineBar->onFilesDropped(QStringList{recPath}, 0, dlg->currentTimelinePos());
+                                                        }
+                                                } else if (lastRec) {
+                                                        bfree(lastRec);
+                                                }
+                                        });
+                                };
+
+                                if (obs_frontend_recording_active()) {
+                                        obs_frontend_recording_stop();
+                                        auto *stopWait = new QTimer(this);
+                                        stopWait->setInterval(250);
+                                        connect(stopWait, &QTimer::timeout, this, [stopWait, finishReturn]() {
+                                                if (!obs_frontend_recording_active()) {
+                                                        stopWait->stop();
+                                                        stopWait->deleteLater();
+                                                        finishReturn();
+                                                }
+                                        });
+                                        stopWait->start();
+                                } else {
+                                        finishReturn();
+                                }
+                                return;
+                        }
+                        bool anyActive = obs_frontend_streaming_active() || obs_frontend_recording_active() || obs_frontend_replay_buffer_active() || obs_frontend_virtualcam_active();
+                        if (!anyActive) {
+                                *streamOrRecBusy = false;
+                                ui->streamButton->setChecked(false);
+                                ui->recordButton->setChecked(false);
+                                studioBtn->setEnabled(true);
+                        }
+                        if (anyActive || ui->streamButton->isChecked() || ui->recordButton->isChecked()) {
                                 studioBtn->setChecked(false);
                                 QMessageBox::warning(this, "Video Studio", "Stop active streaming, recording, replay buffer, or virtual camera before opening Video Studio.");
                                 return;
                         }
+                        *streamOrRecBusy = false;
+                        ui->streamButton->setEnabled(true);
+                        ui->broadcastButton->setEnabled(true);
+                        ui->virtualCamButton->setEnabled(true);
                         if (main)
                                 main->EnableOutputs(true);
                         ui->recordButton->setEnabled(true);
