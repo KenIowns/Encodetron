@@ -109,49 +109,6 @@ static char *build_x265_scaling_list(obs_data_t *settings)
         return path;
 }
 
-static bool hevc_export_clicked(obs_properties_t *ppts, obs_property_t *p, void *data)
-{
-        UNUSED_PARAMETER(ppts);
-        UNUSED_PARAMETER(p);
-        UNUSED_PARAMETER(data);
-        obs_data_t *settings = last_x265_settings;
-        if (!settings)
-                return false;
-
-        char *gen_cfg = build_x265_scaling_list(settings);
-        if (gen_cfg && astrcmpi(gen_cfg, "flat") != 0) {
-                const char *cf = obs_data_get_string(settings, "hevc_scaling_file");
-                char *out_path = NULL;
-                if (cf && *cf) {
-                        out_path = bstrdup(cf);
-                } else {
-                        const char *home = getenv("HOME");
-                        struct dstr dp = {0};
-                        dstr_printf(&dp, "%s/encodetron_hevc_scaling.cfg", (home && *home) ? home : ".");
-                        out_path = bstrdup(dp.array);
-                        dstr_free(&dp);
-                }
-                if (strcmp(gen_cfg, out_path) != 0) {
-                        FILE *src_f = fopen(gen_cfg, "rb");
-                        FILE *dst_f = fopen(out_path, "wb");
-                        if (src_f && dst_f) {
-                                char buf[4096];
-                                size_t n;
-                                while ((n = fread(buf, 1, sizeof(buf), src_f)) > 0)
-                                        fwrite(buf, 1, n, dst_f);
-                                obs_data_set_string(settings, "hevc_scaling_file", out_path);
-                        }
-                        if (src_f)
-                                fclose(src_f);
-                        if (dst_f)
-                                fclose(dst_f);
-                }
-                bfree(out_path);
-        }
-        if (gen_cfg)
-                bfree(gen_cfg);
-        return true;
-}
 
 static void load_hevc_sec(const char *buf, const char *sec, const char *prop_name, obs_data_t *settings, int count, int cols)
 {
@@ -262,8 +219,7 @@ static bool hevc_scaling_modified(obs_properties_t *ppts, obs_property_t *p, obs
         p = obs_properties_get(ppts, "hevc_group_chroma");
         obs_property_set_visible(p, is_custom);
         p = obs_properties_get(ppts, "hevc_export_path");
-        obs_property_set_visible(p, is_custom);
-        obs_property_set_visible(p, is_custom);
+        obs_property_set_visible(p, false);
         return true;
 }
 
@@ -305,6 +261,9 @@ obs_property_set_modified_callback(hevc_list, hevc_scaling_modified);
 obs_property_set_visible(obs_properties_add_path(props, "hevc_scaling_file", "HEVC Scaling List File (.cfg)", OBS_PATH_FILE,
 "HEVC Scaling List (.cfg .txt);;All Files (.)", NULL), false);
         obs_property_set_modified_callback(obs_properties_get(props, "hevc_scaling_file"), hevc_file_modified);
+obs_property_t *exp265 = obs_properties_add_path(props, "hevc_export_path", "", OBS_PATH_FILE_SAVE, "HEVC Scaling List (*.cfg);;All Files (*.*)", NULL);
+        obs_property_set_modified_callback(exp265, hevc_export_path_modified);
+        obs_property_set_visible(exp265, false);
 obs_properties_t *luma_g = obs_properties_create();
 obs_properties_add_text(luma_g, "hevc_i4_luma", "Intra 4x4 Luma (16 values)", OBS_TEXT_MULTILINE);
 obs_properties_add_text(luma_g, "hevc_p4_luma", "Inter 4x4 Luma (16 values)", OBS_TEXT_MULTILINE);
@@ -329,7 +288,4 @@ obs_properties_add_int(chroma_g, "hevc_dc_i16_chroma", "Intra 16x16 Chroma DC", 
 obs_properties_add_text(chroma_g, "hevc_p16_chroma", "Inter 16x16 Chroma (64 values)", OBS_TEXT_MULTILINE);
 obs_properties_add_int(chroma_g, "hevc_dc_p16_chroma", "Inter 16x16 Chroma DC", 1, 255, 1);
 obs_property_set_visible(obs_properties_add_group(props, "hevc_group_chroma", "HEVC Custom Scaling — Chroma (Cb / Cr)", OBS_GROUP_NORMAL, chroma_g), false);
-obs_property_t *exp265 = obs_properties_add_path(props, "hevc_export_path", "", OBS_PATH_FILE_SAVE, "HEVC Scaling List (*.cfg);;All Files (*.*)", NULL);
-        obs_property_set_modified_callback(exp265, hevc_export_path_modified);
-        obs_property_set_visible(exp265, false);
 }

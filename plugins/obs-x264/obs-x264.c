@@ -225,51 +225,6 @@ static void write_x264_mat(FILE *fp, const char *name, const uint8_t *m, int cou
 		fprintf(fp, "%d%s", (int)m[i], (i + 1 < count) ? ((i + 1) % cols == 0 ? ",\n" : ", ") : "\n\n");
 }
 
-static bool cqm_export_clicked(obs_properties_t *ppts, obs_property_t *p, void *data)
-{
-	UNUSED_PARAMETER(ppts); UNUSED_PARAMETER(p); UNUSED_PARAMETER(data);
-	obs_data_t *settings = last_x264_settings;
-	if (!settings) return false;
-	uint8_t m4iy[16], m4py[16], m4ic[16], m4pc[16], m8iy[64], m8py[64], m8ic[64], m8pc[64];
-	parse_cqm_grid(obs_data_get_string(settings, "cqm_man_light_i4"), m4iy, 16, 16);
-	parse_cqm_grid(obs_data_get_string(settings, "cqm_man_light_p4"), m4py, 16, 16);
-	parse_cqm_grid(obs_data_get_string(settings, "cqm_man_color_i4"), m4ic, 16, 16);
-	parse_cqm_grid(obs_data_get_string(settings, "cqm_man_color_p4"), m4pc, 16, 16);
-	parse_cqm_grid(obs_data_get_string(settings, "cqm_man_light_i8"), m8iy, 64, 16);
-	parse_cqm_grid(obs_data_get_string(settings, "cqm_man_light_p8"), m8py, 64, 16);
-	parse_cqm_grid(obs_data_get_string(settings, "cqm_man_color_i8"), m8ic, 64, 16);
-	parse_cqm_grid(obs_data_get_string(settings, "cqm_man_color_p8"), m8pc, 64, 16);
-	const char *cf = obs_data_get_string(settings, "cqm_file");
-	char *out_path = NULL;
-	if (cf && *cf) {
-		out_path = bstrdup(cf);
-	} else {
-		const char *home = getenv("HOME");
-		struct dstr dp = {0};
-		dstr_printf(&dp, "%s/encodetron_x264_cqm.cfg", (home && *home) ? home : ".");
-		out_path = bstrdup(dp.array);
-		dstr_free(&dp);
-	}
-	FILE *fp = fopen(out_path, "wb");
-	if (fp) {
-		write_x264_mat(fp, "INTRA4X4_LUMA", m4iy, 16, 4);
-		write_x264_mat(fp, "INTRA4X4_CHROMAU", m4ic, 16, 4);
-		write_x264_mat(fp, "INTRA4X4_CHROMAV", m4ic, 16, 4);
-		write_x264_mat(fp, "INTER4X4_LUMA", m4py, 16, 4);
-		write_x264_mat(fp, "INTER4X4_CHROMAU", m4pc, 16, 4);
-		write_x264_mat(fp, "INTER4X4_CHROMAV", m4pc, 16, 4);
-		write_x264_mat(fp, "INTRA8X8_LUMA", m8iy, 64, 8);
-		write_x264_mat(fp, "INTRA8X8_CHROMAU", m8ic, 64, 8);
-		write_x264_mat(fp, "INTRA8X8_CHROMAV", m8ic, 64, 8);
-		write_x264_mat(fp, "INTER8X8_LUMA", m8py, 64, 8);
-		write_x264_mat(fp, "INTER8X8_CHROMAU", m8pc, 64, 8);
-		write_x264_mat(fp, "INTER8X8_CHROMAV", m8pc, 64, 8);
-		fclose(fp);
-		obs_data_set_string(settings, "cqm_file", out_path);
-	}
-	bfree(out_path);
-	return true;
-}
 
 static void load_section_to_prop(const char *buf, const char *sec, const char *prop_name, obs_data_t *settings, int count, int cols)
 {
@@ -387,7 +342,7 @@ static bool cqm_matrix_modified(obs_properties_t *ppts, obs_property_t *p, obs_d
 	obs_property_set_visible(p, is_custom_flat_lc);
 	p = obs_properties_get(ppts, "cqm_man_group_light"); obs_property_set_visible(p, is_custom);
 	p = obs_properties_get(ppts, "cqm_man_group_color"); obs_property_set_visible(p, is_custom);
-	p = obs_properties_get(ppts, "cqm_export_path"); obs_property_set_visible(p, is_custom);
+	p = obs_properties_get(ppts, "cqm_export_path"); obs_property_set_visible(p, false);
 	return true;
 }
 
@@ -450,6 +405,9 @@ static obs_properties_t *obs_x264_props(void *unused)
 	obs_properties_add_path(props, "cqm_file", "Quantization Matrix File", OBS_PATH_FILE,
 			      "CQM Files (*.cfg *.cqm *.txt);;All Files (*.*)", NULL);
 	obs_property_set_modified_callback(obs_properties_get(props, "cqm_file"), cqm_file_modified);
+	obs_property_t *exp264 = obs_properties_add_path(props, "cqm_export_path", "", OBS_PATH_FILE_SAVE, "CQM Files (*.cfg);;All Files (*.*)", NULL);
+	obs_property_set_modified_callback(exp264, cqm_export_path_modified);
+	obs_property_set_visible(exp264, false);
 	obs_properties_t *ml = obs_properties_create();
 	obs_properties_add_text(ml, "cqm_man_light_i4", "Intra 4x4 (16 values)", OBS_TEXT_MULTILINE);
 	obs_properties_add_text(ml, "cqm_man_light_p4", "Inter 4x4 (16 values)", OBS_TEXT_MULTILINE);
@@ -462,9 +420,6 @@ static obs_properties_t *obs_x264_props(void *unused)
 	obs_properties_add_text(mc, "cqm_man_color_i8", "Intra 8x8 (64 values)", OBS_TEXT_MULTILINE);
 	obs_properties_add_text(mc, "cqm_man_color_p8", "Inter 8x8 (64 values)", OBS_TEXT_MULTILINE);
 	obs_property_set_visible(obs_properties_add_group(props, "cqm_man_group_color", "Manual Matrix — Color / Colour (Chroma)", OBS_GROUP_NORMAL, mc), false);
-	obs_property_t *exp264 = obs_properties_add_path(props, "cqm_export_path", "", OBS_PATH_FILE_SAVE, "CQM Files (*.cfg);;All Files (*.*)", NULL);
-	obs_property_set_modified_callback(exp264, cqm_export_path_modified);
-	obs_property_set_visible(exp264, false);
 	obs_properties_add_int(props, "cqm_flat_val_4x4", "Flat Matrix Value 4x4", 1, 255, 1);
 	obs_properties_add_int(props, "cqm_flat_val_8x8", "Flat Matrix Value 8x8", 1, 255, 1);
 

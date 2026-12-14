@@ -424,6 +424,21 @@ void OBSPropertiesView::AddPath(obs_property_t *prop, QFormLayout *layout, QLabe
 	subLayout->addWidget(edit);
 	subLayout->addWidget(button);
 
+	if (strcmp(name, "cqm_file") == 0 || strcmp(name, "hevc_scaling_file") == 0) {
+		QPushButton *saveBtn = new QPushButton(QStringLiteral("Save"));
+		subLayout->addWidget(saveBtn);
+		const char *expPropName = (strcmp(name, "cqm_file") == 0) ? "cqm_export_path" : "hevc_export_path";
+		connect(saveBtn, &QPushButton::clicked, this, [this, expPropName]() {
+			obs_property_t *expProp = obs_properties_get(properties, expPropName);
+			if (!expProp) return;
+			QString out = SaveFile(this, QStringLiteral("Save Matrix (.cfg)"), QString(), QStringLiteral("CQM Files (*.cfg);;All Files (*.*)"));
+			if (!out.isEmpty()) {
+				obs_data_set_string(settings, expPropName, QT_TO_UTF8(out));
+				obs_property_modified(expProp, settings);
+			}
+		});
+	}
+
 	WidgetInfo *info = new WidgetInfo(this, prop, edit);
 	connect(button, &QPushButton::clicked, info, &WidgetInfo::ControlChanged);
 	children.emplace_back(info);

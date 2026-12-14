@@ -580,6 +580,26 @@ static bool init_encoder_h264(struct nvenc_data *enc, obs_data_t *settings)
 			}
 
 
+        int target_qp = (int)obs_data_get_int(settings, "gpu_target_qp");
+        int min_qp = (int)obs_data_get_int(settings, "gpu_min_qp");
+        int max_qp = (int)obs_data_get_int(settings, "gpu_max_qp");
+        if (target_qp >= 0) {
+                rc->constQP.qpInterP = (uint32_t)target_qp;
+                rc->constQP.qpInterB = (uint32_t)target_qp;
+                rc->constQP.qpIntra = (uint32_t)target_qp;
+        }
+        if (min_qp >= 0) {
+                rc->enableMinQP = 1;
+                rc->minQP.qpInterP = (uint32_t)min_qp;
+                rc->minQP.qpInterB = (uint32_t)min_qp;
+                rc->minQP.qpIntra = (uint32_t)min_qp;
+        }
+        if (max_qp >= 0) {
+                rc->enableMaxQP = 1;
+                rc->maxQP.qpInterP = (uint32_t)max_qp;
+                rc->maxQP.qpInterB = (uint32_t)max_qp;
+                rc->maxQP.qpIntra = (uint32_t)max_qp;
+        }
 	if (NV_FAILED(nv.nvEncInitializeEncoder(enc->session, &enc->params))) {
 		return false;
 	}
@@ -1650,3 +1670,12 @@ void register_encoders(void)
 		obs_register_encoder(&av1_nvenc_soft_info);
 	}
 }
+        obs_data_set_default_int(settings, "gpu_target_qp", -1);
+        obs_data_set_default_int(settings, "gpu_min_qp", -1);
+        obs_data_set_default_int(settings, "gpu_max_qp", -1);
+        obs_property_t *p_tqp = obs_properties_add_int(props, "gpu_target_qp", "Target / Average QP (-1 = Default)", -1, 255, 1);
+        obs_property_set_long_description(p_tqp, "Target / Average QP. Leave at -1 for encoder default.");
+        obs_property_t *p_minqp = obs_properties_add_int(props, "gpu_min_qp", "Minimum QP (-1 = Default — Warning: Do not change unless needed)", -1, 255, 1);
+        obs_property_set_long_description(p_minqp, "WARNING: Leave Minimum QP at -1 (Default). Changing Min/Max QP can cause severe bitrate spikes or artifacts — only adjust Target QP.");
+        obs_property_t *p_maxqp = obs_properties_add_int(props, "gpu_max_qp", "Maximum QP (-1 = Default — Warning: Do not change unless needed)", -1, 255, 1);
+        obs_property_set_long_description(p_maxqp, "WARNING: Leave Maximum QP at -1 (Default). Changing Min/Max QP can cause severe bitrate spikes or blockiness — only adjust Target QP.");

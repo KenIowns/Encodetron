@@ -88,6 +88,21 @@ static void nvenc_video_info(void *data, struct video_scale_info *info)
 
 static void set_psycho_aq(struct nvenc_encoder *enc, bool psycho_aq)
 {
+        int target_qp = (int)obs_data_get_int(settings, "gpu_target_qp");
+        int min_qp = (int)obs_data_get_int(settings, "gpu_min_qp");
+        int max_qp = (int)obs_data_get_int(settings, "gpu_max_qp");
+        if (target_qp >= 0) {
+                av_opt_set_int(enc->ffve.context->priv_data, "cq", target_qp, 0);
+                av_opt_set_int(enc->ffve.context->priv_data, "qp", target_qp, 0);
+        }
+        if (min_qp >= 0) {
+                enc->ffve.context->qmin = min_qp;
+                av_opt_set_int(enc->ffve.context->priv_data, "qmin", min_qp, 0);
+        }
+        if (max_qp >= 0) {
+                enc->ffve.context->qmax = max_qp;
+                av_opt_set_int(enc->ffve.context->priv_data, "qmax", max_qp, 0);
+        }
 	av_opt_set_int(enc->ffve.context->priv_data, "spatial-aq", psycho_aq, 0);
 	av_opt_set_int(enc->ffve.context->priv_data, "temporal-aq", psycho_aq, 0);
 }
@@ -441,6 +456,9 @@ static void nvenc_defaults_base(enum codec_type codec, obs_data_t *settings)
 	obs_data_set_default_int(settings, "max_bitrate", 5000);
 	obs_data_set_default_int(settings, "keyint_sec", 0);
 	obs_data_set_default_int(settings, "cqp", 20);
+        obs_data_set_default_int(settings, "gpu_target_qp", -1);
+        obs_data_set_default_int(settings, "gpu_min_qp", -1);
+        obs_data_set_default_int(settings, "gpu_max_qp", -1);
 	obs_data_set_default_string(settings, "rate_control", "CBR");
 	obs_data_set_default_string(settings, "preset2", "p5");
 	obs_data_set_default_string(settings, "multipass", "qres");
@@ -510,6 +528,12 @@ obs_properties_t *nvenc_properties_internal(enum codec_type codec)
 	obs_property_int_set_suffix(p, " Kbps");
 
 	obs_properties_add_int(props, "cqp", obs_module_text("NVENC.CQLevel"), 1, codec == CODEC_AV1 ? 63 : 51, 1);
+        obs_property_t *p_tqp = obs_properties_add_int(props, "gpu_target_qp", "Target / Average QP (-1 = Default)", -1, 255, 1);
+        obs_property_set_long_description(p_tqp, "Target / Average QP. Leave at -1 for encoder default.");
+        obs_property_t *p_minqp = obs_properties_add_int(props, "gpu_min_qp", "Minimum QP (-1 = Default — Warning: Do not change unless needed)", -1, 255, 1);
+        obs_property_set_long_description(p_minqp, "WARNING: Leave Minimum QP at -1 (Default). Changing Min/Max QP can cause severe bitrate spikes or artifacts — only adjust Target QP.");
+        obs_property_t *p_maxqp = obs_properties_add_int(props, "gpu_max_qp", "Maximum QP (-1 = Default — Warning: Do not change unless needed)", -1, 255, 1);
+        obs_property_set_long_description(p_maxqp, "WARNING: Leave Maximum QP at -1 (Default). Changing Min/Max QP can cause severe bitrate spikes or blockiness — only adjust Target QP.");
 
 	p = obs_properties_add_int(props, "keyint_sec", obs_module_text("KeyframeIntervalSec"), 0, 10, 1);
 	obs_property_int_set_suffix(p, " s");
