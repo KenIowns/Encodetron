@@ -1235,6 +1235,9 @@ static void amf_avc_defaults(obs_data_t *settings)
 {
 	obs_data_set_default_string(settings, "rate_control", "CBR");
 	obs_data_set_default_int(settings, "bitrate", 6000);
+        obs_data_set_default_int(settings, "gpu_target_qp", -1);
+        obs_data_set_default_int(settings, "gpu_min_qp", -1);
+        obs_data_set_default_int(settings, "gpu_max_qp", -1);
 	obs_data_set_default_int(settings, "cqp", 20);
 	obs_data_set_default_string(settings, "preset", "quality");
 	obs_data_set_default_string(settings, "profile", "high");
@@ -1287,6 +1290,12 @@ static obs_properties_t *amf_properties_internal(amf_codec_type codec)
 	obs_property_set_modified_callback(p, rate_control_modified);
 
 	p = obs_properties_add_int(props, "bitrate", obs_module_text("Bitrate"), 1, 100000, 1);
+        obs_property_t *p_tqp = obs_properties_add_int(props, "gpu_target_qp", "Target / Average QP (-1 = Default)", -1, 255, 1);
+        obs_property_set_long_description(p_tqp, "Target / Average QP. Leave at -1 for encoder default.");
+        obs_property_t *p_minqp = obs_properties_add_int(props, "gpu_min_qp", "Minimum QP (-1 = Default — Warning: Do not change unless needed)", -1, 255, 1);
+        obs_property_set_long_description(p_minqp, "WARNING: Leave Minimum QP at -1 (Default). Changing Min/Max QP can cause severe bitrate spikes or artifacts — only adjust Target QP.");
+        obs_property_t *p_maxqp = obs_properties_add_int(props, "gpu_max_qp", "Maximum QP (-1 = Default — Warning: Do not change unless needed)", -1, 255, 1);
+        obs_property_set_long_description(p_maxqp, "WARNING: Leave Maximum QP at -1 (Default). Changing Min/Max QP can cause severe bitrate spikes or blockiness — only adjust Target QP.");
 	obs_property_int_set_suffix(p, " Kbps");
 
 	p = obs_properties_add_bool(props, "use_bufsize", "Use Custom Buffer Size");

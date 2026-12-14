@@ -43,6 +43,9 @@ static void nvenc_defaults_base(enum codec_type codec, obs_data_t *settings)
 	obs_data_set_default_int(settings, "target_quality", 20);
 	obs_data_set_default_int(settings, "keyint_sec", 0);
 	obs_data_set_default_int(settings, "cqp", 20);
+        obs_data_set_default_int(settings, "gpu_target_qp", -1);
+        obs_data_set_default_int(settings, "gpu_min_qp", -1);
+        obs_data_set_default_int(settings, "gpu_max_qp", -1);
 	obs_data_set_default_int(settings, "device", -1);
 	obs_data_set_default_int(settings, "bf", caps->bframes > 0 ? 2 : 0);
 
@@ -172,6 +175,12 @@ obs_properties_t *nvenc_properties_internal(enum codec_type codec)
 	/* AV1 uses 0-255 instead of 0-51 for QP, and most implementations just
 	 * multiply the value by 4 to keep the range smaller. */
 	obs_properties_add_int(props, "cqp", obs_module_text("CQP"), 1, codec == CODEC_AV1 ? 63 : 51, 1);
+        obs_property_t *p_tqp = obs_properties_add_int(props, "gpu_target_qp", "Target / Average QP (-1 = Default)", -1, 255, 1);
+        obs_property_set_long_description(p_tqp, "Target / Average QP. Leave at -1 for encoder default.");
+        obs_property_t *p_minqp = obs_properties_add_int(props, "gpu_min_qp", "Minimum QP (-1 = Default — Warning: Do not change unless needed)", -1, 255, 1);
+        obs_property_set_long_description(p_minqp, "WARNING: Leave Minimum QP at -1 (Default). Changing Min/Max QP can cause severe bitrate spikes or artifacts — only adjust Target QP.");
+        obs_property_t *p_maxqp = obs_properties_add_int(props, "gpu_max_qp", "Maximum QP (-1 = Default — Warning: Do not change unless needed)", -1, 255, 1);
+        obs_property_set_long_description(p_maxqp, "WARNING: Leave Maximum QP at -1 (Default). Changing Min/Max QP can cause severe bitrate spikes or blockiness — only adjust Target QP.");
 
 	p = obs_properties_add_int(props, "keyint_sec", obs_module_text("KeyframeIntervalSec"), 0, 10, 1);
 	obs_property_int_set_suffix(p, " s");

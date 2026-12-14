@@ -568,6 +568,26 @@ static bool init_encoder_h264(struct nvenc_data *enc, obs_data_t *settings)
 			h264_config->outputBitDepth = output_is_10bit ? NV_ENC_BIT_DEPTH_10 : NV_ENC_BIT_DEPTH_8;
 			#endif
 
+        int target_qp = (int)obs_data_get_int(settings, "gpu_target_qp");
+        int min_qp = (int)obs_data_get_int(settings, "gpu_min_qp");
+        int max_qp = (int)obs_data_get_int(settings, "gpu_max_qp");
+        if (target_qp >= 0) {
+                config->rcParams.constQP.qpInterP = (uint32_t)target_qp;
+                config->rcParams.constQP.qpInterB = (uint32_t)target_qp;
+                config->rcParams.constQP.qpIntra = (uint32_t)target_qp;
+        }
+        if (min_qp >= 0) {
+                config->rcParams.enableMinQP = 1;
+                config->rcParams.minQP.qpInterP = (uint32_t)min_qp;
+                config->rcParams.minQP.qpInterB = (uint32_t)min_qp;
+                config->rcParams.minQP.qpIntra = (uint32_t)min_qp;
+        }
+        if (max_qp >= 0) {
+                config->rcParams.enableMaxQP = 1;
+                config->rcParams.maxQP.qpInterP = (uint32_t)max_qp;
+                config->rcParams.maxQP.qpInterB = (uint32_t)max_qp;
+                config->rcParams.maxQP.qpIntra = (uint32_t)max_qp;
+        }
 			if (!apply_user_args(enc)) {
 				obs_encoder_set_last_error(enc->encoder, obs_module_text("Opts.Invalid"));
 				return false;

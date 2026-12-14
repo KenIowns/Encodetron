@@ -220,6 +220,21 @@ static bool vaapi_init_codec(struct vaapi_encoder *enc, const char *path)
 		enc->context->rc_buffer_size = enc->context->rc_max_rate > 0 ? enc->context->rc_max_rate : enc->context->bit_rate;
 	}
 
+        int target_qp = (int)obs_data_get_int(settings, "gpu_target_qp");
+        int min_qp = (int)obs_data_get_int(settings, "gpu_min_qp");
+        int max_qp = (int)obs_data_get_int(settings, "gpu_max_qp");
+        if (target_qp >= 0) {
+                av_opt_set_int(enc->context->priv_data, "qp", target_qp, 0);
+                enc->context->global_quality = target_qp;
+        }
+        if (min_qp >= 0) {
+                enc->context->qmin = min_qp;
+                av_opt_set_int(enc->context->priv_data, "qmin", min_qp, 0);
+        }
+        if (max_qp >= 0) {
+                enc->context->qmax = max_qp;
+                av_opt_set_int(enc->context->priv_data, "qmax", max_qp, 0);
+        }
 	ret = avcodec_open2(enc->context, enc->vaapi, NULL);
 	if (ret < 0) {
 		warn("Failed to open VAAPI codec: %s", av_err2str(ret));
@@ -916,6 +931,9 @@ static void vaapi_defaults_internal(obs_data_t *settings, enum codec_type codec)
 		obs_data_set_default_int(settings, "profile", AV_PROFILE_AV1_MAIN);
 	obs_data_set_default_int(settings, "level", AV_LEVEL_UNKNOWN);
 	obs_data_set_default_int(settings, "bitrate", 6000);
+        obs_data_set_default_int(settings, "gpu_target_qp", -1);
+        obs_data_set_default_int(settings, "gpu_min_qp", -1);
+        obs_data_set_default_int(settings, "gpu_max_qp", -1);
 	obs_data_set_default_int(settings, "keyint_sec", 0);
 	obs_data_set_default_int(settings, "bf", 0);
 	obs_data_set_default_string(settings, "b_ref_mode", "middle");
@@ -1238,6 +1256,12 @@ static obs_properties_t *vaapi_properties_internal(enum codec_type codec)
 
 	obs_property_t *p;
 	p = obs_properties_add_int(props, "bitrate", obs_module_text("Bitrate"), 1, 300000, 1);
+        obs_property_t *p_tqp = obs_properties_add_int(props, "gpu_target_qp", "Target / Average QP (-1 = Default)", -1, 255, 1);
+        obs_property_set_long_description(p_tqp, "Target / Average QP. Leave at -1 for encoder default.");
+        obs_property_t *p_minqp = obs_properties_add_int(props, "gpu_min_qp", "Minimum QP (-1 = Default — Warning: Do not change unless needed)", -1, 255, 1);
+        obs_property_set_long_description(p_minqp, "WARNING: Leave Minimum QP at -1 (Default). Changing Min/Max QP can cause severe bitrate spikes or artifacts — only adjust Target QP.");
+        obs_property_t *p_maxqp = obs_properties_add_int(props, "gpu_max_qp", "Maximum QP (-1 = Default — Warning: Do not change unless needed)", -1, 255, 1);
+        obs_property_set_long_description(p_maxqp, "WARNING: Leave Maximum QP at -1 (Default). Changing Min/Max QP can cause severe bitrate spikes or blockiness — only adjust Target QP.");
 	obs_property_int_set_suffix(p, " Kbps");
 
 	p = obs_properties_add_int(props, "maxrate", obs_module_text("MaxBitrate"), 1, 300000, 1);
