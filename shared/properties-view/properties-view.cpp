@@ -1,3 +1,4 @@
+#include <QIntValidator>
 #include <QGridLayout>
 #include <QFormLayout>
 #include <QScrollBar>
@@ -1978,15 +1979,21 @@ bool WidgetInfo::FontChanged(const char *setting)
 	options = QFontDialog::DontUseNativeDialog;
 #endif
 
-	if (!font_obj) {
-		QFont initial;
-		font = QFontDialog::getFont(&success, initial, view,
-					    tr("Basic.PropertiesWindow.SelectFont.WindowTitle"), options);
-	} else {
-		MakeQFont(font_obj, font);
-		font = QFontDialog::getFont(&success, font, view, tr("Basic.PropertiesWindow.SelectFont.WindowTitle"),
-					    options);
+	QFont initial;
+	if (font_obj)
+		MakeQFont(font_obj, initial);
+	QFontDialog dlg(initial, view);
+	dlg.setWindowTitle(tr("Basic.PropertiesWindow.SelectFont.WindowTitle"));
+	dlg.setOptions(options);
+	for (QSpinBox *sb : dlg.findChildren<QSpinBox *>())
+		sb->setRange(1, 8192);
+	for (QLineEdit *le : dlg.findChildren<QLineEdit *>()) {
+		if (auto *iv = qobject_cast<QIntValidator *>(const_cast<QValidator *>(le->validator())))
+			iv->setRange(1, 8192);
 	}
+	success = (dlg.exec() == QDialog::Accepted);
+	if (success)
+		font = dlg.selectedFont();
 
 	if (!success) {
 		return false;

@@ -33,7 +33,7 @@ MODULE_EXPORT const char *obs_module_description(void)
 	return "FreeType2 text source";
 }
 
-uint32_t texbuf_w = 2048, texbuf_h = 2048;
+uint32_t texbuf_w = 4096, texbuf_h = 4096;
 
 static const char *ft2_source_get_name(void *unused);
 static void *ft2_source_create(obs_data_t *settings, obs_source_t *source);
@@ -342,7 +342,7 @@ static void ft2_source_update(void *data, obs_data_t *settings)
 
 	const char *font_name = obs_data_get_string(font_obj, "face");
 	const char *font_style = obs_data_get_string(font_obj, "style");
-	uint16_t font_size = (uint16_t)obs_data_get_int(font_obj, "size");
+	uint32_t font_size = (uint32_t)obs_data_get_int(font_obj, "size");
 	uint32_t font_flags = (uint32_t)obs_data_get_int(font_obj, "flags");
 
 	if (!font_obj)
@@ -459,7 +459,8 @@ static void ft2_source_update(void *data, obs_data_t *settings)
 		blog(LOG_WARNING, "FT2-text: Failed to load font %s", srcdata->font_name);
 		goto error;
 	} else {
-		FT_Set_Pixel_Sizes(srcdata->font_face, 0, srcdata->font_size);
+		uint32_t raster_px = srcdata->font_size > 512 ? 512 : srcdata->font_size;
+		FT_Set_Pixel_Sizes(srcdata->font_face, 0, raster_px);
 		FT_Select_Charmap(srcdata->font_face, FT_ENCODING_UNICODE);
 	}
 
@@ -469,7 +470,7 @@ static void ft2_source_update(void *data, obs_data_t *settings)
 	}
 	srcdata->texbuf = bzalloc(texbuf_size);
 
-	if (srcdata->font_face)
+	if (srcdata->font_face && srcdata->font_size <= 200)
 		cache_standard_glyphs(srcdata);
 
 skip_font_load:

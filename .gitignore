@@ -52,3 +52,8 @@ build-aux/flatpak-github-action-modified-*
 build_linux/
 AppDir/
 *.AppImage
+
+build*/
+AppDir/
+*.AppImage
+*.zip

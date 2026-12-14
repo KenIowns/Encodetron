@@ -1,8 +1,10 @@
 uniform float4x4 ViewProj;
+uniform float4x4 rot_mat;
 uniform texture2d image;
-uniform float tilt_x;
-uniform float tilt_y;
-uniform float fov_dist;
+uniform float2 out_size;
+uniform float2 in_size;
+uniform float height_z;
+uniform float persp_dist;
 
 sampler_state textureSampler {
 	Filter    = Linear;
@@ -23,27 +25,117 @@ VertData VSDefault(VertData v_in)
 	return vert_out;
 }
 
-float4 PSTilt3D(VertData v_in) : TARGET
+float SampleAlpha(float2 local_xy)
 {
-	float2 p = v_in.uv * 2.0 - 1.0;
+	float2 uv = (local_xy / in_size) + 0.5;
+	if (uv.x <= 0.001 || uv.x >= 0.999 || uv.y <= 0.001 || uv.y >= 0.999)
+		return 0.0;
+	return image.SampleGrad(textureSampler, uv, float2(0.0, 0.0), float2(0.0, 0.0)).a;
+}
 
-	float cx = cos(tilt_x);
-	float sx = sin(tilt_x);
-	float cy = cos(tilt_y);
-	float sy = sin(tilt_y);
+float4 SampleColor(float2 local_xy)
+{
+	float2 uv = (local_xy / in_size) + 0.5;
+	if (uv.x <= 0.001 || uv.x >= 0.999 || uv.y <= 0.001 || uv.y >= 0.999)
+		return float4(0.0, 0.0, 0.0, 0.0);
+	return image.SampleGrad(textureSampler, uv, float2(0.0, 0.0), float2(0.0, 0.0));
+}
 
-	float denom = fov_dist * cx * cy - p.x * sy * cx - p.y * sx;
-	if (denom <= 0.05)
+float4 PS3DExtrude(VertData v_in) : TARGET
+{
+	float2 p_screen = (v_in.uv - 0.5) * out_size;
+
+	float3 r0 = rot_mat[0].xyz;
+	float3 r1 = rot_mat[1].xyz;
+	float3 r2 = rot_mat[2].xyz;
+
+	float cam_d = max(1800.0, persp_dist);
+	float3 cam_w = float3(0.0, 0.0, -cam_d);
+	float3 dir_w = normalize(float3(p_screen.x, p_screen.y, cam_d));
+
+	float3 cam_l = float3(dot(cam_w, r0), dot(cam_w, r1), dot(cam_w, r2));
+	float3 dir_l = float3(dot(dir_w, r0), dot(dir_w, r1), dot(dir_w, r2));
+
+	float half_h = max(1.0, height_z * 0.5);
+	float3 box_min = float3(-in_size.x * 0.5 - 16.0, -in_size.y * 0.5 - 16.0, -half_h);
+	float3 box_max = float3( in_size.x * 0.5 + 16.0,  in_size.y * 0.5 + 16.0,  half_h);
+
+	float dx = (abs(dir_l.x) < 1e-5) ? 1e-5 : dir_l.x;
+	float dy = (abs(dir_l.y) < 1e-5) ? 1e-5 : dir_l.y;
+	float dz = (abs(dir_l.z) < 1e-5) ? 1e-5 : dir_l.z;
+	float3 inv_dir = float3(1.0 / dx, 1.0 / dy, 1.0 / dz);
+
+	float3 t_bot = (box_min - cam_l) * inv_dir;
+	float3 t_top = (box_max - cam_l) * inv_dir;
+	float3 t_min3 = min(t_bot, t_top);
+	float3 t_max3 = max(t_bot, t_top);
+
+	float t0 = max(max(t_min3.x, t_min3.y), max(t_min3.z, 0.0));
+	float t1 = min(min(t_max3.x, t_max3.y), t_max3.z);
+
+	if (t1 <= t0)
 		return float4(0.0, 0.0, 0.0, 0.0);
 
-	float w = fov_dist / denom;
-	float u = (p.x * cy * w) * 0.5 + 0.5;
-	float v = (p.y * cx * w) * 0.5 + 0.5;
+	float3 p_enter = cam_l + dir_l * (t0 + 0.02);
+	if (abs(abs(p_enter.z) - half_h) < 0.8) {
+		float4 cap = SampleColor(p_enter.xy);
+		if (cap.a >= 0.35) {
+			float cap_shade = 0.90 + 0.10 * abs(dir_l.z);
+			return float4(cap.rgb * cap_shade, 1.0);
+		}
+	}
 
-	if (u < 0.0 || u > 1.0 || v < 0.0 || v > 1.0)
+	if (height_z <= 0.5)
 		return float4(0.0, 0.0, 0.0, 0.0);
 
-	return image.Sample(textureSampler, float2(u, v));
+	float4 out_col = float4(0.0, 0.0, 0.0, 0.0);
+	const int STEPS = 320;
+	float dt = (t1 - t0) / float(STEPS);
+	float t_prev = t0;
+	bool prev_inside = false;
+
+	for (int i = 1; i <= STEPS; i++) {
+		float t_cur = t0 + dt * float(i);
+		float a_sub1 = SampleAlpha((cam_l + dir_l * (t_prev + dt * 0.25)).xy);
+		float a_sub2 = SampleAlpha((cam_l + dir_l * (t_prev + dt * 0.50)).xy);
+		float a_sub3 = SampleAlpha((cam_l + dir_l * (t_prev + dt * 0.75)).xy);
+		float a_cur  = SampleAlpha((cam_l + dir_l * t_cur).xy);
+		float a_peak = max(max(a_sub1, a_sub2), max(a_sub3, a_cur));
+		float a_low  = min(min(a_sub1, a_sub2), min(a_sub3, a_cur));
+
+		bool hit_shell = (!prev_inside && a_peak >= 0.35) || (prev_inside && a_low < 0.35);
+		if (hit_shell) {
+			float lo = t_prev;
+			float hi = t_cur;
+			for (int b = 0; b < 7; b++) {
+				float mid = 0.5 * (lo + hi);
+				bool mid_in = (SampleAlpha((cam_l + dir_l * mid).xy) >= 0.35);
+				if (mid_in == prev_inside)
+					lo = mid;
+				else
+					hi = mid;
+			}
+			float3 hit = cam_l + dir_l * 0.5 * (lo + hi);
+
+			float eps = 3.5;
+			float gx = SampleAlpha(hit.xy + float2(eps, 0.0)) - SampleAlpha(hit.xy - float2(eps, 0.0));
+			float gy = SampleAlpha(hit.xy + float2(0.0, eps)) - SampleAlpha(hit.xy - float2(0.0, eps));
+			float3 n_local = normalize(float3(-gx, -gy, 0.001));
+			float3 n_world = normalize(n_local.x * r0 + n_local.y * r1);
+
+			float3 light_dir = normalize(float3(-0.35, -0.50, 0.79));
+			float diff = abs(dot(n_world, light_dir));
+			float z_grad = 0.84 + 0.16 * clamp((hit.z + half_h) / max(1.0, height_z), 0.0, 1.0);
+			float3 shell_col = float3(0.76, 0.83, 0.96) * (0.64 + diff * 0.36) * z_grad;
+
+			out_col = float4(clamp(shell_col, 0.0, 1.0), 1.0);
+			break;
+		}
+		t_prev = t_cur;
+		prev_inside = (a_cur >= 0.35);
+	}
+
+	return out_col;
 }
 
 technique Draw
@@ -51,6 +143,6 @@ technique Draw
 	pass
 	{
 		vertex_shader = VSDefault(v_in);
-		pixel_shader  = PSTilt3D(v_in);
+		pixel_shader  = PS3DExtrude(v_in);
 	}
 }

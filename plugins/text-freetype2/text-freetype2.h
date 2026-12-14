@@ -32,7 +32,7 @@ struct glyph_info {
 struct ft2_source {
 	char *font_name;
 	char *font_style;
-	uint16_t font_size;
+	uint32_t font_size;
 	uint32_t font_flags;
 
 	bool file_load_failed;

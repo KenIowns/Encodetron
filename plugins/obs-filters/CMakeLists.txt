@@ -73,6 +73,24 @@ add_custom_command(
   COMMAND ${CMAKE_COMMAND} -E make_directory "${CMAKE_BINARY_DIR}/rundir/$<CONFIG>/data/obs-plugins/obs-filters"
   COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_CURRENT_SOURCE_DIR}/data/encodetron_3d_tilt.effect" "${CMAKE_BINARY_DIR}/rundir/$<CONFIG>/data/obs-plugins/obs-filters/encodetron_3d_tilt.effect"
 )
+if(UNIX AND NOT APPLE)
+  add_custom_command(
+    TARGET obs-filters
+    POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E make_directory "${CMAKE_BINARY_DIR}/rundir/$<CONFIG>/share/obs/obs-modules/core/obs-filters"
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_CURRENT_SOURCE_DIR}/data/encodetron_3d_tilt.effect" "${CMAKE_BINARY_DIR}/rundir/$<CONFIG>/share/obs/obs-modules/core/obs-filters/encodetron_3d_tilt.effect"
+  )
+  install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/data/encodetron_3d_tilt.effect" DESTINATION "share/obs/obs-modules/core/obs-filters")
+endif()
+if(UNIX AND NOT APPLE)
+  add_custom_command(
+    TARGET obs-filters
+    POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E make_directory "${CMAKE_BINARY_DIR}/rundir/$<CONFIG>/share/obs/obs-modules/core/obs-filters"
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_CURRENT_SOURCE_DIR}/data/encodetron_3d_tilt.effect" "${CMAKE_BINARY_DIR}/rundir/$<CONFIG>/share/obs/obs-modules/core/obs-filters/encodetron_3d_tilt.effect"
+  )
+  install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/data/encodetron_3d_tilt.effect" DESTINATION "share/obs/obs-modules/core/obs-filters")
+endif()
 install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/data/encodetron_3d_tilt.effect" DESTINATION "${OBS_DATA_DESTINATION}/obs-plugins/obs-filters")
 
 add_custom_command(

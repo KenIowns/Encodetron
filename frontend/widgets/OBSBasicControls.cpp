@@ -136,6 +136,10 @@ struct TimelineClip {
 	double tiltY = 0.0;
 	double endTiltX = 0.0;
 	double endTiltY = 0.0;
+	double tiltZ = 0.0;
+	double endTiltZ = 0.0;
+	double tiltZ2 = 0.0;
+	double endTiltZ2 = 0.0;
 	int extrudeDepth = 8;
 	uint32_t textColor = 0xFFFFFFFF;
 };
@@ -332,16 +336,22 @@ protected:
 		auto &cl = clips[selectedClip];
 		if (dragMode == 1) {
 			int64_t np = std::max<int64_t>(0, origPos + dMs);
-			int lane = std::clamp((int)((e->position().y() - tr.top()) / std::max(1, tr.height() / 6)), 0, 5);
-			int trkOf[6] = {4, 5, 0, 1, 2, 3};
-			cl.track = trkOf[lane];
+			if (cl.assetIndex < 0) {
+					cl.track = 4;
+				} else {
+					int lane = std::clamp((int)((e->position().y() - tr.top()) / std::max(1, tr.height() / 6)), 0, 5);
+					int trkOf[6] = {4, 5, 0, 1, 2, 3};
+					cl.track = trkOf[lane];
+				}
 			int64_t clLen = std::max<int64_t>(50, cl.endMs - cl.startMs);
 			for (int j = 0; j < clips.size(); j++) {
 				if (j == selectedClip || clips[j].track != cl.track)
 					continue;
 				int64_t oS = clips[j].timelinePosMs;
 				int64_t oE = oS + std::max<int64_t>(50, clips[j].endMs - clips[j].startMs);
-				if (std::abs(np - oE) < 250)
+				if (cl.track == 4 && std::abs(np - oS) < 250)
+					np = oS;
+				else if (std::abs(np - oE) < 250)
 					np = oE;
 				else if (std::abs((np + clLen) - oS) < 250)
 					np = std::max<int64_t>(0, oS - clLen);
@@ -591,6 +601,7 @@ timelinePlaying = false;
 }
 removeUnusedStudioSources(delPath);
 refreshList();
+		qApp->installEventFilter(this);
 updateUi();
 statusLabel->setText(QString("Media removed (%1 file(s) remaining).").arg(assets.size()));
 });
@@ -627,9 +638,10 @@ clipList->setCurrentRow(i);
 };
 timelineBar->onBeforeEdit = [this]() { pushUndo(); };
 timelineBar->onClipsEdited = [this]() {
-clips = timelineBar->clips;
-refreshList();
-saveProjectAutoBackup();
+	clips = timelineBar->clips;
+	refreshList();
+	syncAllTracksAt(timelinePlayMs);
+	saveProjectAutoBackup();
 };
 timelineBar->onFilesDropped = [this](const QStringList &ps, int t, int64_t pos) { pushUndo();
 for (const QString &f : ps) {
@@ -857,13 +869,15 @@ auto *spGamma = makeGradeSpin("Gamma:", -1.0, 1.0, 0.05, 0.0);
 auto *spSat = makeGradeSpin("Sat:", -1.0, 1.0, 0.05, 0.0);
 auto *spHue = makeGradeSpin("Hue:", -180.0, 180.0, 2.0, 0.0);
 auto *spScale = makeGradeSpin("Zoom:", 0.1, 5.0, 0.05, 1.0);
-auto *spPosX = makeGradeSpin("X:", -3840.0, 3840.0, 10.0, 0.0);
-auto *spPosY = makeGradeSpin("Y:", -2160.0, 2160.0, 10.0, 0.0);
+auto *spPosX = makeGradeSpin("X:", -8192.0, 8192.0, 10.0, 0.0);
+auto *spPosY = makeGradeSpin("Y:", -8192.0, 8192.0, 10.0, 0.0);
 auto *spRot = makeGradeSpin("Rot:", -180.0, 180.0, 1.0, 0.0);
 auto *spSpeed = makeGradeSpin("Speed:", 0.25, 4.0, 0.25, 1.0);
 auto *lutBtn = new QPushButton("3D LUT...", gradeDrawer);
 auto *lutClrBtn = new QPushButton("✖", gradeDrawer);
 lutClrBtn->setMaximumWidth(24);
+auto *kfSetStartBtn = new QPushButton("🔑 Keyframe Start", gradeDrawer);
+kfSetStartBtn->setToolTip("Capture current Canvas Position/Zoom/Rot/3D as Start Keyframe");
 auto *kfSetEndBtn = new QPushButton("🔑 Keyframe End", gradeDrawer);
 kfSetEndBtn->setToolTip("Capture current Zoom/X/Y/Rot as End Keyframe for smooth animation");
 auto *kfClrBtn = new QPushButton("✖ KF", gradeDrawer);
@@ -872,30 +886,85 @@ auto *scopesToggleBtn = new QPushButton("📊 Scopes", gradeDrawer);
 scopesToggleBtn->setCheckable(true);
 gdLayout->addWidget(lutBtn);
 gdLayout->addWidget(lutClrBtn);
-auto *spTiltX = makeGradeSpin("3D TiltX:", -75.0, 75.0, 2.0, 0.0);
-auto *spTiltY = makeGradeSpin("3D TiltY:", -75.0, 75.0, 2.0, 0.0);
+auto makeAngleSpin = [&](const QString &lbl) {
+        auto *sb = makeGradeSpin(lbl, 0.0, 360.0, 5.0, 0.0);
+        connect(sb, &QDoubleSpinBox::valueChanged, this, [sb](double v) {
+                if (v >= 360.0 || v < 0.0) {
+                        double w = std::fmod(v, 360.0);
+                        if (w < 0.0) w += 360.0;
+                        if (std::abs(w - 360.0) < 0.005) w = 0.0;
+                        sb->blockSignals(true);
+                        sb->setValue(w);
+                        sb->blockSignals(false);
+                }
+        });
+        return sb;
+};
+auto *spTiltX = makeAngleSpin("3D TiltX:");
+auto *spTiltY = makeAngleSpin("3D TiltY:");
+auto *spTiltZ = makeAngleSpin("3D Z1:");
+auto *spTiltZ2 = makeAngleSpin("3D Z2:");
 auto *spExtrude = makeGradeSpin("3D Depth:", 0.0, 30.0, 1.0, 8.0);
 auto *txtColorBtn = new QPushButton("🎨 Text Color", gradeDrawer);
 txtColorBtn->setToolTip("Choose 3D Text Color for T1 Text clip");
-gdLayout->addWidget(spTiltX);
-gdLayout->addWidget(spTiltY);
-gdLayout->addWidget(spExtrude);
 gdLayout->addWidget(txtColorBtn);
+gdLayout->addWidget(kfSetStartBtn);
 gdLayout->addWidget(kfSetEndBtn);
 gdLayout->addWidget(kfClrBtn);
 gdLayout->addWidget(scopesToggleBtn);
 
-auto apply3dToSelected = [this, spTiltX, spTiltY, spExtrude]() {
-	if (isSyncingClipUi) return;
-	int idx = timelineBar ? timelineBar->selectedClip : -1;
-	if (idx < 0 || idx >= clips.size()) return;
-	clips[idx].tiltX = spTiltX->value();
-	clips[idx].tiltY = spTiltY->value();
-	clips[idx].extrudeDepth = (int)std::lround(spExtrude->value());
+auto apply3dToSelected = [this, spTiltX, spTiltY, spTiltZ, spTiltZ2, spExtrude]() {
+        if (isSyncingClipUi) return;
+        int idx = (timelineBar && timelineBar->selectedClip >= 0) ? timelineBar->selectedClip : (clipList ? clipList->currentRow() : -1);
+        if (idx < 0 || idx >= clips.size() || clips[idx].track != 4) {
+                int hitTxt = -1;
+                for (int i = 0; i < clips.size(); i++) {
+                        if (clips[i].track == 4 && currentPlayheadMs >= clips[i].timelinePosMs &&
+                            currentPlayheadMs < clips[i].timelinePosMs + std::max<int64_t>(50, clips[i].endMs - clips[i].startMs)) {
+                                hitTxt = i;
+                                break;
+                        }
+                }
+                if (hitTxt >= 0) idx = hitTxt;
+        }
+        if (idx < 0 || idx >= clips.size() || clips[idx].track != 4) {
+                QString tx = textInput ? textInput->text().trimmed() : QString();
+                if (tx.isEmpty()) { tx = "3D TEXT"; if (textInput) textInput->setText(tx); }
+                TimelineClip tc;
+                tc.assetIndex = -1; tc.track = 4; tc.startMs = 0; tc.endMs = 4000; tc.timelinePosMs = currentPlayheadMs;
+                tc.overlayText = tx;
+                tc.fontFamily = fontCombo ? fontCombo->currentFont().family() : "Sans Serif";
+                tc.fontSize = fontSpin ? std::max(64, fontSpin->value()) : 120;
+                tc.extrudeDepth = (int)std::lround(spExtrude->value());
+                obs_video_info ovi;
+                if (obs_get_video_info(&ovi)) {
+                        tc.posX = (double)ovi.base_width * 0.5 - 120.0;
+                        tc.posY = (double)ovi.base_height * 0.5 - 820.0;
+                }
+                clips.append(tc);
+                idx = (int)clips.size() - 1;
+                if (timelineBar) { timelineBar->clips = clips; timelineBar->selectedClip = idx; timelineBar->update(); }
+                refreshList();
+        }
+	int64_t kd = std::max<int64_t>(50, clips[idx].endMs - clips[idx].startMs);
+        double uNow = std::clamp((double)(currentPlayheadMs - clips[idx].timelinePosMs) / (double)kd, 0.0, 1.0);
+        if (!clips[idx].keyframeAnim || uNow < 0.5) {
+                clips[idx].tiltX = spTiltX->value();
+                clips[idx].tiltY = spTiltY->value();
+                clips[idx].tiltZ = spTiltZ->value();
+		clips[idx].tiltZ2 = spTiltZ2->value();
+        }
+        if (!clips[idx].keyframeAnim || uNow >= 0.5) {
+                clips[idx].endTiltX = spTiltX->value();
+                clips[idx].endTiltY = spTiltY->value();
+                clips[idx].endTiltZ = spTiltZ->value();
+		clips[idx].endTiltZ2 = spTiltZ2->value();
+        }
+        clips[idx].extrudeDepth = (int)std::lround(spExtrude->value());
 	if (timelineBar) timelineBar->clips = clips;
 	syncAllTracksAt(currentPlayheadMs);
 };
-for (auto *sb : {spTiltX, spTiltY, spExtrude})
+for (auto *sb : {spTiltX, spTiltY, spTiltZ, spTiltZ2, spExtrude})
 	connect(sb, &QDoubleSpinBox::valueChanged, this, apply3dToSelected);
 
 connect(txtColorBtn, &QPushButton::clicked, this, [this]() {
@@ -993,22 +1062,68 @@ connect(scopeTimer, &QTimer::timeout, this, [this, scopeDrawer, liveScope]() {
 });
 scopeTimer->start();
 
-connect(kfSetEndBtn, &QPushButton::clicked, this, [this, spScale, spPosX, spPosY, spRot, spTiltX, spTiltY]() {
+connect(kfSetStartBtn, &QPushButton::clicked, this, [this, spScale, spPosX, spPosY, spRot, spTiltX, spTiltY, spTiltZ, spTiltZ2]() {
 	int idx = timelineBar ? timelineBar->selectedClip : -1;
 	if (idx < 0 || idx >= clips.size()) return;
 	pushUndo();
+	bool wasAnim = clips[idx].keyframeAnim;
+	clips[idx].keyframeAnim = true;
+	clips[idx].scale = spScale->value();
+	clips[idx].rotation = spRot->value();
+	clips[idx].tiltX = spTiltX->value();
+	clips[idx].tiltY = spTiltY->value();
+	isSyncingClipUi = true;
+	spPosX->setValue(clips[idx].posX);
+	spPosY->setValue(clips[idx].posY);
+	isSyncingClipUi = false;
+	if (!wasAnim || clips[idx].endScale <= 0.01) {
+		clips[idx].endScale = clips[idx].scale;
+		clips[idx].endPosX = clips[idx].posX;
+		clips[idx].endPosY = clips[idx].posY;
+		clips[idx].endRotation = clips[idx].rotation;
+		clips[idx].endOpacity = clips[idx].opacity;
+		clips[idx].endTiltX = clips[idx].tiltX;
+		clips[idx].endTiltY = clips[idx].tiltY;
+		clips[idx].endTiltZ = clips[idx].tiltZ;
+		clips[idx].endTiltZ2 = clips[idx].tiltZ2;
+	}
+	if (timelineBar) { timelineBar->clips = clips; timelineBar->update(); }
+	refreshList();
+	syncAllTracksAt(currentPlayheadMs);
+	statusLabel->setText("🔑 Start Keyframe set!");
+});
+
+connect(kfSetEndBtn, &QPushButton::clicked, this, [this, spScale, spPosX, spPosY, spRot, spTiltX, spTiltY, spTiltZ, spTiltZ2]() {
+	int idx = timelineBar ? timelineBar->selectedClip : -1;
+	if (idx < 0 || idx >= clips.size()) return;
+	pushUndo();
+	double curCanvasX = clips[idx].posX;
+	double curCanvasY = clips[idx].posY;
+	if (privateScene) {
+		if (obs_sceneitem_t *ti = obs_scene_find_source(privateScene, "Encodetron Studio Text")) {
+			vec2 pNow; obs_sceneitem_get_pos(ti, &pNow);
+			curCanvasX = pNow.x - 120.0;
+			curCanvasY = pNow.y - 820.0;
+		}
+	}
 	clips[idx].keyframeAnim = true;
 	clips[idx].endScale = spScale->value();
-	clips[idx].endPosX = spPosX->value();
-	clips[idx].endPosY = spPosY->value();
+	clips[idx].endPosX = curCanvasX;
+	clips[idx].endPosY = curCanvasY;
 	clips[idx].endRotation = spRot->value();
 	clips[idx].endOpacity = clips[idx].opacity;
 	clips[idx].endTiltX = spTiltX->value();
 	clips[idx].endTiltY = spTiltY->value();
+	clips[idx].endTiltZ = spTiltZ->value();
+		clips[idx].endTiltZ2 = spTiltZ2->value();
+	isSyncingClipUi = true;
+	spPosX->setValue(clips[idx].posX);
+	spPosY->setValue(clips[idx].posY);
+	isSyncingClipUi = false;
 	if (timelineBar) { timelineBar->clips = clips; timelineBar->update(); }
 	refreshList();
 	syncAllTracksAt(currentPlayheadMs);
-	statusLabel->setText("🔑 End Keyframe set! Adjust start Zoom/X/Y/Rot for smooth animation.");
+	statusLabel->setText("🔑 End Keyframe set!");
 });
 
 connect(kfClrBtn, &QPushButton::clicked, this, [this]() {
@@ -1025,11 +1140,20 @@ connect(kfClrBtn, &QPushButton::clicked, this, [this]() {
 connect(colorToggleBtn, &QPushButton::toggled, gradeDrawer, &QWidget::setVisible);
 
 auto applyGradeToSelected = [this, spContrast, spLift, spGamma, spSat, spHue, spScale, spPosX, spPosY, spRot, spSpeed]() {
-	if (isSyncingClipUi)
-		return;
-	int idx = timelineBar ? timelineBar->selectedClip : -1;
-	if (idx < 0 || idx >= clips.size())
-		return;
+        if (isSyncingClipUi)
+                return;
+        int idx = timelineBar ? timelineBar->selectedClip : -1;
+        if (idx < 0 || idx >= clips.size()) {
+                for (int i = (int)clips.size() - 1; i >= 0; i--) {
+                        int64_t len = std::max<int64_t>(50, clips[i].endMs - clips[i].startMs);
+                        if (currentPlayheadMs >= clips[i].timelinePosMs && currentPlayheadMs <= clips[i].timelinePosMs + len + 50) {
+                                idx = i;
+                                break;
+                        }
+                }
+        }
+        if (idx < 0 || idx >= clips.size())
+                return;
 	clips[idx].contrast = spContrast->value();
 	clips[idx].brightness = spLift->value();
 	clips[idx].gamma = spGamma->value();
@@ -1071,7 +1195,7 @@ connect(lutClrBtn, &QPushButton::clicked, this, [this]() {
 	syncAllTracksAt(currentPlayheadMs);
 });
 
-auto syncGradeUiFromClip = [this, spContrast, spLift, spGamma, spSat, spHue, spScale, spPosX, spPosY, spRot, spSpeed, spTiltX, spTiltY, spExtrude](int i) {
+auto syncGradeUiFromClip = [this, spContrast, spLift, spGamma, spSat, spHue, spScale, spPosX, spPosY, spRot, spSpeed, spTiltX, spTiltY, spTiltZ, spTiltZ2, spExtrude](int i) {
 	if (i < 0 || i >= clips.size())
 		return;
 	isSyncingClipUi = true;
@@ -1087,6 +1211,8 @@ auto syncGradeUiFromClip = [this, spContrast, spLift, spGamma, spSat, spHue, spS
 	spSpeed->setValue(clips[i].speed);
 	spTiltX->setValue(clips[i].tiltX);
 	spTiltY->setValue(clips[i].tiltY);
+   spTiltZ->setValue(clips[i].tiltZ);
+	spTiltZ2->setValue(clips[i].tiltZ2);
 	spExtrude->setValue(clips[i].extrudeDepth);
 	isSyncingClipUi = false;
 };
@@ -1318,7 +1444,8 @@ textInput->setPlaceholderText("Overlay-Text eingeben (erscheint über dem Video 
 fontCombo = new QFontComboBox(this);
 fontCombo->setMaximumWidth(170);
 fontSpin = new QSpinBox(this);
-fontSpin->setRange(20, 160);
+fontSpin->setRange(8, 8192);
+fontSpin->setKeyboardTracking(false);
 fontSpin->setValue(56);
 fontSpin->setSuffix(" px");
 connect(textInput, &QLineEdit::textEdited, this, [this](const QString &tx) {
@@ -1363,6 +1490,13 @@ tc.timelinePosMs = pos;
 tc.overlayText = tx;
 tc.fontFamily = fontCombo->currentFont().family();
 tc.fontSize = fontSpin->value();
+{
+        obs_video_info ovi;
+        if (obs_get_video_info(&ovi)) {
+                tc.posX = (double)ovi.base_width * 0.5 - 120.0;
+                tc.posY = (double)ovi.base_height * 0.5 - 820.0;
+        }
+}
 clips.append(tc);
 if (timelineBar) timelineBar->selectedClip = (int)clips.size() - 1;
 refreshList();
@@ -1372,7 +1506,8 @@ saveStudioPrefs();
 saveProjectAutoBackup();
 });
 txtDepthSpin = new QSpinBox(this);
-txtDepthSpin->setRange(0, 48);
+txtDepthSpin->setRange(0, 256);
+txtDepthSpin->setKeyboardTracking(false);
 txtDepthSpin->setValue(18);
 txtDepthSpin->setPrefix("3D: ");
 txtDepthSpin->setSuffix(" px");
@@ -1395,9 +1530,21 @@ connect(add3dTxtBtn, &QPushButton::clicked, this, [this]() {
         tc.overlayText = tx; tc.fontFamily = fontCombo->currentFont().family();
         tc.fontSize = std::max(64, fontSpin->value());
         tc.extrudeDepth = std::max(16, txtDepthSpin ? txtDepthSpin->value() : 20);
-        tc.tiltX = -12.0; tc.tiltY = 16.0; tc.posX = 280.0; tc.posY = -360.0;
+        tc.tiltX = -12.0; tc.tiltY = 16.0;
+        {
+                obs_video_info ovi;
+                if (obs_get_video_info(&ovi)) {
+                        tc.posX = (double)ovi.base_width * 0.5 - 120.0;
+                        tc.posY = (double)ovi.base_height * 0.5 - 820.0;
+                }
+        }
         clips.append(tc);
-        if (timelineBar) timelineBar->selectedClip = (int)clips.size() - 1;
+        int newIdx = (int)clips.size() - 1;
+        if (timelineBar) {
+                timelineBar->clips = clips;
+                timelineBar->selectedClip = newIdx;
+                if (timelineBar->onClipSelected) timelineBar->onClipSelected(newIdx);
+        }
         refreshList(); updateUi(); syncAllTracksAt(currentPlayheadMs); saveStudioPrefs(); saveProjectAutoBackup();
 });
 txtRow->addWidget(new QLabel("T1 Text:", this));
@@ -1940,7 +2087,7 @@ OBSSource getDeckSource(int deck, bool createIfMissing)
 	obs_data_set_bool(settings, "hw_decode", false);
 	OBSSourceAutoRelease src = obs_source_create_private(deck == 5 ? "image_source" : "ffmpeg_source", srcName, settings);
 	if (src) {
-		obs_source_set_monitoring_type(src, OBS_MONITORING_TYPE_MONITOR_AND_OUTPUT);
+		obs_source_set_monitoring_enabled(src, true);
 		obs_source_set_audio_mixers(src, 0);
 		obs_sceneitem_t *item = obs_scene_add(privateScene, src);
                 if (item && (deck == 2 || deck == 3))
@@ -2697,6 +2844,10 @@ co["endOpacity"] = cl.endOpacity;
 		co["tiltY"] = cl.tiltY;
 		co["endTiltX"] = cl.endTiltX;
 		co["endTiltY"] = cl.endTiltY;
+                co["tiltZ"] = cl.tiltZ;
+                co["tiltZ2"] = cl.tiltZ2;
+                co["endTiltZ"] = cl.endTiltZ;
+                co["endTiltZ2"] = cl.endTiltZ2;
 		co["extrudeDepth"] = cl.extrudeDepth;
 		co["textColor"] = (qint64)cl.textColor;
 		
@@ -2809,6 +2960,10 @@ cl.tiltX = co["tiltX"].toDouble(0.0);
 cl.tiltY = co["tiltY"].toDouble(0.0);
 cl.endTiltX = co["endTiltX"].toDouble(cl.tiltX);
 cl.endTiltY = co["endTiltY"].toDouble(cl.tiltY);
+                cl.tiltZ = co["tiltZ"].toDouble(0.0);
+                cl.tiltZ2 = co["tiltZ2"].toDouble(0.0);
+                cl.endTiltZ = co["endTiltZ"].toDouble(cl.tiltZ);
+                cl.endTiltZ2 = co["endTiltZ2"].toDouble(cl.tiltZ2);
 cl.extrudeDepth = co["extrudeDepth"].toInt(8);
 cl.textColor = (uint32_t)co["textColor"].toInteger(0xFFFFFFFF);
 
@@ -3009,13 +3164,92 @@ for (int t : {0, 1, 2, 3, 5}) {
 OBSSourceAutoRelease s = getDeckSource(t, false);
 if (!s)
 continue;
-obs_source_set_monitoring_type(s, timelinePlaying ? OBS_MONITORING_TYPE_MONITOR_AND_OUTPUT : OBS_MONITORING_TYPE_NONE);
+obs_source_set_monitoring_enabled(s, timelinePlaying);
 obs_source_set_muted(s, (!timelinePlaying || t == 0 || t == 1) ? true : trackMuted[t]);
 obs_source_set_volume(s, timelinePlaying ? g : 0.0f);
 }
 }
 public:
-void syncAllTracksAt(int64_t curMs)
+
+	bool eventFilter(QObject *obj, QEvent *ev) override
+	{
+		if (!this->isVisible())
+			return QWidget::eventFilter(obj, ev);
+		QWidget *wObj = qobject_cast<QWidget *>(obj);
+		bool isPreviewCanvas = wObj && (wObj->objectName() == "preview" || wObj->inherits("OBSQTDisplay") ||
+		                               (wObj->parentWidget() && (wObj->parentWidget()->objectName() == "preview" || wObj->parentWidget()->inherits("OBSQTDisplay"))));
+		if (isPreviewCanvas) {
+			if (ev->type() == QEvent::MouseButtonPress) {
+				auto *me = static_cast<QMouseEvent *>(ev);
+				if (me->button() == Qt::LeftButton) {
+					int hitT = -1;
+					for (int i = 0; i < clips.size(); i++) {
+						int64_t len = std::max<int64_t>(50, clips[i].endMs - clips[i].startMs);
+						if (clips[i].track == 4 && currentPlayheadMs >= clips[i].timelinePosMs &&
+						    currentPlayheadMs <= clips[i].timelinePosMs + len + 50) {
+							hitT = i;
+							break;
+						}
+					}
+					if (hitT >= 0) {
+						canvasDraggingText = true;
+						canvasDragClipIdx = hitT;
+						canvasDragStartGlobal = me->globalPosition().toPoint();
+						int64_t kd = std::max<int64_t>(50, clips[hitT].endMs - clips[hitT].startMs);
+						double u = std::clamp((double)(currentPlayheadMs - clips[hitT].timelinePosMs) / (double)kd, 0.0, 1.0);
+						if (clips[hitT].keyframeAnim && u >= 0.5) {
+							canvasDragOrigX = clips[hitT].endPosX;
+							canvasDragOrigY = clips[hitT].endPosY;
+						} else {
+							canvasDragOrigX = clips[hitT].posX;
+							canvasDragOrigY = clips[hitT].posY;
+						}
+						if (timelineBar) {
+							timelineBar->selectedClip = hitT;
+							timelineBar->update();
+						}
+						return true;
+					}
+				}
+			} else if (ev->type() == QEvent::MouseMove && canvasDraggingText) {
+				auto *me = static_cast<QMouseEvent *>(ev);
+				if (canvasDragClipIdx >= 0 && canvasDragClipIdx < clips.size()) {
+					obs_video_info ovi;
+					double scaleX = 2.0, scaleY = 2.0;
+					if (wObj->width() > 0 && wObj->height() > 0 && obs_get_video_info(&ovi)) {
+						scaleX = (double)ovi.base_width / (double)wObj->width();
+						scaleY = (double)ovi.base_height / (double)wObj->height();
+					}
+					QPoint delta = me->globalPosition().toPoint() - canvasDragStartGlobal;
+					double nx = canvasDragOrigX + delta.x() * scaleX;
+					double ny = canvasDragOrigY + delta.y() * scaleY;
+					int64_t kd = std::max<int64_t>(50, clips[canvasDragClipIdx].endMs - clips[canvasDragClipIdx].startMs);
+					double u = std::clamp((double)(currentPlayheadMs - clips[canvasDragClipIdx].timelinePosMs) / (double)kd, 0.0, 1.0);
+					if (clips[canvasDragClipIdx].keyframeAnim && u >= 0.5) {
+						clips[canvasDragClipIdx].endPosX = nx;
+						clips[canvasDragClipIdx].endPosY = ny;
+					} else {
+						clips[canvasDragClipIdx].posX = nx;
+						clips[canvasDragClipIdx].posY = ny;
+						if (!clips[canvasDragClipIdx].keyframeAnim) {
+							clips[canvasDragClipIdx].endPosX = nx;
+							clips[canvasDragClipIdx].endPosY = ny;
+						}
+					}
+					if (timelineBar) timelineBar->clips = clips;
+					syncAllTracksAt(currentPlayheadMs);
+					return true;
+				}
+			} else if (ev->type() == QEvent::MouseButtonRelease && canvasDraggingText) {
+				canvasDraggingText = false;
+				canvasDragClipIdx = -1;
+				return true;
+			}
+		}
+		return QWidget::eventFilter(obj, ev);
+	}
+
+	void syncAllTracksAt(int64_t curMs)
 {
 float masterG = (volSlider ? volSlider->value() : 100) / 100.0f;
 for (int t : {0, 1, 2, 3, 5}) {
@@ -3030,7 +3264,7 @@ break;
 OBSSourceAutoRelease st = getDeckSource(t, hit >= 0);
 if (!st)
 continue;
-obs_source_set_monitoring_type(st, timelinePlaying ? OBS_MONITORING_TYPE_MONITOR_AND_OUTPUT : OBS_MONITORING_TYPE_NONE);
+obs_source_set_monitoring_enabled(st, timelinePlaying);
 obs_source_set_audio_mixers(st, 0);
 obs_source_set_muted(st, (!timelinePlaying || t == 0 || t == 1) ? true : trackMuted[t]);
 if (hit < 0) {
@@ -3404,15 +3638,111 @@ obs_source_update(st, mst);
 }
 }
 }
-int hitT = -1;
-for (int i = 0; i < clips.size(); i++)
-if (clips[i].track == 4 && curMs >= clips[i].timelinePosMs &&
-curMs < clips[i].timelinePosMs + (clips[i].endMs - clips[i].startMs)) {
-hitT = i;
-break;
+QList<int> hitTs;
+for (int i = 0; i < clips.size(); i++) {
+	if (clips[i].track == 4 && curMs >= clips[i].timelinePosMs &&
+	    curMs < clips[i].timelinePosMs + std::max<int64_t>(50, clips[i].endMs - clips[i].startMs)) {
+		hitTs.append(i);
+	}
+}
+int hitT = hitTs.isEmpty() ? -1 : hitTs.first();
+if (privateScene) {
+	static QVector<OBSSource> extraTextSrcs(8, nullptr);
+	for (int slot = 0; slot < 8; slot++) {
+		char ename[64];
+		snprintf(ename, sizeof(ename), "Encodetron Studio Extra Text %d", slot);
+		int cIdx = (slot + 1 < hitTs.size()) ? hitTs[slot + 1] : -1;
+		if (cIdx >= 0) {
+			if (!extraTextSrcs[slot]) {
+				OBSDataAutoRelease stE = obs_data_create();
+				OBSSourceAutoRelease cE = obs_source_create_private("text_ft2_source_v2", ename, stE);
+				if (cE) {
+					obs_scene_add(privateScene, cE);
+					extraTextSrcs[slot] = cE.Get();
+				}
+			} else if (!obs_scene_find_source(privateScene, ename)) {
+				obs_scene_add(privateScene, extraTextSrcs[slot]);
+			}
+			if (extraTextSrcs[slot]) {
+				const auto &etc = clips[cIdx];
+				OBSDataAutoRelease stE = obs_source_get_settings(extraTextSrcs[slot]);
+				obs_data_set_string(stE, "text", etc.overlayText.toUtf8().constData());
+				uint32_t cBaseE = etc.textColor;
+				int rE = cBaseE & 0xFF, gE = (cBaseE >> 8) & 0xFF, bE = (cBaseE >> 16) & 0xFF;
+				uint32_t cTopE = 0xFF000000u | (std::min(255, bE + 52) << 16) | (std::min(255, gE + 52) << 8) | std::min(255, rE + 52);
+				OBSDataAutoRelease foE = obs_data_create();
+				obs_data_set_string(foE, "face", etc.fontFamily.toUtf8().constData());
+				obs_data_set_int(foE, "size", std::min(512, etc.fontSize));
+				obs_data_set_int(stE, "opacity", (int)std::lround(std::clamp(etc.opacity, 0.0, 1.0) * 100.0));
+				obs_data_set_int(stE, "color1", cTopE);
+				obs_data_set_int(stE, "color2", cBaseE);
+				obs_data_set_bool(stE, "outline", etc.extrudeDepth > 0);
+				obs_data_set_int(stE, "outline_size", std::clamp(etc.extrudeDepth / 18 + 2, 2, 10));
+				obs_data_set_int(stE, "outline_color", 0xFF101828);
+				obs_data_set_bool(stE, "drop_shadow", etc.extrudeDepth > 0);
+				obs_data_set_obj(stE, "font", foE);
+				obs_source_update(extraTextSrcs[slot], stE);
+				{
+                                        static QVector<OBSSource> cachedExTiltFlt(8, nullptr);
+                                        static obs_source_t *cachedExTiltOwner[8] = {nullptr,nullptr,nullptr,nullptr,nullptr,nullptr,nullptr,nullptr};
+                                        if (extraTextSrcs[slot].Get() != cachedExTiltOwner[slot] || !cachedExTiltFlt[slot]) {
+                                                OBSDataAutoRelease etfd = obs_data_create();
+                                                OBSSourceAutoRelease newEtf = obs_source_create_private("encodetron_3d_tilt_filter", "Encodetron 3D Tilt", etfd);
+                                                if (newEtf) {
+                                                        obs_source_filter_add(extraTextSrcs[slot], newEtf);
+                                                        cachedExTiltFlt[slot] = newEtf.Get();
+                                                        cachedExTiltOwner[slot] = extraTextSrcs[slot].Get();
+                                                }
+                                        }
+                                        if (cachedExTiltFlt[slot]) {
+                                                OBSDataAutoRelease etfd = obs_data_create();
+                                                obs_data_set_double(etfd, "tilt_x", etc.tiltX);
+                                                obs_data_set_double(etfd, "tilt_y", etc.tiltY);
+                                                obs_data_set_double(etfd, "tilt_z1", etc.tiltZ);
+		obs_data_set_double(etfd, "tilt_z2", etc.tiltZ2);
+                                                obs_data_set_double(etfd, "fov", 3.8);
+                                                obs_data_set_double(etfd, "extrude_depth", (double)etc.extrudeDepth);
+                                                obs_source_update(cachedExTiltFlt[slot], etfd);
+                                        }
+                                }
+				if (obs_sceneitem_t *eit = obs_scene_find_source(privateScene, ename)) {
+					static int lastExClip[8] = {-1,-1,-1,-1,-1,-1,-1,-1};
+					static double lastExX[8] = {-9e9,-9e9,-9e9,-9e9,-9e9,-9e9,-9e9,-9e9};
+					static double lastExY[8] = {-9e9,-9e9,-9e9,-9e9,-9e9,-9e9,-9e9,-9e9};
+					double hm = (etc.fontSize > 512) ? ((double)etc.fontSize / 512.0) : 1.0;
+					double ex = 120.0 + etc.posX, ey = 820.0 + etc.posY;
+					vec2 curEp; obs_sceneitem_get_pos(eit, &curEp);
+					if (lastExClip[slot] == cIdx && lastExX[slot] > -8e9 &&
+					    (std::abs((double)curEp.x - lastExX[slot]) > 0.5 || std::abs((double)curEp.y - lastExY[slot]) > 0.5)) {
+						ex = curEp.x; ey = curEp.y;
+						clips[cIdx].posX = ex - 120.0;
+						clips[cIdx].posY = ey - 820.0;
+						if (timelineBar && cIdx < timelineBar->clips.size()) {
+							timelineBar->clips[cIdx].posX = clips[cIdx].posX;
+							timelineBar->clips[cIdx].posY = clips[cIdx].posY;
+						}
+						lastExX[slot] = ex; lastExY[slot] = ey;
+					} else {
+						vec2 ep; vec2_set(&ep, (float)ex, (float)ey);
+						vec2 es; vec2_set(&es, (float)(etc.scale * hm ),
+						                       (float)(etc.scale * hm ));
+						obs_sceneitem_set_visible(eit, true);
+						obs_sceneitem_set_alignment(eit, OBS_ALIGN_CENTER);
+						obs_sceneitem_set_pos(eit, &ep);
+						obs_sceneitem_set_scale(eit, &es);
+						obs_sceneitem_set_rot(eit, (float)etc.rotation);
+						obs_sceneitem_set_order(eit, OBS_ORDER_MOVE_TOP);
+						lastExClip[slot] = cIdx; lastExX[slot] = ex; lastExY[slot] = ey;
+					}
+				}
+			}
+		} else if (obs_sceneitem_t *eit = obs_scene_find_source(privateScene, ename)) {
+			obs_sceneitem_set_visible(eit, false);
+		}
+	}
 }
 if (privateScene && hitT >= 0) {
-        for (int L = 15; L >= 0; L--) {
+        if (false) for (int L = 15; L >= 0; L--) {
                 char lname[64];
                 snprintf(lname, sizeof(lname), "Encodetron Studio Text 3D L%d", L);
                 if (!privateText3dLayers[L]) {
@@ -3433,7 +3763,7 @@ if (privateTextSrc && privateScene && hitT >= 0 && !obs_scene_find_source(privat
 if (!privateTextSrc && hitT >= 0) {
         if (!privateScene)
                 privateScene = obs_scene_create_private("Encodetron Studio Private");
-        for (int L = 15; L >= 0; L--) {
+        if (false) for (int L = 15; L >= 0; L--) {
                 char lname[64];
                 snprintf(lname, sizeof(lname), "Encodetron Studio Text 3D L%d", L);
                 if (!privateText3dLayers[L]) {
@@ -3448,6 +3778,8 @@ if (!privateTextSrc && hitT >= 0) {
         OBSDataAutoRelease st = obs_data_create();
         OBSSourceAutoRelease created = obs_source_create_private("text_ft2_source_v2", "Encodetron Studio Text", st);
         if (created) {
+                obs_source_inc_showing(created);
+                obs_source_inc_active(created);
                 obs_sceneitem_t *it = obs_scene_add(privateScene, created);
                 vec2 p;
                 vec2_set(&p, 120.0f, 820.0f);
@@ -3457,9 +3789,15 @@ if (!privateTextSrc && hitT >= 0) {
         }
 }
 OBSSource ts = privateTextSrc;
-if (ts) {
+if (privateScene && hitT < 0) {
+        if (obs_sceneitem_t *txtIt = obs_scene_find_source(privateScene, "Encodetron Studio Text")) {
+                obs_sceneitem_set_visible(txtIt, false);
+                obs_sceneitem_select(txtIt, false);
+        }
+}
+if (ts && hitT >= 0) {
         OBSDataAutoRelease st = obs_source_get_settings(ts);
-        obs_data_set_string(st, "text", hitT >= 0 ? clips[hitT].overlayText.toUtf8().constData() : "");
+        if (hitT >= 0) obs_data_set_string(st, "text", clips[hitT].overlayText.toUtf8().constData());
         if (hitT >= 0) {
                 const auto &tc = clips[hitT];
                 uint32_t cBase = tc.textColor;
@@ -3467,15 +3805,28 @@ if (ts) {
                 uint32_t cTop = 0xFF000000u | (std::min(255, b0 + 52) << 16) | (std::min(255, g0 + 52) << 8) | std::min(255, r0 + 52);
                 OBSDataAutoRelease fo = obs_data_create();
                 obs_data_set_string(fo, "face", tc.fontFamily.toUtf8().constData());
-                obs_data_set_int(fo, "size", tc.fontSize);
+                obs_data_set_int(fo, "size", std::min(512, tc.fontSize));
                 obs_data_set_int(st, "opacity", (int)std::lround(std::clamp(tc.opacity, 0.0, 1.0) * 100.0));
                 obs_data_set_int(st, "color1", cTop);
                 obs_data_set_int(st, "color2", cBase);
-                obs_data_set_bool(st, "outline", false);
+                obs_data_set_bool(st, "outline", tc.extrudeDepth > 0);
+                obs_data_set_int(st, "outline_size", std::clamp(tc.extrudeDepth / 18 + 2, 2, 10));
+                obs_data_set_int(st, "outline_color", 0xFF101828);
+                obs_data_set_bool(st, "drop_shadow", tc.extrudeDepth > 0);
                 obs_data_set_obj(st, "font", fo);
+                static QString lastMainTxtKey;
+                static obs_source_t *lastMainTxtPtr = nullptr;
+                QString curMainTxtKey = QString("%1|%2|%3|%4|%5|%6")
+                        .arg(tc.overlayText).arg(tc.fontFamily).arg(tc.fontSize)
+                        .arg(cBase).arg((int)std::lround(tc.opacity * 100.0));
+                if (ts.Get() != lastMainTxtPtr || curMainTxtKey != lastMainTxtKey) {
+                        obs_source_update(ts, st);
+                        lastMainTxtPtr = ts.Get();
+                        lastMainTxtKey = curMainTxtKey;
+                }
 
                 double curScale = tc.scale, curX = 120.0 + tc.posX, curY = 820.0 + tc.posY;
-                double curRot = tc.rotation, curTX = tc.tiltX, curTY = tc.tiltY;
+                double curRot = tc.rotation, curTX = tc.tiltX, curTY = tc.tiltY, curTZ = tc.tiltZ, curTZ2 = tc.tiltZ2;
                 if (tc.keyframeAnim) {
                         const int64_t kfStart = tc.timelinePosMs;
                         const int64_t kfDur = std::max<int64_t>(50, tc.endMs - tc.startMs);
@@ -3485,54 +3836,80 @@ if (ts) {
                         curX = 120.0 + tc.posX + (tc.endPosX - tc.posX) * smooth;
                         curY = 820.0 + tc.posY + (tc.endPosY - tc.posY) * smooth;
                         curRot = tc.rotation + (tc.endRotation - tc.rotation) * smooth;
-                        curTX = tc.tiltX + (tc.endTiltX - tc.tiltX) * smooth;
-                        curTY = tc.tiltY + (tc.endTiltY - tc.tiltY) * smooth;
+                        curTX = tc.tiltX + (tc.endTiltX - tc.tiltX) * u;
+                        curTY = tc.tiltY + (tc.endTiltY - tc.tiltY) * u;
+                        curTZ = tc.tiltZ + (tc.endTiltZ - tc.tiltZ) * u;
+		curTZ2 = tc.tiltZ2 + (tc.endTiltZ2 - tc.tiltZ2) * u;
                 }
                 const double deg2rad = 3.14159265358979323846 / 180.0;
-                double sx = curScale * std::max(0.08, std::cos(curTY * deg2rad));
-                double sy = curScale * std::max(0.08, std::cos(curTX * deg2rad));
+                double hiResMul = (tc.fontSize > 512) ? ((double)tc.fontSize / 512.0) : 1.0;
+                double sx = curScale * hiResMul ;
+                double sy = curScale * hiResMul ;
 
                 if (privateScene) {
                         if (obs_sceneitem_t *txtIt = obs_scene_find_source(privateScene, "Encodetron Studio Text")) {
-                                if ((QApplication::mouseButtons() & Qt::LeftButton) && !(timelineBar && timelineBar->underMouse())) {
-                                        vec2 dragP;
-                                        obs_sceneitem_get_pos(txtIt, &dragP);
+                                static int lastDraggedClip = -1;
+                                static double lastSetTxtX = -999999.0, lastSetTxtY = -999999.0;
+                                vec2 dragP;
+                                obs_sceneitem_get_pos(txtIt, &dragP);
+                                if (lastDraggedClip == hitT && lastSetTxtX > -900000.0 &&
+                                    (std::abs((double)dragP.x - lastSetTxtX) > 0.5 || std::abs((double)dragP.y - lastSetTxtY) > 0.5)) {
                                         curX = dragP.x;
                                         curY = dragP.y;
-                                        clips[hitT].posX = dragP.x - 120.0;
-                                        clips[hitT].posY = dragP.y - 820.0;
-                                } else {
-                                        vec2 p; vec2_set(&p, (float)curX, (float)curY);
-                                        vec2 s; vec2_set(&s, (float)sx, (float)sy);
-                                        obs_sceneitem_set_pos(txtIt, &p);
-                                        obs_sceneitem_set_scale(txtIt, &s);
-                                        obs_sceneitem_set_rot(txtIt, (float)curRot);
-                                        obs_sceneitem_set_order(txtIt, OBS_ORDER_MOVE_TOP);
+                                        int64_t kfDurD = std::max<int64_t>(50, clips[hitT].endMs - clips[hitT].startMs);
+                                        double uDrag = std::clamp((double)(curMs - clips[hitT].timelinePosMs) / (double)kfDurD, 0.0, 1.0);
+                                        if (clips[hitT].keyframeAnim && uDrag >= 0.5) {
+                                                clips[hitT].endPosX = dragP.x - 120.0;
+                                                clips[hitT].endPosY = dragP.y - 820.0;
+                                        } else {
+                                                clips[hitT].posX = dragP.x - 120.0;
+                                                clips[hitT].posY = dragP.y - 820.0;
+                                                if (!clips[hitT].keyframeAnim) {
+                                                        clips[hitT].endPosX = clips[hitT].posX;
+                                                        clips[hitT].endPosY = clips[hitT].posY;
+                                                }
+                                        }
+                                        if (timelineBar && hitT < timelineBar->clips.size()) {
+                                                timelineBar->clips[hitT].posX = clips[hitT].posX;
+                                                timelineBar->clips[hitT].posY = clips[hitT].posY;
+                                                timelineBar->clips[hitT].endPosX = clips[hitT].endPosX;
+                                                timelineBar->clips[hitT].endPosY = clips[hitT].endPosY;
+                                        }
                                 }
+                                obs_sceneitem_set_visible(txtIt, true);
+                                obs_sceneitem_set_alignment(txtIt, OBS_ALIGN_CENTER);
+                                vec2 p; vec2_set(&p, (float)curX, (float)curY);
+                                vec2 s; vec2_set(&s, (float)sx, (float)sy);
+                                obs_sceneitem_set_pos(txtIt, &p);
+                                obs_sceneitem_set_scale(txtIt, &s);
+                                obs_sceneitem_set_rot(txtIt, (float)curRot);
+                                obs_sceneitem_set_order(txtIt, OBS_ORDER_MOVE_TOP);
+                                lastDraggedClip = hitT;
+                                lastSetTxtX = curX;
+                                lastSetTxtY = curY;
                         }
                         {
                                 OBSSourceAutoRelease tf = obs_source_get_filter_by_name(ts, "Encodetron 3D Tilt");
-                                if (std::abs(curTX) > 0.01 || std::abs(curTY) > 0.01) {
-                                        if (!tf) {
-                                                OBSDataAutoRelease tfd = obs_data_create();
-                                                tf = obs_source_create_private("encodetron_3d_tilt_filter", "Encodetron 3D Tilt", tfd);
-                                                if (tf) obs_source_filter_add(ts, tf);
-                                        }
-                                        if (tf) {
-                                                OBSDataAutoRelease tfd = obs_data_create();
-                                                obs_data_set_double(tfd, "tilt_x", curTX);
-                                                obs_data_set_double(tfd, "tilt_y", curTY);
-                                                obs_data_set_double(tfd, "fov", 2.2);
-                                                obs_source_update(tf, tfd);
-                                        }
-                                } else if (tf) {
-                                        obs_source_filter_remove(ts, tf);
+                                if (!tf) {
+                                        OBSDataAutoRelease tfd = obs_data_create();
+                                        tf = obs_source_create("encodetron_3d_tilt_filter", "Encodetron 3D Tilt", tfd, nullptr);
+                                        if (tf) obs_source_filter_add(ts, tf);
+                                }
+                                if (tf) {
+                                        OBSDataAutoRelease tfd = obs_data_create();
+                                        obs_data_set_double(tfd, "tilt_x", curTX);
+                                        obs_data_set_double(tfd, "tilt_y", curTY);
+                                        obs_data_set_double(tfd, "tilt_z1", curTZ);
+		obs_data_set_double(tfd, "tilt_z2", curTZ2);
+                                        obs_data_set_double(tfd, "fov", 3.8);
+                                        obs_data_set_double(tfd, "extrude_depth", (double)tc.extrudeDepth);
+                                        obs_source_update(tf, tfd);
                                 }
                         }
                         float depth = (float)tc.extrudeDepth;
 float dirX = 0.48f + (float)std::sin(curTY * deg2rad) * 1.15f;
 float dirY = 0.54f + (float)std::sin(curTX * deg2rad) * 1.15f;
-for (int L = 15; L >= 0; L--) {
+if (false) for (int L = 15; L >= 0; L--) {
         OBSSource lSrc = privateText3dLayers[L];
         if (!lSrc) continue;
         bool activeLayer = (depth > 0.0f);
@@ -4231,7 +4608,12 @@ timelineBar->currentMs = timelinePlayMs;
 timelineBar->update();
 }
 QComboBox *assetCombo = nullptr, *trackCombo = nullptr, *brightnessCombo = nullptr, *fadeCombo = nullptr, *transTypeCombo = nullptr, *transDirCombo = nullptr, *vCodecCombo = nullptr, *aCodecCombo = nullptr, *bitDepthCombo = nullptr, *pixFmtCombo = nullptr, *rateCtrlCombo = nullptr, *presetCombo = nullptr, *tuneCombo = nullptr, *profileCombo = nullptr;
-QPushButton *recVoiceBtn = nullptr, *playPauseBtn = nullptr, *exportBtn = nullptr, *stopBtn = nullptr, *trackMuteBtn[6] = {};
+bool canvasDraggingText = false;
+	QPoint canvasDragStartGlobal;
+	double canvasDragOrigX = 0.0;
+	double canvasDragOrigY = 0.0;
+	int canvasDragClipIdx = -1;
+	QPushButton *recVoiceBtn = nullptr, *playPauseBtn = nullptr, *exportBtn = nullptr, *stopBtn = nullptr, *trackMuteBtn[6] = {};
 QDoubleSpinBox *gainSpin = nullptr;
 QLineEdit *textInput = nullptr, *customFfmpegInput = nullptr;
 QFontComboBox *fontCombo = nullptr;
@@ -4367,7 +4749,8 @@ if (auto *lay = ui->controlsFrame->layout())
 					auto *ke = static_cast<QKeyEvent *>(ev);
 					if (qobject_cast<QLineEdit *>(QApplication::focusWidget()) ||
 					    qobject_cast<QTextEdit *>(QApplication::focusWidget()) ||
-					    qobject_cast<QPlainTextEdit *>(QApplication::focusWidget()))
+					    qobject_cast<QPlainTextEdit *>(QApplication::focusWidget()) ||
+				    qobject_cast<QAbstractSpinBox *>(QApplication::focusWidget()))
 						return false;
 					bool isKeypad = (ke->modifiers() & Qt::KeypadModifier) != 0;
 					int k = ke->key();
