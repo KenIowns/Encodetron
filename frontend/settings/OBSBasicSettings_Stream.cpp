@@ -1856,7 +1856,7 @@ void OBSBasicSettings::ResetEncoders(bool streamOnly)
 				continue;
 			}
 
-			if (service_supports_codec(vcodecs, codec) || (codec && (strcmp(codec, "h264") == 0 || strcmp(codec, "hevc") == 0 || strcmp(codec, "av1") == 0))) {
+			if (service_supports_codec(vcodecs, codec) || (codec && (strcmp(codec, "h264") == 0 || strcmp(codec, "hevc") == 0 || strcmp(codec, "av1") == 0 || strcmp(codec, "vvc") == 0 || strcmp(codec, "h266") == 0))) {
 				ui->advOutEncoder->addItem(qName, qType);
 			}
 			if (!streamOnly) {

@@ -546,7 +546,7 @@ bool obs_module_load(void)
 	register_encoder_if_available(&x265_encoder_info, "libx265");
 	register_encoder_if_available(&ffv1_encoder_info, "ffv1");
 	register_encoder_if_available(&prores_encoder_info, "prores_ks");
-	register_encoder_if_available(&vvenc_encoder_info, "libvvenc");
+	obs_register_encoder(&vvenc_encoder_info);
 	register_encoder_if_available(&av1_vulkan_encoder_info, "av1_vulkan");
 	register_encoder_if_available(&hevc_vulkan_encoder_info, "hevc_vulkan");
 	register_encoder_if_available(&h264_vulkan_encoder_info, "h264_vulkan");
