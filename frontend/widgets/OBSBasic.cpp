@@ -1,3 +1,4 @@
+#include "EncodetronRoiEditor.hpp"
 /******************************************************************************
     Copyright (C) 2023 by Lain Bailey <lain@obsproject.com>
                           Zachary Lund <admin@computerquip.com>
@@ -147,6 +148,8 @@ OBSBasic::OBSBasic(QWidget *parent) : OBSMainWindow(parent), undo_s(ui), ui(new 
 				ha->setVisible(false);
 		}
 		QAction *intAct = ui->menuTools->addAction("Check File Integrity");
+		QAction *roiAct = ui->menuTools->addAction("ROI Bitrate Regions...");
+		connect(roiAct, &QAction::triggered, this, [this]() { EncodetronRoiDialog dlg(this); dlg.exec(); });
 		connect(intAct, &QAction::triggered, this, [this]() { EncodetronUpdater::CheckFileIntegrity(this); });
 	}
 	ui->previewDisabledWidget->setVisible(false);

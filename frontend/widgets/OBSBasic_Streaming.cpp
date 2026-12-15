@@ -1,3 +1,4 @@
+#include "EncodetronRoiEditor.hpp"
 /******************************************************************************
     Copyright (C) 2023 by Lain Bailey <lain@obsproject.com>
                           Zachary Lund <admin@computerquip.com>
@@ -159,6 +160,7 @@ static bool IsGpuEncoderCompatibleForStart(const char *encId)
 
 void OBSBasic::StartStreaming()
 {
+	EncodetronRoiDialog::ApplySavedRegionsToEncoders();
 	{
 		const char *mode = config_get_string(activeConfiguration, "Output", "Mode");
 		const char *enc = (mode && astrcmpi(mode, "Advanced") == 0)
