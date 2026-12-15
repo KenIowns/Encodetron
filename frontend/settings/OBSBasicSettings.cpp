@@ -1,3 +1,4 @@
+#include <QIntValidator>
 /******************************************************************************
  Copyright (C) 2023 by Lain Bailey <lain@obsproject.com>
  Philippe Groarke <philippe.groarke@gmail.com>
@@ -653,17 +654,24 @@ OBSBasicSettings::OBSBasicSettings(QWidget *parent)
 	HookWidget(ui->advOutFFTrack6,       CHECK_CHANGED,  OUTPUTS_CHANGED);
 	HookWidget(ui->advOutFFAEncoder,     COMBO_CHANGED,  OUTPUTS_CHANGED);
 	HookWidget(ui->advOutFFACfg,         EDIT_CHANGED,   OUTPUTS_CHANGED);
-	HookWidget(ui->advOutTrack1Bitrate,  COMBO_CHANGED,  OUTPUTS_CHANGED);
+	for (QComboBox *cb : {ui->simpleOutputABitrate, ui->advOutTrack1Bitrate, ui->advOutTrack2Bitrate,
+	                      ui->advOutTrack3Bitrate, ui->advOutTrack4Bitrate, ui->advOutTrack5Bitrate,
+	                      ui->advOutTrack6Bitrate}) {
+		cb->setEditable(true);
+		cb->setInsertPolicy(QComboBox::NoInsert);
+		cb->setValidator(new QIntValidator(1, 4096, this));
+	}
+	HookWidget(ui->advOutTrack1Bitrate,  CBEDIT_CHANGED,  OUTPUTS_CHANGED);
 	HookWidget(ui->advOutTrack1Name,     EDIT_CHANGED,   OUTPUTS_CHANGED);
-	HookWidget(ui->advOutTrack2Bitrate,  COMBO_CHANGED,  OUTPUTS_CHANGED);
+	HookWidget(ui->advOutTrack2Bitrate,  CBEDIT_CHANGED,  OUTPUTS_CHANGED);
 	HookWidget(ui->advOutTrack2Name,     EDIT_CHANGED,   OUTPUTS_CHANGED);
-	HookWidget(ui->advOutTrack3Bitrate,  COMBO_CHANGED,  OUTPUTS_CHANGED);
+	HookWidget(ui->advOutTrack3Bitrate,  CBEDIT_CHANGED,  OUTPUTS_CHANGED);
 	HookWidget(ui->advOutTrack3Name,     EDIT_CHANGED,   OUTPUTS_CHANGED);
-	HookWidget(ui->advOutTrack4Bitrate,  COMBO_CHANGED,  OUTPUTS_CHANGED);
+	HookWidget(ui->advOutTrack4Bitrate,  CBEDIT_CHANGED,  OUTPUTS_CHANGED);
 	HookWidget(ui->advOutTrack4Name,     EDIT_CHANGED,   OUTPUTS_CHANGED);
-	HookWidget(ui->advOutTrack5Bitrate,  COMBO_CHANGED,  OUTPUTS_CHANGED);
+	HookWidget(ui->advOutTrack5Bitrate,  CBEDIT_CHANGED,  OUTPUTS_CHANGED);
 	HookWidget(ui->advOutTrack5Name,     EDIT_CHANGED,   OUTPUTS_CHANGED);
-	HookWidget(ui->advOutTrack6Bitrate,  COMBO_CHANGED,  OUTPUTS_CHANGED);
+	HookWidget(ui->advOutTrack6Bitrate,  CBEDIT_CHANGED,  OUTPUTS_CHANGED);
 	HookWidget(ui->advOutTrack6Name,     EDIT_CHANGED,   OUTPUTS_CHANGED);
 	HookWidget(ui->advReplayBuf,         CHECK_CHANGED,  OUTPUTS_CHANGED);
 	HookWidget(ui->advRBSecMax,          SCROLL_CHANGED, OUTPUTS_CHANGED);
@@ -2033,7 +2041,7 @@ void OBSBasicSettings::LoadSimpleOutputSettings()
 
 	// restrict list of bitrates when multichannel is OFF
 	if (!IsSurround(speakers)) {
-		RestrictResetBitrates({ui->simpleOutputABitrate}, 320);
+		RestrictResetBitrates({ui->simpleOutputABitrate}, 4096);
 	}
 
 	SetComboByName(ui->simpleOutputABitrate, QString::number(audioBitrate));
@@ -2430,30 +2438,20 @@ void OBSBasicSettings::LoadAdvOutputAudioSettings()
 	PopulateAdvancedBitrates({ui->advOutTrack1Bitrate, ui->advOutTrack2Bitrate, ui->advOutTrack3Bitrate,
 				  ui->advOutTrack4Bitrate, ui->advOutTrack5Bitrate, ui->advOutTrack6Bitrate},
 				 encoder_id, strcmp(rec_encoder_id, "none") != 0 ? rec_encoder_id : encoder_id);
+	auto clampBr = [](int v) { return v < 1 ? 160 : (v > 4096 ? 4096 : v); };
+	track1Bitrate = clampBr(track1Bitrate);
+	track2Bitrate = clampBr(track2Bitrate);
+	track3Bitrate = clampBr(track3Bitrate);
+	track4Bitrate = clampBr(track4Bitrate);
+	track5Bitrate = clampBr(track5Bitrate);
+	track6Bitrate = clampBr(track6Bitrate);
 
-	track1Bitrate = FindClosestAvailableAudioBitrate(ui->advOutTrack1Bitrate, track1Bitrate);
-	track2Bitrate = FindClosestAvailableAudioBitrate(ui->advOutTrack2Bitrate, track2Bitrate);
-	track3Bitrate = FindClosestAvailableAudioBitrate(ui->advOutTrack3Bitrate, track3Bitrate);
-	track4Bitrate = FindClosestAvailableAudioBitrate(ui->advOutTrack4Bitrate, track4Bitrate);
-	track5Bitrate = FindClosestAvailableAudioBitrate(ui->advOutTrack5Bitrate, track5Bitrate);
-	track6Bitrate = FindClosestAvailableAudioBitrate(ui->advOutTrack6Bitrate, track6Bitrate);
-
-	// restrict list of bitrates when multichannel is OFF
-	const char *speakers = config_get_string(main->Config(), "Audio", "ChannelSetup");
-
-	// restrict list of bitrates when multichannel is OFF
-	if (!IsSurround(speakers)) {
-		RestrictResetBitrates({ui->advOutTrack1Bitrate, ui->advOutTrack2Bitrate, ui->advOutTrack3Bitrate,
-				       ui->advOutTrack4Bitrate, ui->advOutTrack5Bitrate, ui->advOutTrack6Bitrate},
-				      320);
-	}
-
-	SetComboByName(ui->advOutTrack1Bitrate, QString::number(track1Bitrate));
-	SetComboByName(ui->advOutTrack2Bitrate, QString::number(track2Bitrate));
-	SetComboByName(ui->advOutTrack3Bitrate, QString::number(track3Bitrate));
-	SetComboByName(ui->advOutTrack4Bitrate, QString::number(track4Bitrate));
-	SetComboByName(ui->advOutTrack5Bitrate, QString::number(track5Bitrate));
-	SetComboByName(ui->advOutTrack6Bitrate, QString::number(track6Bitrate));
+	ui->advOutTrack1Bitrate->setCurrentText(QString::number(track1Bitrate));
+	ui->advOutTrack2Bitrate->setCurrentText(QString::number(track2Bitrate));
+	ui->advOutTrack3Bitrate->setCurrentText(QString::number(track3Bitrate));
+	ui->advOutTrack4Bitrate->setCurrentText(QString::number(track4Bitrate));
+	ui->advOutTrack5Bitrate->setCurrentText(QString::number(track5Bitrate));
+	ui->advOutTrack6Bitrate->setCurrentText(QString::number(track6Bitrate));
 
 	ui->advOutTrack1Name->setText(name1);
 	ui->advOutTrack2Name->setText(name2);
@@ -3830,12 +3828,19 @@ void OBSBasicSettings::SaveOutputSettings()
 			       (ui->advOutFFTrack4->isChecked() ? (1 << 3) : 0) |
 			       (ui->advOutFFTrack5->isChecked() ? (1 << 4) : 0) |
 			       (ui->advOutFFTrack6->isChecked() ? (1 << 5) : 0));
-	SaveCombo(ui->advOutTrack1Bitrate, "AdvOut", "Track1Bitrate");
-	SaveCombo(ui->advOutTrack2Bitrate, "AdvOut", "Track2Bitrate");
-	SaveCombo(ui->advOutTrack3Bitrate, "AdvOut", "Track3Bitrate");
-	SaveCombo(ui->advOutTrack4Bitrate, "AdvOut", "Track4Bitrate");
-	SaveCombo(ui->advOutTrack5Bitrate, "AdvOut", "Track5Bitrate");
-	SaveCombo(ui->advOutTrack6Bitrate, "AdvOut", "Track6Bitrate");
+	auto saveManualBr = [this](QComboBox *cb, const char *key) {
+		bool ok = false;
+		int v = cb->currentText().trimmed().toInt(&ok);
+		if (!ok || v < 1) v = 160;
+		if (v > 4096) v = 4096;
+		config_set_uint(main->Config(), "AdvOut", key, (uint64_t)v);
+	};
+	saveManualBr(ui->advOutTrack1Bitrate, "Track1Bitrate");
+	saveManualBr(ui->advOutTrack2Bitrate, "Track2Bitrate");
+	saveManualBr(ui->advOutTrack3Bitrate, "Track3Bitrate");
+	saveManualBr(ui->advOutTrack4Bitrate, "Track4Bitrate");
+	saveManualBr(ui->advOutTrack5Bitrate, "Track5Bitrate");
+	saveManualBr(ui->advOutTrack6Bitrate, "Track6Bitrate");
 	SaveEdit(ui->advOutTrack1Name, "AdvOut", "Track1Name");
 	SaveEdit(ui->advOutTrack2Name, "AdvOut", "Track2Name");
 	SaveEdit(ui->advOutTrack3Name, "AdvOut", "Track3Name");
@@ -4626,7 +4631,7 @@ void OBSBasicSettings::SpeakerLayoutChanged(int idx)
 		RestrictResetBitrates({ui->simpleOutputABitrate, ui->advOutTrack1Bitrate, ui->advOutTrack2Bitrate,
 				       ui->advOutTrack3Bitrate, ui->advOutTrack4Bitrate, ui->advOutTrack5Bitrate,
 				       ui->advOutTrack6Bitrate},
-				      320);
+				      4096);
 
 		SaveCombo(ui->simpleOutputABitrate, "SimpleOutput", "ABitrate");
 		SaveCombo(ui->advOutTrack1Bitrate, "AdvOut", "Track1Bitrate");
@@ -6271,7 +6276,7 @@ void OBSBasicSettings::SimpleStreamAudioEncoderChanged()
 		return;
 	}
 
-	RestrictResetBitrates({ui->simpleOutputABitrate}, 320);
+	RestrictResetBitrates({ui->simpleOutputABitrate}, 4096);
 }
 
 void OBSBasicSettings::AdvAudioEncodersChanged()
@@ -6293,5 +6298,5 @@ void OBSBasicSettings::AdvAudioEncodersChanged()
 
 	RestrictResetBitrates({ui->advOutTrack1Bitrate, ui->advOutTrack2Bitrate, ui->advOutTrack3Bitrate,
 			       ui->advOutTrack4Bitrate, ui->advOutTrack5Bitrate, ui->advOutTrack6Bitrate},
-			      320);
+			      4096);
 }

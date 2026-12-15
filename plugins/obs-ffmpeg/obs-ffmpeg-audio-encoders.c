@@ -413,7 +413,7 @@ static obs_properties_t *enc_properties(void *unused)
 	UNUSED_PARAMETER(unused);
 
 	obs_properties_t *props = obs_properties_create();
-	obs_properties_add_int(props, "bitrate", obs_module_text("Bitrate"), 1, 1024, 1);
+	obs_properties_add_int(props, "bitrate", obs_module_text("Bitrate"), 1, 4096, 1);
 	return props;
 }
 
