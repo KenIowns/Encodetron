@@ -1,3 +1,4 @@
+#include <QPainter>
 #include <QDateTime>
 #include <QDir>
 #include <QStandardPaths>
@@ -81,11 +82,34 @@ VolumeControl::VolumeControl(obs_source_t *source, QWidget *parent, bool vertica
 	monitorButton->setCheckable(true);
 	idian::Utils::addClass(monitorButton, "btn-monitor");
 
-	recordButton = new QPushButton("●", this);
+	recordButton = new QPushButton(this);
 	recordButton->setCheckable(true);
 	recordButton->setToolTip("Record this Audio Mixer source directly to WAV");
-	recordButton->setFixedSize(22, 22);
-	recordButton->setStyleSheet("QPushButton { color: #b0b8c4; font-weight: bold; border: 1px solid #3c424d; border-radius: 4px; background: #262a33; } QPushButton:checked { color: #ffffff; background: #d93025; border-color: #ff5252; }");
+	recordButton->setFixedSize(24, 24);
+	{
+		QPixmap pmOff(16, 16);
+		pmOff.fill(Qt::transparent);
+		QPainter pOff(&pmOff);
+		pOff.setRenderHint(QPainter::Antialiasing);
+		pOff.setPen(QPen(QColor(210, 215, 225), 1.5));
+		pOff.setBrush(QColor(220, 60, 50));
+		pOff.drawEllipse(3, 3, 10, 10);
+
+		QPixmap pmOn(16, 16);
+		pmOn.fill(Qt::transparent);
+		QPainter pOn(&pmOn);
+		pOn.setRenderHint(QPainter::Antialiasing);
+		pOn.setPen(QPen(Qt::white, 1.8));
+		pOn.setBrush(QColor(255, 45, 45));
+		pOn.drawEllipse(2, 2, 12, 12);
+
+		QIcon recIcon;
+		recIcon.addPixmap(pmOff, QIcon::Normal, QIcon::Off);
+		recIcon.addPixmap(pmOn, QIcon::Normal, QIcon::On);
+		recordButton->setIcon(recIcon);
+		recordButton->setIconSize(QSize(16, 16));
+	}
+	recordButton->setStyleSheet("QPushButton { padding: 0px; margin: 0px; border: 1px solid #454c59; border-radius: 4px; background: #262a33; } QPushButton:checked { background: #b71c1c; border-color: #ff6659; }");
 
 	volumeLabel = new QLabel(this);
 	volumeLabel->setIndent(0);
