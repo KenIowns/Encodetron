@@ -1,3 +1,10 @@
+#include <QDialog>
+#include <QRadioButton>
+#include <QComboBox>
+#include <QSpinBox>
+#include <QDialogButtonBox>
+#include <QVBoxLayout>
+#include <QHBoxLayout>
 #include <QPainter>
 #include <QDateTime>
 #include <QDir>
@@ -505,7 +512,11 @@ void VolumeControl::showVolumeControlMenu(QPoint pos)
 	}
 
 	// Build menu
-	popup->addAction(unhideAllAction);
+	QAction *recFmtAction = new QAction("Audio Recording Format && Bitrate...", popup);
+        connect(recFmtAction, &QAction::triggered, this, &VolumeControl::openAudioFormatSettings);
+        popup->addAction(recFmtAction);
+        popup->addSeparator();
+        popup->addAction(unhideAllAction);
 	popup->addSeparator();
 	popup->addAction(pinAction);
 	popup->addAction(hideAction);
@@ -1064,6 +1075,91 @@ static void WriteWavHeader(QFile &f, uint32_t sampleRate, uint16_t channels, uin
 	f.write(reinterpret_cast<const char *>(&dataSize32), 4);
 }
 
+void VolumeControl::openAudioFormatSettings()
+{
+	OBSBasic *main = OBSBasic::Get();
+	config_t *cfg = main ? main->Config() : nullptr;
+
+	QString curMode = cfg && config_has_user_value(cfg, "Encodetron", "MixerRecMode")
+	                          ? QString::fromUtf8(config_get_string(cfg, "Encodetron", "MixerRecMode"))
+	                          : "lossless";
+	QString curFmt = cfg && config_has_user_value(cfg, "Encodetron", "MixerRecFormat")
+	                         ? QString::fromUtf8(config_get_string(cfg, "Encodetron", "MixerRecFormat"))
+	                         : "flac";
+	int curBitrate = cfg && config_has_user_value(cfg, "Encodetron", "MixerRecBitrate")
+	                         ? (int)config_get_int(cfg, "Encodetron", "MixerRecBitrate")
+	                         : 256;
+
+	QDialog dlg(this);
+	dlg.setWindowTitle("Encodetron — Audio Mixer Recording Format & Bitrate");
+	dlg.resize(440, 240);
+
+	QVBoxLayout *lay = new QVBoxLayout(&dlg);
+	QRadioButton *rbLossless = new QRadioButton("Lossless (Uncompressed / Bit-Exact)", &dlg);
+	QRadioButton *rbCompressed = new QRadioButton("Compressed (Custom Target Bitrate)", &dlg);
+	lay->addWidget(rbLossless);
+	lay->addWidget(rbCompressed);
+
+	QHBoxLayout *fmtLay = new QHBoxLayout();
+	fmtLay->addWidget(new QLabel("Audio Format:", &dlg));
+	QComboBox *cbFmt = new QComboBox(&dlg);
+	fmtLay->addWidget(cbFmt, 1);
+	lay->addLayout(fmtLay);
+
+	QHBoxLayout *brLay = new QHBoxLayout();
+	brLay->addWidget(new QLabel("Target Bitrate:", &dlg));
+	QSpinBox *sbBr = new QSpinBox(&dlg);
+	sbBr->setRange(32, 1536);
+	sbBr->setSingleStep(16);
+	sbBr->setSuffix(" kbps");
+	sbBr->setValue(curBitrate);
+	brLay->addWidget(sbBr, 1);
+	lay->addLayout(brLay);
+
+	auto populateFormats = [cbFmt, sbBr](bool lossless, const QString &selectId) {
+		cbFmt->clear();
+		if (lossless) {
+			cbFmt->addItem("FLAC (24-Bit Lossless) [.flac]", "flac");
+			cbFmt->addItem("WAV (32-Bit IEEE Float Uncompressed) [.wav]", "wav");
+			cbFmt->addItem("ALAC (Apple Lossless 24-Bit) [.m4a]", "alac");
+			cbFmt->addItem("WavPack (Lossless) [.wv]", "wv");
+			cbFmt->addItem("AIFF (24-Bit PCM Uncompressed) [.aiff]", "aiff");
+			sbBr->setEnabled(false);
+		} else {
+			cbFmt->addItem("Opus (libopus) [.opus]", "opus");
+			cbFmt->addItem("AAC (Advanced Audio Coding) [.m4a]", "aac");
+			cbFmt->addItem("MP3 (LAME) [.mp3]", "mp3");
+			cbFmt->addItem("Ogg Vorbis (libvorbis) [.ogg]", "vorbis");
+			cbFmt->addItem("AC3 (Dolby Digital) [.ac3]", "ac3");
+			cbFmt->addItem("EAC3 (Dolby Digital Plus) [.eac3]", "eac3");
+			cbFmt->addItem("DTS (Digital Theater Systems) [.dts]", "dts");
+			sbBr->setEnabled(true);
+		}
+		int i = cbFmt->findData(selectId);
+		if (i >= 0) cbFmt->setCurrentIndex(i);
+	};
+
+	bool isLossless = (curMode != "compressed");
+	rbLossless->setChecked(isLossless);
+	rbCompressed->setChecked(!isLossless);
+	populateFormats(isLossless, curFmt);
+
+	connect(rbLossless, &QRadioButton::toggled, &dlg, [populateFormats](bool c) { if (c) populateFormats(true, "flac"); });
+	connect(rbCompressed, &QRadioButton::toggled, &dlg, [populateFormats](bool c) { if (c) populateFormats(false, "opus"); });
+
+	QDialogButtonBox *btns = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &dlg);
+	connect(btns, &QDialogButtonBox::accepted, &dlg, &QDialog::accept);
+	connect(btns, &QDialogButtonBox::rejected, &dlg, &QDialog::reject);
+	lay->addWidget(btns);
+
+	if (dlg.exec() == QDialog::Accepted && cfg) {
+		config_set_string(cfg, "Encodetron", "MixerRecMode", rbLossless->isChecked() ? "lossless" : "compressed");
+		config_set_string(cfg, "Encodetron", "MixerRecFormat", cbFmt->currentData().toString().toUtf8().constData());
+		config_set_int(cfg, "Encodetron", "MixerRecBitrate", sbBr->value());
+		config_save_safe(cfg, "tmp", nullptr);
+	}
+}
+
 void VolumeControl::obsAudioCaptureCb(void *param, obs_source_t *, const struct audio_data *audio_data, bool muted)
 {
 	VolumeControl *self = static_cast<VolumeControl *>(param);
@@ -1071,7 +1167,7 @@ void VolumeControl::obsAudioCaptureCb(void *param, obs_source_t *, const struct 
 		return;
 
 	QMutexLocker lock(&self->recMutex);
-	if (!self->isRecordingAudio || !self->recFile.isOpen())
+	if (!self->isRecordingAudio)
 		return;
 
 	float mul = (muted || self->obsMuted) ? 0.0f : obs_fader_get_mul(self->obs_fader);
@@ -1089,25 +1185,34 @@ void VolumeControl::obsAudioCaptureCb(void *param, obs_source_t *, const struct 
 	}
 
 	qint64 bytes = (qint64)(interleaved.size() * sizeof(float));
-	if (self->recFile.write(reinterpret_cast<const char *>(interleaved.data()), bytes) == bytes) {
+	if (self->recProcess) {
+		self->recProcess->write(reinterpret_cast<const char *>(interleaved.data()), bytes);
 		self->recDataBytes += (uint64_t)bytes;
+	} else if (self->recFile.isOpen()) {
+		if (self->recFile.write(reinterpret_cast<const char *>(interleaved.data()), bytes) == bytes) {
+			self->recDataBytes += (uint64_t)bytes;
+		}
 	}
 }
 
 void VolumeControl::stopAudioRecording()
 {
 	OBSSource src = OBSGetStrongRef(weakSource_);
-	if (src) {
+	if (src)
 		obs_source_remove_audio_capture_callback(src, VolumeControl::obsAudioCaptureCb, this);
-	}
 
 	QString savedPath;
+	QProcess *procToClose = nullptr;
 	{
 		QMutexLocker lock(&recMutex);
 		if (!isRecordingAudio)
 			return;
 		isRecordingAudio = false;
-		if (recFile.isOpen()) {
+		savedPath = recActivePath;
+		if (recProcess) {
+			procToClose = recProcess;
+			recProcess = nullptr;
+		} else if (recFile.isOpen()) {
 			savedPath = recFile.fileName();
 			WriteWavHeader(recFile, recSampleRate, recChannels, recDataBytes);
 			recFile.flush();
@@ -1115,12 +1220,18 @@ void VolumeControl::stopAudioRecording()
 		}
 	}
 
+	if (procToClose) {
+		procToClose->closeWriteChannel();
+		procToClose->waitForFinished(5000);
+		delete procToClose;
+	}
+
 	if (recordButton) {
 		recordButton->blockSignals(true);
 		recordButton->setChecked(false);
 		recordButton->blockSignals(false);
 		if (!savedPath.isEmpty())
-			recordButton->setToolTip("Saved: " + savedPath + "\nClick ● to record again");
+			recordButton->setToolTip("Saved: " + savedPath + "\nRight-click mixer for Format & Bitrate");
 	}
 }
 
@@ -1140,47 +1251,114 @@ void VolumeControl::handleRecordButton(bool checked)
 	const struct audio_output_info *aoi = audio_output_get_info(obs_get_audio());
 	uint32_t sr = aoi ? aoi->samples_per_sec : 48000;
 	uint16_t ch = aoi ? (uint16_t)get_audio_channels(aoi->speakers) : 2;
-	if (ch == 0)
-		ch = 2;
+	if (ch == 0) ch = 2;
 
 	QString outDir;
+	QString fmt = "flac";
+	int bitrateKbps = 256;
+
 	OBSBasic *main = OBSBasic::Get();
 	if (main && main->Config()) {
-		const char *mode = config_get_string(main->Config(), "Output", "Mode");
-		const char *p = (mode && strcmp(mode, "Advanced") == 0)
-		                        ? config_get_string(main->Config(), "AdvOut", "RecFilePath")
-		                        : config_get_string(main->Config(), "SimpleOutput", "FilePath");
-		if (p && *p)
-			outDir = QString::fromUtf8(p);
+		config_t *cfg = main->Config();
+		const char *om = config_get_string(cfg, "Output", "Mode");
+		const char *p = (om && strcmp(om, "Advanced") == 0)
+		                        ? config_get_string(cfg, "AdvOut", "RecFilePath")
+		                        : config_get_string(cfg, "SimpleOutput", "FilePath");
+		if (p && *p) outDir = QString::fromUtf8(p);
+		if (config_has_user_value(cfg, "Encodetron", "MixerRecFormat"))
+			fmt = QString::fromUtf8(config_get_string(cfg, "Encodetron", "MixerRecFormat"));
+		if (config_has_user_value(cfg, "Encodetron", "MixerRecBitrate"))
+			bitrateKbps = (int)config_get_int(cfg, "Encodetron", "MixerRecBitrate");
 	}
-	if (outDir.isEmpty())
-		outDir = QStandardPaths::writableLocation(QStandardPaths::MoviesLocation);
-	if (outDir.isEmpty())
-		outDir = QDir::homePath();
+	if (outDir.isEmpty()) outDir = QStandardPaths::writableLocation(QStandardPaths::MoviesLocation);
+	if (outDir.isEmpty()) outDir = QDir::homePath();
 	QDir().mkpath(outDir);
 
 	QString cleanName = sourceName;
 	cleanName.replace(QRegularExpression("[^a-zA-Z0-9_-]"), "_");
-	if (cleanName.isEmpty())
-		cleanName = "AudioSource";
+	if (cleanName.isEmpty()) cleanName = "AudioSource";
 	QString ts = QDateTime::currentDateTime().toString("yyyy-MM-dd_HH-mm-ss");
-	QString filePath = QString("%1/%2_%3.wav").arg(outDir, cleanName, ts);
+
+	QString ext = fmt;
+	QStringList ffArgs;
+	ffArgs << "-y" << "-f" << "f32le" << "-ar" << QString::number(sr) << "-ac" << QString::number(ch) << "-i" << "pipe:0";
+
+	if (fmt == "wav") {
+		ext = "wav";
+	} else if (fmt == "flac") {
+		ext = "flac";
+		ffArgs << "-c:a" << "flac" << "-sample_fmt" << "s32";
+	} else if (fmt == "alac") {
+		ext = "m4a";
+		ffArgs << "-c:a" << "alac";
+	} else if (fmt == "wv") {
+		ext = "wv";
+		ffArgs << "-c:a" << "wavpack";
+	} else if (fmt == "aiff") {
+		ext = "aiff";
+		ffArgs << "-c:a" << "pcm_s24be";
+	} else if (fmt == "opus") {
+		ext = "opus";
+		ffArgs << "-c:a" << "libopus" << "-b:a" << QString("%1k").arg(bitrateKbps);
+	} else if (fmt == "aac") {
+		ext = "m4a";
+		ffArgs << "-c:a" << "aac" << "-b:a" << QString("%1k").arg(bitrateKbps);
+	} else if (fmt == "mp3") {
+		ext = "mp3";
+		ffArgs << "-c:a" << "libmp3lame" << "-b:a" << QString("%1k").arg(bitrateKbps);
+	} else if (fmt == "vorbis") {
+		ext = "ogg";
+		ffArgs << "-c:a" << "libvorbis" << "-b:a" << QString("%1k").arg(bitrateKbps);
+	} else if (fmt == "ac3") {
+		ext = "ac3";
+		ffArgs << "-c:a" << "ac3" << "-b:a" << QString("%1k").arg(bitrateKbps);
+	} else if (fmt == "eac3") {
+		ext = "eac3";
+		ffArgs << "-c:a" << "eac3" << "-b:a" << QString("%1k").arg(bitrateKbps);
+	} else if (fmt == "dts") {
+		ext = "dts";
+		ffArgs << "-strict" << "-2" << "-c:a" << "dca" << "-b:a" << QString("%1k").arg(bitrateKbps);
+	} else {
+		fmt = "wav";
+		ext = "wav";
+	}
+
+	QString filePath = QString("%1/%2_%3.%4").arg(outDir, cleanName, ts, ext);
+	ffArgs << filePath;
+
+	bool useFfmpeg = (fmt != "wav");
+	QProcess *proc = nullptr;
+	if (useFfmpeg) {
+		proc = new QProcess(this);
+		proc->start("ffmpeg", ffArgs);
+		if (!proc->waitForStarted(1500)) {
+			delete proc;
+			proc = nullptr;
+			useFfmpeg = false;
+			filePath = QString("%1/%2_%3.wav").arg(outDir, cleanName, ts);
+		}
+	}
 
 	{
 		QMutexLocker lock(&recMutex);
-		recFile.setFileName(filePath);
-		if (!recFile.open(QIODevice::WriteOnly)) {
-			recordButton->setChecked(false);
-			QMessageBox::warning(this, "Audio Recording Error", "Could not open file for writing:\n" + filePath);
-			return;
-		}
 		recSampleRate = sr;
 		recChannels = ch;
 		recDataBytes = 0;
-		WriteWavHeader(recFile, recSampleRate, recChannels, 0);
+		recActivePath = filePath;
+		if (useFfmpeg && proc) {
+			recProcess = proc;
+		} else {
+			recFile.setFileName(filePath);
+			if (!recFile.open(QIODevice::WriteOnly)) {
+				recordButton->setChecked(false);
+				QMessageBox::warning(this, "Audio Recording Error", "Could not open file for writing:\n" + filePath);
+				return;
+			}
+			WriteWavHeader(recFile, recSampleRate, recChannels, 0);
+		}
 		isRecordingAudio = true;
 	}
 
-	recordButton->setToolTip("Recording audio to:\n" + filePath + "\nClick ● again to stop & save");
+	recordButton->setToolTip("Recording audio to:\n" + filePath + "\nClick again to stop & save");
 	obs_source_add_audio_capture_callback(src, VolumeControl::obsAudioCaptureCb, this);
 }

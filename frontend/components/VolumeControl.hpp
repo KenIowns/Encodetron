@@ -11,6 +11,7 @@
 #include <QWidget>
 #include <QFile>
 #include <QMutex>
+#include <QProcess>
 
 class MuteCheckBox;
 class QBoxLayout;
@@ -84,6 +85,8 @@ private:
 	QPushButton *monitorButton;
         QPushButton *recordButton;
         QFile recFile;
+        QProcess *recProcess = nullptr;
+        QString recActivePath;
         QMutex recMutex;
         uint64_t recDataBytes = 0;
         uint32_t recSampleRate = 48000;
@@ -135,6 +138,7 @@ private slots:
 	void handleMonitorButton(bool checked);
         void handleRecordButton(bool checked);
         void stopAudioRecording();
+        void openAudioFormatSettings();
 	void sliderChanged(int vol);
 	void updateText();
 	void setName(QString name);
