@@ -1944,17 +1944,21 @@ static bool amf_hevc_update_data(amf_base *enc, int rc, int64_t bitrate, int64_t
 
 	if (rc != AMF_VIDEO_ENCODER_HEVC_RATE_CONTROL_METHOD_CONSTANT_QP &&
 	    rc != AMF_VIDEO_ENCODER_HEVC_RATE_CONTROL_METHOD_QUALITY_VBR) {
-		set_hevc_property(enc, TARGET_BITRATE, bitrate);
-		set_hevc_property(enc, PEAK_BITRATE, bitrate);
-		set_hevc_property(enc, VBV_BUFFER_SIZE, bitrate);
-
-		if (rc == AMF_VIDEO_ENCODER_HEVC_RATE_CONTROL_METHOD_CBR) {
+		OBSDataAutoRelease settings = obs_encoder_get_settings(enc->encoder);
+                int keyint_sec = (int)obs_data_get_int(settings, "keyint_sec");
+                bool use_bufsize = obs_data_get_bool(settings, "use_bufsize");
+                int64_t bufsize = obs_data_get_int(settings, "bufsize") * 1000;
+                int64_t vbv_buf = (use_bufsize && bufsize > 0) ? bufsize : ((keyint_sec > 0) ? bitrate * keyint_sec : bitrate);
+                set_hevc_property(enc, TARGET_BITRATE, bitrate);
+                set_hevc_property(enc, PEAK_BITRATE, bitrate);
+                set_hevc_property(enc, VBV_BUFFER_SIZE, vbv_buf);
+                if (rc == AMF_VIDEO_ENCODER_HEVC_RATE_CONTROL_METHOD_CBR) {
 			set_hevc_property(enc, FILLER_DATA_ENABLE, true);
 			pipeline_flush = false;
 		} else if (rc == AMF_VIDEO_ENCODER_HEVC_RATE_CONTROL_METHOD_PEAK_CONSTRAINED_VBR ||
 			   rc == AMF_VIDEO_ENCODER_HEVC_RATE_CONTROL_METHOD_HIGH_QUALITY_VBR) {
 			set_hevc_property(enc, PEAK_BITRATE, bitrate * 1.5);
-			set_hevc_property(enc, VBV_BUFFER_SIZE, bitrate * 1.5);
+			set_hevc_property(enc, VBV_BUFFER_SIZE, (use_bufsize && bufsize > 0) ? bufsize : (int64_t)(vbv_buf * 1.5));
 		} else if (rc == AMF_VIDEO_ENCODER_HEVC_RATE_CONTROL_METHOD_LATENCY_CONSTRAINED_VBR) {
 			int64_t framerate = enc->fps_num / enc->fps_den;
 			set_hevc_property(enc, VBV_BUFFER_SIZE, (bitrate / framerate) * 1.1);
@@ -2370,17 +2374,21 @@ static bool amf_av1_update_data(amf_base *enc, int rc, int64_t bitrate, int64_t 
 
 	if (rc != AMF_VIDEO_ENCODER_AV1_RATE_CONTROL_METHOD_CONSTANT_QP &&
 	    rc != AMF_VIDEO_ENCODER_AV1_RATE_CONTROL_METHOD_QUALITY_VBR) {
-		set_av1_property(enc, TARGET_BITRATE, bitrate);
-		set_av1_property(enc, PEAK_BITRATE, bitrate);
-		set_av1_property(enc, VBV_BUFFER_SIZE, bitrate);
-
-		if (rc == AMF_VIDEO_ENCODER_RATE_CONTROL_METHOD_CBR) {
+		OBSDataAutoRelease settings = obs_encoder_get_settings(enc->encoder);
+                int keyint_sec = (int)obs_data_get_int(settings, "keyint_sec");
+                bool use_bufsize = obs_data_get_bool(settings, "use_bufsize");
+                int64_t bufsize = obs_data_get_int(settings, "bufsize") * 1000;
+                int64_t vbv_buf = (use_bufsize && bufsize > 0) ? bufsize : ((keyint_sec > 0) ? bitrate * keyint_sec : bitrate);
+                set_av1_property(enc, TARGET_BITRATE, bitrate);
+                set_av1_property(enc, PEAK_BITRATE, bitrate);
+                set_av1_property(enc, VBV_BUFFER_SIZE, vbv_buf);
+                if (rc == AMF_VIDEO_ENCODER_RATE_CONTROL_METHOD_CBR) {
 			set_av1_property(enc, FILLER_DATA, true);
 			pipeline_flush = false;
 		} else if (rc == AMF_VIDEO_ENCODER_RATE_CONTROL_METHOD_PEAK_CONSTRAINED_VBR ||
 			   rc == AMF_VIDEO_ENCODER_AV1_RATE_CONTROL_METHOD_HIGH_QUALITY_VBR) {
 			set_av1_property(enc, PEAK_BITRATE, bitrate * 1.5);
-			set_av1_property(enc, VBV_BUFFER_SIZE, bitrate * 1.5);
+			set_av1_property(enc, VBV_BUFFER_SIZE, (use_bufsize && bufsize > 0) ? bufsize : (int64_t)(vbv_buf * 1.5));
 		} else if (rc == AMF_VIDEO_ENCODER_AV1_RATE_CONTROL_METHOD_LATENCY_CONSTRAINED_VBR) {
 			int64_t framerate = enc->fps_num / enc->fps_den;
 			set_av1_property(enc, VBV_BUFFER_SIZE, (bitrate / framerate) * 1.1);
