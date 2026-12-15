@@ -107,7 +107,11 @@ static bool hbd_update(struct hbd_sw_encoder *enc, obs_data_t *settings)
                 }
 	}
 	ffmpeg_video_encoder_update(&enc->ffve, bitrate, keyint_sec, voi, &info, ffmpeg_opts);
-	if (bitrate > 0)
+	bool use_bufsize = obs_data_get_bool(settings, "use_bufsize");
+	int64_t bufsize = obs_data_get_int(settings, "bufsize");
+	if (use_bufsize && bufsize > 0)
+		enc->ffve.context->rc_buffer_size = (int)(bufsize * 1000);
+	else if (bitrate > 0)
 		enc->ffve.context->rc_buffer_size = (keyint_sec > 0) ? (bitrate * 1000 * keyint_sec) : (bitrate * 1000);
 	enc->ffve.context->pix_fmt = pick_hbd_pix_fmt(voi->format, bd, enc->is_ffv1);
 	enc->ffve.context->flags |= AV_CODEC_FLAG_GLOBAL_HEADER;

@@ -181,8 +181,14 @@ static void *vvenc_create(obs_data_t *settings, obs_encoder_t *encoder)
 	ffmpeg_video_encoder_update(&enc->ffve, bitrate, keyint_sec, voi, &info, ffmpeg_opts);
 	enc->ffve.context->pix_fmt = AV_PIX_FMT_YUV420P10LE;
 	enc->ffve.context->color_range = AVCOL_RANGE_MPEG;
+	bool use_bufsize = obs_data_get_bool(settings, "use_bufsize");
+	int64_t bufsize = obs_data_get_int(settings, "bufsize");
 	if (enc->ffve.context->bit_rate > 0 && enc->ffve.context->rc_max_rate < enc->ffve.context->bit_rate * 2) {
 		enc->ffve.context->rc_max_rate = enc->ffve.context->bit_rate * 2;
+	}
+	if (use_bufsize && bufsize > 0) {
+		enc->ffve.context->rc_buffer_size = (int)(bufsize * 1000);
+	} else if (enc->ffve.context->bit_rate > 0) {
 		int64_t vvc_buf = (keyint_sec > 0) ? (enc->ffve.context->bit_rate * keyint_sec) : (enc->ffve.context->bit_rate * 2);
 		if (vvc_buf < enc->ffve.context->bit_rate * 2) vvc_buf = enc->ffve.context->bit_rate * 2;
 		enc->ffve.context->rc_buffer_size = (int)vvc_buf;

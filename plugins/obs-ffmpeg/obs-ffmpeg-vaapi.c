@@ -216,11 +216,16 @@ static bool vaapi_init_codec(struct vaapi_encoder *enc, const char *path)
 	if (enc->context->bit_rate > 0 && enc->context->rc_max_rate == 0) {
 		enc->context->rc_max_rate = enc->context->bit_rate;
 	}
-	if (enc->context->bit_rate > 0 && enc->context->rc_buffer_size == 0) {
-		enc->context->rc_buffer_size = enc->context->rc_max_rate > 0 ? enc->context->rc_max_rate : enc->context->bit_rate;
-	}
-
-        obs_data_t *settings = obs_encoder_get_settings(enc->encoder);
+	obs_data_t *settings = obs_encoder_get_settings(enc->encoder);
+        int keyint_sec = (int)obs_data_get_int(settings, "keyint_sec");
+        bool use_bufsize = obs_data_get_bool(settings, "use_bufsize");
+        int64_t bufsize = obs_data_get_int(settings, "bufsize") * 1000;
+        if (use_bufsize && bufsize > 0) {
+                enc->context->rc_buffer_size = (int)bufsize;
+        } else if (enc->context->bit_rate > 0 && enc->context->rc_buffer_size == 0) {
+                int64_t base_rate = enc->context->rc_max_rate > 0 ? enc->context->rc_max_rate : enc->context->bit_rate;
+                enc->context->rc_buffer_size = (int)((keyint_sec > 0) ? (base_rate * keyint_sec) : base_rate);
+        }
         int target_qp = (int)obs_data_get_int(settings, "gpu_target_qp");
         int min_qp = (int)obs_data_get_int(settings, "gpu_min_qp");
         int max_qp = (int)obs_data_get_int(settings, "gpu_max_qp");
