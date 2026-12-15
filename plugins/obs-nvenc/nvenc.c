@@ -569,6 +569,8 @@ static bool init_encoder_h264(struct nvenc_data *enc, obs_data_t *settings)
 			#endif
 
         int target_qp = (int)obs_data_get_int(settings, "gpu_target_qp");
+	int luma_qp_off = (int)obs_data_get_int(settings, "luma_qp_offset");
+	if (luma_qp_off != 0 && target_qp >= 0) { target_qp += luma_qp_off; if (target_qp < 0) target_qp = 0; if (target_qp > 51) target_qp = 51; }
         int min_qp = (int)obs_data_get_int(settings, "gpu_min_qp");
         int max_qp = (int)obs_data_get_int(settings, "gpu_max_qp");
         if (target_qp >= 0) {

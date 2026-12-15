@@ -113,6 +113,26 @@ static bool hbd_update(struct hbd_sw_encoder *enc, obs_data_t *settings)
 		enc->ffve.context->rc_buffer_size = (int)(bufsize * 1000);
 	else if (bitrate > 0)
 		enc->ffve.context->rc_buffer_size = (keyint_sec > 0) ? (bitrate * 1000 * keyint_sec) : (bitrate * 1000);
+	int luma_qp_off = (int)obs_data_get_int(settings, "luma_qp_offset");
+	int chroma_qp_off = (int)obs_data_get_int(settings, "chroma_qp_offset");
+	if (luma_qp_off != 0) {
+		int cur_crf = (int)obs_data_get_int(settings, "crf") + luma_qp_off;
+		if (cur_crf < 0) cur_crf = 0;
+		if (cur_crf > 51) cur_crf = 51;
+		av_opt_set_int(enc->ffve.context->priv_data, "crf", cur_crf, 0);
+	}
+	if (chroma_qp_off != 0) {
+		char *cur_p = NULL;
+		av_opt_get(enc->ffve.context->priv_data, "x265-params", 0, (uint8_t **)&cur_p);
+		struct dstr xp = {0};
+		if (cur_p && *cur_p)
+			dstr_printf(&xp, "%s:cbqpoffs=%d:crqpoffs=%d", cur_p, chroma_qp_off, chroma_qp_off);
+		else
+			dstr_printf(&xp, "cbqpoffs=%d:crqpoffs=%d", chroma_qp_off, chroma_qp_off);
+		av_opt_set(enc->ffve.context->priv_data, "x265-params", xp.array, 0);
+		dstr_free(&xp);
+		av_free(cur_p);
+	}
 	enc->ffve.context->pix_fmt = pick_hbd_pix_fmt(voi->format, bd, enc->is_ffv1);
 	enc->ffve.context->flags |= AV_CODEC_FLAG_GLOBAL_HEADER;
 	return ffmpeg_video_encoder_init_codec(&enc->ffve);
@@ -159,6 +179,8 @@ static void x265_defaults(obs_data_t *settings)
 	obs_data_set_default_string(settings, "rate_control", "CRF");
 	obs_data_set_default_int(settings, "bitrate", 8000);
 	obs_data_set_default_int(settings, "crf", 22);
+	obs_data_set_default_int(settings, "luma_qp_offset", 0);
+	obs_data_set_default_int(settings, "chroma_qp_offset", 0);
 	obs_data_set_default_string(settings, "preset", "medium");
 	obs_data_set_default_int(settings, "keyint_sec", 2);
 	obs_data_set_default_int(settings, "refs", 4);
@@ -178,6 +200,8 @@ static obs_properties_t *x265_properties(void *unused)
 	obs_property_list_add_string(p, "CBR", "CBR");
 	obs_properties_add_int(props, "bitrate", obs_module_text("Bitrate"), 1, 300000, 1);
 	obs_properties_add_int(props, "crf", "CRF", 0, 51, 1);
+	obs_properties_add_int(props, "luma_qp_offset", "Luma QP Offset (0 = Default)", -12, 12, 1);
+	obs_properties_add_int(props, "chroma_qp_offset", "Chroma QP Offset (0 = Default, cb/cr)", -12, 12, 1);
 	obs_properties_add_int(props, "keyint_sec", obs_module_text("KeyframeIntervalSec"), 0, 10, 1);
 	p = obs_properties_add_list(props, "preset", obs_module_text("Preset"), OBS_COMBO_TYPE_LIST, OBS_COMBO_FORMAT_STRING);
 	obs_property_list_add_string(p, "ultrafast", "ultrafast");

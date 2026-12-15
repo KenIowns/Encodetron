@@ -167,6 +167,8 @@ static void obs_qsv_defaults(obs_data_t *settings, int ver, enum qsv_codec codec
 	obs_data_set_default_int(settings, "gpu_target_qp", -1);
 	obs_data_set_default_int(settings, "gpu_min_qp", -1);
 	obs_data_set_default_int(settings, "gpu_max_qp", -1);
+	obs_data_set_default_int(settings, "luma_qp_offset", 0);
+	obs_data_set_default_int(settings, "chroma_qp_offset", 0);
 	obs_data_set_default_int(settings, "max_bitrate", 6000);
 	obs_data_set_default_string(settings, "profile", codec == QSV_CODEC_AVC ? "high" : "main");
 	obs_data_set_default_string(settings, "rate_control", "CBR");
@@ -404,6 +406,8 @@ static obs_properties_t *obs_qsv_props(enum qsv_codec codec, void *unused, int v
 	obs_property_set_long_description(p_minqp, "WARNING: Leave Minimum QP at -1 (Default). Changing Min/Max QP can cause severe bitrate spikes or artifacts — only adjust Target QP.");
 	obs_property_t *p_maxqp = obs_properties_add_int(props, "gpu_max_qp", "Maximum QP (-1 = Default — Warning: Do not change unless needed)", -1, 255, 1);
 	obs_property_set_long_description(p_maxqp, "WARNING: Leave Maximum QP at -1 (Default). Changing Min/Max QP can cause severe bitrate spikes or blockiness — only adjust Target QP.");
+	obs_properties_add_int(props, "luma_qp_offset", "Luma QP Offset (0 = Default)", -12, 12, 1);
+	obs_properties_add_int(props, "chroma_qp_offset", "Chroma QP Offset (0 = Default)", -12, 12, 1);
 	} else {
 		obs_properties_add_int(props, "qpi", "QPI", 1, 51, 1);
 		obs_properties_add_int(props, "qpp", "QPP", 1, 51, 1);

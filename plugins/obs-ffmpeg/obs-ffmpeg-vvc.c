@@ -37,6 +37,8 @@ static void vvenc_video_info(void *data, struct video_scale_info *info)
 static void vvenc_defaults(obs_data_t *settings)
 {
 	obs_data_set_default_string(settings, "rate_control", "CQP");
+	obs_data_set_default_int(settings, "luma_qp_offset", 0);
+	obs_data_set_default_int(settings, "chroma_qp_offset", 0);
 	obs_data_set_default_int(settings, "bitrate", 8000);
 	obs_data_set_default_int(settings, "qp", 28);
 	obs_data_set_default_string(settings, "preset", "faster");
@@ -57,6 +59,8 @@ static obs_properties_t *vvenc_properties(void *unused)
 	                                            OBS_COMBO_TYPE_LIST, OBS_COMBO_FORMAT_STRING);
 	obs_property_list_add_string(p, "CQP", "CQP");
 	obs_property_list_add_string(p, "CBR", "CBR");
+	obs_properties_add_int(props, "luma_qp_offset", "Luma QP Offset (0 = Default)", -12, 12, 1);
+	obs_properties_add_int(props, "chroma_qp_offset", "Chroma QP Offset (0 = Default, Cb/Cr)", -12, 12, 1);
 	obs_properties_add_int(props, "bitrate", obs_module_text("Bitrate"), 1, 300000, 1);
 	obs_properties_add_int(props, "qp", "QP", 0, 63, 1);
 	obs_properties_add_int(props, "keyint_sec", obs_module_text("KeyframeIntervalSec"), 1, 10, 1);
@@ -179,6 +183,22 @@ static void *vvenc_create(obs_data_t *settings, obs_encoder_t *encoder)
 
 	const char *ffmpeg_opts = obs_data_get_string(settings, "ffmpeg_opts");
 	ffmpeg_video_encoder_update(&enc->ffve, bitrate, keyint_sec, voi, &info, ffmpeg_opts);
+	int luma_qp_off = (int)obs_data_get_int(settings, "luma_qp_offset");
+	int chroma_qp_off = (int)obs_data_get_int(settings, "chroma_qp_offset");
+	if (luma_qp_off != 0) {
+		int64_t cur_qp = 28;
+		av_opt_get_int(enc->ffve.context->priv_data, "qp", 0, &cur_qp);
+		cur_qp += luma_qp_off;
+		if (cur_qp < 0) cur_qp = 0;
+		if (cur_qp > 63) cur_qp = 63;
+		av_opt_set_int(enc->ffve.context->priv_data, "qp", cur_qp, 0);
+	}
+	if (chroma_qp_off != 0) {
+		struct dstr vp = {0};
+		dstr_printf(&vp, "CbQpOffset=%d:CrQpOffset=%d", chroma_qp_off, chroma_qp_off);
+		av_opt_set(enc->ffve.context->priv_data, "vvenc-params", vp.array, 0);
+		dstr_free(&vp);
+	}
 	enc->ffve.context->pix_fmt = AV_PIX_FMT_YUV420P10LE;
 	enc->ffve.context->color_range = AVCOL_RANGE_MPEG;
 	bool use_bufsize = obs_data_get_bool(settings, "use_bufsize");

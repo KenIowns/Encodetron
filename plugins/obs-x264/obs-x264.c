@@ -109,6 +109,8 @@ static void obs_x264_defaults(obs_data_t *settings)
 	obs_data_set_default_int(settings, "buffer_size", 5872);
 	obs_data_set_default_int(settings, "keyint_sec", 0);
 	obs_data_set_default_int(settings, "crf", 23);
+	obs_data_set_default_int(settings, "luma_qp_offset", 0);
+	obs_data_set_default_int(settings, "chroma_qp_offset", 0);
 #ifdef ENABLE_VFR
 	obs_data_set_default_bool(settings, "vfr", false);
 #endif
@@ -422,6 +424,8 @@ static obs_properties_t *obs_x264_props(void *unused)
 	obs_property_set_visible(obs_properties_add_group(props, "cqm_man_group_color", "Manual Matrix — Color / Colour (Chroma)", OBS_GROUP_NORMAL, mc), false);
 	obs_properties_add_int(props, "cqm_flat_val_4x4", "Flat Matrix Value 4x4", 1, 255, 1);
 	obs_properties_add_int(props, "cqm_flat_val_8x8", "Flat Matrix Value 8x8", 1, 255, 1);
+	obs_properties_add_int(props, "luma_qp_offset", "Luma QP Offset (0 = Default)", -12, 12, 1);
+	obs_properties_add_int(props, "chroma_qp_offset", "Chroma QP Offset (0 = Default, -3 to -12 for CQM \"Optimized\")", -12, 12, 1);
 
 	obs_properties_t *light_props = obs_properties_create();
 	obs_properties_add_int(light_props, "cqm_light_i4", "Intra 4x4", 1, 255, 1);
@@ -667,6 +671,25 @@ static void update_params(struct obs_x264 *obsx264, obs_data_t *settings, const 
 	obsx264->params.rc.i_vbv_buffer_size = buffer_size;
 	obsx264->params.rc.i_bitrate = bitrate;
 	obsx264->params.i_width = width;
+	int luma_qp_off = (int)obs_data_get_int(settings, "luma_qp_offset");
+	int chroma_qp_off = (int)obs_data_get_int(settings, "chroma_qp_offset");
+	if (luma_qp_off != 0) {
+		if (obsx264->params.rc.i_rc_method == X264_RC_CRF) {
+			float new_rf = obsx264->params.rc.f_rf_constant + (float)luma_qp_off;
+			obsx264->params.rc.f_rf_constant = new_rf < 0.0f ? 0.0f : (new_rf > 51.0f ? 51.0f : new_rf);
+		} else if (obsx264->params.rc.i_rc_method == X264_RC_CQP) {
+			int new_qp = obsx264->params.rc.i_qp_constant + luma_qp_off;
+			obsx264->params.rc.i_qp_constant = new_qp < 0 ? 0 : (new_qp > 51 ? 51 : new_qp);
+		} else {
+			int qmin = obsx264->params.rc.i_qp_min + luma_qp_off;
+			int qmax = obsx264->params.rc.i_qp_max + luma_qp_off;
+			obsx264->params.rc.i_qp_min = qmin < 0 ? 0 : (qmin > 51 ? 51 : qmin);
+			obsx264->params.rc.i_qp_max = qmax < 1 ? 1 : (qmax > 69 ? 69 : qmax);
+		}
+	}
+	if (chroma_qp_off != 0) {
+		obsx264->params.analyse.i_chroma_qp_offset = chroma_qp_off;
+	}
 	obsx264->params.i_height = height;
 	obsx264->params.i_fps_num = voi->fps_num;
 	obsx264->params.i_fps_den = voi->fps_den;

@@ -307,6 +307,8 @@ static void vulkan_video_defaults(obs_data_t *settings)
         obs_data_set_default_int(settings, "gpu_target_qp", -1);
         obs_data_set_default_int(settings, "gpu_min_qp", -1);
         obs_data_set_default_int(settings, "gpu_max_qp", -1);
+	obs_data_set_default_int(settings, "luma_qp_offset", 0);
+	obs_data_set_default_int(settings, "chroma_qp_offset", 0);
 	obs_data_set_default_int(settings, "cqp", 24);
 	obs_data_set_default_int(settings, "encodetron_bitdepth", 0);
 	obs_data_set_default_int(settings, "keyint_sec", 2);
@@ -330,6 +332,8 @@ static obs_properties_t *vulkan_video_properties(void *unused)
         obs_property_set_long_description(p_minqp, "WARNING: Leave Minimum QP at -1 (Default). Changing Min/Max QP can cause severe bitrate spikes or artifacts — only adjust Target QP.");
         obs_property_t *p_maxqp = obs_properties_add_int(props, "gpu_max_qp", "Maximum QP (-1 = Default — Warning: Do not change unless needed)", -1, 255, 1);
         obs_property_set_long_description(p_maxqp, "WARNING: Leave Maximum QP at -1 (Default). Changing Min/Max QP can cause severe bitrate spikes or blockiness — only adjust Target QP.");
+	obs_properties_add_int(props, "luma_qp_offset", "Luma QP Offset (0 = Default)", -12, 12, 1);
+	obs_properties_add_int(props, "chroma_qp_offset", "Chroma QP Offset (0 = Default)", -12, 12, 1);
 	obs_properties_add_int(props, "cqp", "CQP", 1, 51, 1);
 	obs_properties_add_int(props, "keyint_sec", obs_module_text("KeyframeIntervalSec"), 0, 10, 1);
 	obs_properties_add_int(props, "bf", "Max B-Frames", 0, 4, 1);
