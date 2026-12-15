@@ -9,6 +9,8 @@
 #include <QFrame>
 #include <QPushButton>
 #include <QWidget>
+#include <QFile>
+#include <QMutex>
 
 class MuteCheckBox;
 class QBoxLayout;
@@ -80,6 +82,13 @@ private:
 	VolumeSlider *slider;
 	QPushButton *muteButton;
 	QPushButton *monitorButton;
+        QPushButton *recordButton;
+        QFile recFile;
+        QMutex recMutex;
+        uint64_t recDataBytes = 0;
+        uint32_t recSampleRate = 48000;
+        uint16_t recChannels = 2;
+        bool isRecordingAudio = false;
 
 	OBSFader obs_fader;
 
@@ -103,6 +112,7 @@ private:
 	static void obsSourceActivated(void *data, calldata_t *params);
 	static void obsSourceDeactivated(void *data, calldata_t *params);
 	static void obsSourceDestroy(void *data, calldata_t *params);
+        static void obsAudioCaptureCb(void *param, obs_source_t *source, const struct audio_data *audio_data, bool muted);
 
 	void setLayoutVertical(bool vertical);
 	void showVolumeControlMenu(QPoint pos = QPoint(0, 0));
@@ -123,6 +133,8 @@ private slots:
 
 	void handleMuteButton(bool checked);
 	void handleMonitorButton(bool checked);
+        void handleRecordButton(bool checked);
+        void stopAudioRecording();
 	void sliderChanged(int vol);
 	void updateText();
 	void setName(QString name);

@@ -1,3 +1,8 @@
+#include <QDateTime>
+#include <QDir>
+#include <QStandardPaths>
+#include <QRegularExpression>
+#include <QMessageBox>
 #include "VolumeControl.hpp"
 
 #include <components/MuteCheckBox.hpp>
@@ -76,6 +81,12 @@ VolumeControl::VolumeControl(obs_source_t *source, QWidget *parent, bool vertica
 	monitorButton->setCheckable(true);
 	idian::Utils::addClass(monitorButton, "btn-monitor");
 
+	recordButton = new QPushButton("●", this);
+	recordButton->setCheckable(true);
+	recordButton->setToolTip("Record this Audio Mixer source directly to WAV");
+	recordButton->setFixedSize(22, 22);
+	recordButton->setStyleSheet("QPushButton { color: #b0b8c4; font-weight: bold; border: 1px solid #3c424d; border-radius: 4px; background: #262a33; } QPushButton:checked { color: #ffffff; background: #d93025; border-color: #ff5252; }");
+
 	volumeLabel = new QLabel(this);
 	volumeLabel->setIndent(0);
 	volumeLabel->setObjectName("volLabel");
@@ -129,6 +140,7 @@ VolumeControl::VolumeControl(obs_source_t *source, QWidget *parent, bool vertica
 	connect(slider, &VolumeSlider::valueChanged, this, &VolumeControl::sliderChanged);
 	connect(muteButton, &QPushButton::clicked, this, &VolumeControl::handleMuteButton);
 	connect(monitorButton, &QPushButton::clicked, this, &VolumeControl::handleMonitorButton);
+	connect(recordButton, &QPushButton::clicked, this, &VolumeControl::handleRecordButton);
 
 	OBSBasic *main = OBSBasic::Get();
 	if (main) {
@@ -152,6 +164,7 @@ VolumeControl::VolumeControl(obs_source_t *source, QWidget *parent, bool vertica
 
 VolumeControl::~VolumeControl()
 {
+	stopAudioRecording();
 	obs_fader_remove_callback(obs_fader, obsVolumeChanged, this);
 
 	obsSignals.clear();
@@ -288,6 +301,7 @@ void VolumeControl::setLayoutVertical(bool vertical)
 		// Add Headphone (audio monitoring) widget here
 		controlLayout->addWidget(muteButton);
 		controlLayout->addWidget(monitorButton);
+		controlLayout->addWidget(recordButton);
 
 		meterLayout->setContentsMargins(0, 0, 0, 0);
 		meterLayout->setSpacing(0);
@@ -363,6 +377,7 @@ void VolumeControl::setLayoutVertical(bool vertical)
 
 		buttonLayout->addWidget(muteButton);
 		buttonLayout->addWidget(monitorButton);
+		buttonLayout->addWidget(recordButton);
 
 		controlLayout->addItem(buttonLayout);
 		controlLayout->addWidget(meterFrame);
@@ -996,4 +1011,152 @@ void VolumeControl::setLevels(const float magnitude[MAX_AUDIO_CHANNELS], const f
 	if (volumeMeter) {
 		volumeMeter->setLevels(magnitude, peak, inputPeak);
 	}
+}
+
+
+static void WriteWavHeader(QFile &f, uint32_t sampleRate, uint16_t channels, uint64_t dataBytes)
+{
+	uint32_t byteRate = sampleRate * channels * 4;
+	uint16_t blockAlign = channels * 4;
+	uint16_t bitsPerSample = 32;
+	uint16_t audioFormat = 3;
+	uint32_t fmtSize = 16;
+	uint32_t dataSize32 = (dataBytes > 0xFFFFFFFFULL) ? 0xFFFFFFFFU : (uint32_t)dataBytes;
+	uint32_t riffSize = 36 + dataSize32;
+
+	f.seek(0);
+	f.write("RIFF", 4);
+	f.write(reinterpret_cast<const char *>(&riffSize), 4);
+	f.write("WAVE", 4);
+	f.write("fmt ", 4);
+	f.write(reinterpret_cast<const char *>(&fmtSize), 4);
+	f.write(reinterpret_cast<const char *>(&audioFormat), 2);
+	f.write(reinterpret_cast<const char *>(&channels), 2);
+	f.write(reinterpret_cast<const char *>(&sampleRate), 4);
+	f.write(reinterpret_cast<const char *>(&byteRate), 4);
+	f.write(reinterpret_cast<const char *>(&blockAlign), 2);
+	f.write(reinterpret_cast<const char *>(&bitsPerSample), 2);
+	f.write("data", 4);
+	f.write(reinterpret_cast<const char *>(&dataSize32), 4);
+}
+
+void VolumeControl::obsAudioCaptureCb(void *param, obs_source_t *, const struct audio_data *audio_data, bool muted)
+{
+	VolumeControl *self = static_cast<VolumeControl *>(param);
+	if (!self || !audio_data || !audio_data->frames)
+		return;
+
+	QMutexLocker lock(&self->recMutex);
+	if (!self->isRecordingAudio || !self->recFile.isOpen())
+		return;
+
+	float mul = (muted || self->obsMuted) ? 0.0f : obs_fader_get_mul(self->obs_fader);
+	uint32_t frames = audio_data->frames;
+	uint16_t ch = self->recChannels;
+
+	std::vector<float> interleaved(frames * ch, 0.0f);
+	for (uint16_t c = 0; c < ch; ++c) {
+		const float *src = reinterpret_cast<const float *>(audio_data->data[c]);
+		if (!src)
+			continue;
+		for (uint32_t i = 0; i < frames; ++i) {
+			interleaved[i * ch + c] = src[i] * mul;
+		}
+	}
+
+	qint64 bytes = (qint64)(interleaved.size() * sizeof(float));
+	if (self->recFile.write(reinterpret_cast<const char *>(interleaved.data()), bytes) == bytes) {
+		self->recDataBytes += (uint64_t)bytes;
+	}
+}
+
+void VolumeControl::stopAudioRecording()
+{
+	OBSSource src = OBSGetStrongRef(weakSource_);
+	if (src) {
+		obs_source_remove_audio_capture_callback(src, VolumeControl::obsAudioCaptureCb, this);
+	}
+
+	QString savedPath;
+	{
+		QMutexLocker lock(&recMutex);
+		if (!isRecordingAudio)
+			return;
+		isRecordingAudio = false;
+		if (recFile.isOpen()) {
+			savedPath = recFile.fileName();
+			WriteWavHeader(recFile, recSampleRate, recChannels, recDataBytes);
+			recFile.flush();
+			recFile.close();
+		}
+	}
+
+	if (recordButton) {
+		recordButton->blockSignals(true);
+		recordButton->setChecked(false);
+		recordButton->blockSignals(false);
+		if (!savedPath.isEmpty())
+			recordButton->setToolTip("Saved: " + savedPath + "\nClick ● to record again");
+	}
+}
+
+void VolumeControl::handleRecordButton(bool checked)
+{
+	if (!checked) {
+		stopAudioRecording();
+		return;
+	}
+
+	OBSSource src = OBSGetStrongRef(weakSource_);
+	if (!src) {
+		recordButton->setChecked(false);
+		return;
+	}
+
+	const struct audio_output_info *aoi = audio_output_get_info(obs_get_audio());
+	uint32_t sr = aoi ? aoi->samples_per_sec : 48000;
+	uint16_t ch = aoi ? (uint16_t)get_audio_channels(aoi->speakers) : 2;
+	if (ch == 0)
+		ch = 2;
+
+	QString outDir;
+	OBSBasic *main = OBSBasic::Get();
+	if (main && main->Config()) {
+		const char *mode = config_get_string(main->Config(), "Output", "Mode");
+		const char *p = (mode && strcmp(mode, "Advanced") == 0)
+		                        ? config_get_string(main->Config(), "AdvOut", "RecFilePath")
+		                        : config_get_string(main->Config(), "SimpleOutput", "FilePath");
+		if (p && *p)
+			outDir = QString::fromUtf8(p);
+	}
+	if (outDir.isEmpty())
+		outDir = QStandardPaths::writableLocation(QStandardPaths::MoviesLocation);
+	if (outDir.isEmpty())
+		outDir = QDir::homePath();
+	QDir().mkpath(outDir);
+
+	QString cleanName = sourceName;
+	cleanName.replace(QRegularExpression("[^a-zA-Z0-9_-]"), "_");
+	if (cleanName.isEmpty())
+		cleanName = "AudioSource";
+	QString ts = QDateTime::currentDateTime().toString("yyyy-MM-dd_HH-mm-ss");
+	QString filePath = QString("%1/%2_%3.wav").arg(outDir, cleanName, ts);
+
+	{
+		QMutexLocker lock(&recMutex);
+		recFile.setFileName(filePath);
+		if (!recFile.open(QIODevice::WriteOnly)) {
+			recordButton->setChecked(false);
+			QMessageBox::warning(this, "Audio Recording Error", "Could not open file for writing:\n" + filePath);
+			return;
+		}
+		recSampleRate = sr;
+		recChannels = ch;
+		recDataBytes = 0;
+		WriteWavHeader(recFile, recSampleRate, recChannels, 0);
+		isRecordingAudio = true;
+	}
+
+	recordButton->setToolTip("Recording audio to:\n" + filePath + "\nClick ● again to stop & save");
+	obs_source_add_audio_capture_callback(src, VolumeControl::obsAudioCaptureCb, this);
 }
