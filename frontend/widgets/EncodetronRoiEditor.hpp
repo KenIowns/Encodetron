@@ -1,5 +1,4 @@
 #pragma once
-
 #include <QDialog>
 #include <QVector>
 #include <QRectF>
@@ -9,6 +8,7 @@
 #include <QSlider>
 #include <QSpinBox>
 #include <QLabel>
+#include <QTimer>
 #include <functional>
 
 struct EncodetronRoiRegion {
@@ -34,6 +34,7 @@ private:
 	QVector<EncodetronRoiRegion> *m_regions = nullptr;
 	int *m_selected = nullptr;
 	QImage m_bgImage;
+	double m_aspect = 16.0 / 9.0;
 	bool m_dragging = false;
 	QPointF m_dragStart;
 	QPointF m_dragCurrent;
@@ -54,6 +55,7 @@ private:
 	QSlider *m_pctSlider = nullptr;
 	QSpinBox *m_pctSpin = nullptr;
 	QLabel *m_infoLabel = nullptr;
+	QTimer *m_liveTimer = nullptr;
 
 	void saveAndApply();
 	void rebuildList();

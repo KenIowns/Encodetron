@@ -239,6 +239,7 @@ struct obs_encoder_info openh264_encoder_info = {
 	.id = "ffmpeg_openh264",
 	.type = OBS_ENCODER_VIDEO,
 	.codec = "h264",
+	.caps = OBS_ENCODER_CAP_ROI,
 	.get_name = openh264_getname,
 	.create = openh264_create,
 	.destroy = openh264_destroy,

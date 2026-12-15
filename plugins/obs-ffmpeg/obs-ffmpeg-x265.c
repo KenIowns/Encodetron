@@ -211,6 +211,7 @@ struct obs_encoder_info x265_encoder_info = {
 	.id = "ffmpeg_x265",
 	.type = OBS_ENCODER_VIDEO,
 	.codec = "hevc",
+	.caps = OBS_ENCODER_CAP_ROI,
 	.get_name = x265_getname,
 	.create = x265_create,
 	.destroy = hbd_destroy,

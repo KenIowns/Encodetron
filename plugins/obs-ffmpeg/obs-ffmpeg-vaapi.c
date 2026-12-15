@@ -703,12 +703,51 @@ static inline void copy_data(AVFrame *pic, const struct encoder_frame *frame, in
 	}
 }
 
+struct encodetron_vaapi_roi_ctx {
+	AVRegionOfInterest *arr;
+	size_t count;
+	size_t cap;
+};
+
+static void encodetron_vaapi_roi_cb(void *param, struct obs_encoder_roi *roi)
+{
+	struct encodetron_vaapi_roi_ctx *l = (struct encodetron_vaapi_roi_ctx *)param;
+	if (l->count == l->cap) {
+		l->cap = l->cap ? l->cap * 2 : 8;
+		l->arr = (AVRegionOfInterest *)av_realloc_array(l->arr, l->cap, sizeof(AVRegionOfInterest));
+	}
+	if (!l->arr)
+		return;
+	AVRegionOfInterest *item = &l->arr[l->count++];
+	memset(item, 0, sizeof(*item));
+	item->self_size = sizeof(AVRegionOfInterest);
+	item->top = roi->top;
+	item->bottom = roi->bottom;
+	item->left = roi->left;
+	item->right = roi->right;
+	item->qoffset = av_make_q((int)(-roi->priority * 12.0f), 51);
+}
+
 static bool vaapi_encode_internal(struct vaapi_encoder *enc, AVFrame *frame, struct encoder_packet *packet,
 				  bool *received_packet)
 {
 	int got_packet;
 	int ret;
 
+	if (frame && enc->encoder) {
+		av_frame_remove_side_data(frame, AV_FRAME_DATA_REGIONS_OF_INTEREST);
+		if (obs_encoder_has_roi(enc->encoder)) {
+			struct encodetron_vaapi_roi_ctx list = {NULL, 0, 0};
+			obs_encoder_enum_roi(enc->encoder, encodetron_vaapi_roi_cb, &list);
+			if (list.arr && list.count > 0) {
+				AVFrameSideData *sd = av_frame_new_side_data(frame, AV_FRAME_DATA_REGIONS_OF_INTEREST,
+				                                             list.count * sizeof(AVRegionOfInterest));
+				if (sd)
+					memcpy(sd->data, list.arr, list.count * sizeof(AVRegionOfInterest));
+			}
+			av_free(list.arr);
+		}
+	}
 	ret = avcodec_send_frame(enc->context, frame);
 	if (ret == 0 || ret == AVERROR(EAGAIN))
 		ret = avcodec_receive_packet(enc->context, enc->packet);
@@ -1348,7 +1387,7 @@ struct obs_encoder_info h264_vaapi_encoder_info = {
 	.get_extra_data = vaapi_extra_data,
 	.get_sei_data = vaapi_sei_data,
 	.get_video_info = vaapi_video_info,
-	.caps = OBS_ENCODER_CAP_INTERNAL,
+	.caps = OBS_ENCODER_CAP_INTERNAL | OBS_ENCODER_CAP_ROI,
 };
 
 struct obs_encoder_info h264_vaapi_encoder_tex_info = {
@@ -1364,7 +1403,7 @@ struct obs_encoder_info h264_vaapi_encoder_tex_info = {
 	.get_extra_data = vaapi_extra_data,
 	.get_sei_data = vaapi_sei_data,
 	.get_video_info = vaapi_video_info,
-	.caps = OBS_ENCODER_CAP_PASS_TEXTURE,
+	.caps = OBS_ENCODER_CAP_PASS_TEXTURE | OBS_ENCODER_CAP_ROI,
 };
 
 struct obs_encoder_info av1_vaapi_encoder_info = {
@@ -1380,7 +1419,7 @@ struct obs_encoder_info av1_vaapi_encoder_info = {
 	.get_extra_data = vaapi_extra_data,
 	.get_sei_data = vaapi_sei_data,
 	.get_video_info = vaapi_video_info,
-	.caps = OBS_ENCODER_CAP_INTERNAL,
+	.caps = OBS_ENCODER_CAP_INTERNAL | OBS_ENCODER_CAP_ROI,
 };
 
 struct obs_encoder_info av1_vaapi_encoder_tex_info = {
@@ -1396,7 +1435,7 @@ struct obs_encoder_info av1_vaapi_encoder_tex_info = {
 	.get_extra_data = vaapi_extra_data,
 	.get_sei_data = vaapi_sei_data,
 	.get_video_info = vaapi_video_info,
-	.caps = OBS_ENCODER_CAP_PASS_TEXTURE,
+	.caps = OBS_ENCODER_CAP_PASS_TEXTURE | OBS_ENCODER_CAP_ROI,
 };
 
 #ifdef ENABLE_HEVC
@@ -1413,7 +1452,7 @@ struct obs_encoder_info hevc_vaapi_encoder_info = {
 	.get_extra_data = vaapi_extra_data,
 	.get_sei_data = vaapi_sei_data,
 	.get_video_info = vaapi_video_info,
-	.caps = OBS_ENCODER_CAP_INTERNAL,
+	.caps = OBS_ENCODER_CAP_INTERNAL | OBS_ENCODER_CAP_ROI,
 };
 
 struct obs_encoder_info hevc_vaapi_encoder_tex_info = {
@@ -1429,6 +1468,6 @@ struct obs_encoder_info hevc_vaapi_encoder_tex_info = {
 	.get_extra_data = vaapi_extra_data,
 	.get_sei_data = vaapi_sei_data,
 	.get_video_info = vaapi_video_info,
-	.caps = OBS_ENCODER_CAP_PASS_TEXTURE,
+	.caps = OBS_ENCODER_CAP_PASS_TEXTURE | OBS_ENCODER_CAP_ROI,
 };
 #endif

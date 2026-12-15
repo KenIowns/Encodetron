@@ -233,6 +233,7 @@ struct obs_encoder_info vvenc_encoder_info = {
 	.id = "ffmpeg_vvenc",
 	.type = OBS_ENCODER_VIDEO,
 	.codec = "vvc",
+	.caps = OBS_ENCODER_CAP_ROI,
 	.get_name = vvenc_getname,
 	.create = vvenc_create,
 	.destroy = vvenc_destroy,

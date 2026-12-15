@@ -322,6 +322,51 @@ static inline void copy_data(AVFrame *pic, const struct encoder_frame *frame, in
 #define TIMEOUT_MAX_SEC 60
 #define TIMEOUT_MAX_NSEC (TIMEOUT_MAX_SEC * SEC_TO_NSEC)
 
+struct encodetron_roi_build_ctx {
+	AVRegionOfInterest *arr;
+	size_t count;
+	size_t cap;
+};
+
+static void encodetron_roi_enum_cb(void *param, struct obs_encoder_roi *roi)
+{
+	struct encodetron_roi_build_ctx *l = (struct encodetron_roi_build_ctx *)param;
+	if (l->count == l->cap) {
+		l->cap = l->cap ? l->cap * 2 : 8;
+		l->arr = (AVRegionOfInterest *)av_realloc_array(l->arr, l->cap, sizeof(AVRegionOfInterest));
+	}
+	if (!l->arr)
+		return;
+	AVRegionOfInterest *item = &l->arr[l->count++];
+	memset(item, 0, sizeof(*item));
+	item->self_size = sizeof(AVRegionOfInterest);
+	item->top = roi->top;
+	item->bottom = roi->bottom;
+	item->left = roi->left;
+	item->right = roi->right;
+	item->qoffset = av_make_q((int)(-roi->priority * 12.0f), 51);
+}
+
+static void encodetron_attach_ffmpeg_roi(obs_encoder_t *encoder, AVFrame *frame)
+{
+	if (!encoder || !frame)
+		return;
+	av_frame_remove_side_data(frame, AV_FRAME_DATA_REGIONS_OF_INTEREST);
+	if (!obs_encoder_has_roi(encoder))
+		return;
+
+	struct encodetron_roi_build_ctx list = {NULL, 0, 0};
+	obs_encoder_enum_roi(encoder, encodetron_roi_enum_cb, &list);
+
+	if (list.arr && list.count > 0) {
+		AVFrameSideData *sd = av_frame_new_side_data(frame, AV_FRAME_DATA_REGIONS_OF_INTEREST,
+		                                             list.count * sizeof(AVRegionOfInterest));
+		if (sd)
+			memcpy(sd->data, list.arr, list.count * sizeof(AVRegionOfInterest));
+	}
+	av_free(list.arr);
+}
+
 bool ffmpeg_video_encode(struct ffmpeg_video_encoder *enc, struct encoder_frame *frame, struct encoder_packet *packet,
 			 bool *received_packet)
 {
@@ -338,7 +383,8 @@ bool ffmpeg_video_encode(struct ffmpeg_video_encoder *enc, struct encoder_frame 
 	copy_data(enc->vframe, frame, enc->height, enc->context->pix_fmt);
 
 	enc->vframe->pts = frame->pts;
-	ret = avcodec_send_frame(enc->context, enc->vframe);
+	encodetron_attach_ffmpeg_roi(enc->encoder, enc->vframe);
+        ret = avcodec_send_frame(enc->context, enc->vframe);
 	if (ret == 0)
 		ret = avcodec_receive_packet(enc->context, &av_pkt);
 
