@@ -1109,8 +1109,8 @@ void VolumeControl::openAudioFormatSettings()
 	QHBoxLayout *brLay = new QHBoxLayout();
 	brLay->addWidget(new QLabel("Target Bitrate:", &dlg));
 	QSpinBox *sbBr = new QSpinBox(&dlg);
-	sbBr->setRange(32, 1536);
-	sbBr->setSingleStep(16);
+	sbBr->setRange(1, 4096);
+	sbBr->setSingleStep(1);
 	sbBr->setSuffix(" kbps");
 	sbBr->setValue(curBitrate);
 	brLay->addWidget(sbBr, 1);
