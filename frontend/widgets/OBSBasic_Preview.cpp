@@ -1,5 +1,6 @@
 #include <QDateTime>
-#ifdef __linux__
+#if defined(__linux__) && __has_include(<QtWaylandClient/private/qwaylandwindow_p.h>) && __has_include(<QtWaylandClient/private/qwaylandsurface_p.h>)
+#define HAVE_QT_WAYLAND_PRIVATE 1
 #include <QtWaylandClient/private/qwaylandwindow_p.h>
 #define protected public
 #include <QtWaylandClient/private/qwaylandsurface_p.h>
@@ -280,6 +281,7 @@ static bool encodetronIsWindowOnCapturedScreen(OBSBasic *window, const Encodetro
 #endif
 
 #ifdef __APPLE__
+	extern "C" CFUUIDRef CGDisplayCreateUUIDFromDisplayID(CGDirectDisplayID display);
 	// macOS screen_capture stores CGDirectDisplayID ("display") or CFUUID ("display_uuid")
 	CGDirectDisplayID displays[16];
 	uint32_t dispCount = 0;
@@ -360,7 +362,7 @@ static bool encodetronIsWindowOnCapturedScreen(OBSBasic *window, const Encodetro
 		return winRect.intersects(capZone);
 	}
 
-#ifdef __linux__
+#ifdef HAVE_QT_WAYLAND_PRIVATE
 	if (window->windowHandle() && window->windowHandle()->handle() && capScr->handle()) {
 		auto *wlWin = static_cast<QtWaylandClient::QWaylandWindow *>(window->windowHandle()->handle());
 		auto *wlSurf = wlWin ? wlWin->waylandSurface() : nullptr;
