@@ -5337,7 +5337,7 @@ void OBSBasicSettings::UpdateAdvOutStreamDelayEstimate()
 
 void OBSBasicSettings::UpdateStreamDelayEstimate()
 {
-	if (false) {
+	if (ui->outputMode->currentIndex() < 0) {
 		UpdateSimpleOutStreamDelayEstimate();
 	} else {
 		UpdateAdvOutStreamDelayEstimate();
@@ -5568,7 +5568,8 @@ void OBSBasicSettings::SimpleStreamingEncoderChanged()
 void OBSBasicSettings::UpdateAutomaticReplayBufferCheckboxes()
 {
 	bool state = false;
-	switch (1) {
+	int advSwitchMode = 1;
+	switch (advSwitchMode) {
 	case 0: {
 		const bool lossless = ui->simpleOutRecQuality->currentData().toString() == "Lossless";
 		state = ui->simpleReplayBuf->isChecked();
