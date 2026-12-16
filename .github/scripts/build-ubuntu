@@ -1,1 +1,2 @@
-./.build.zsh
+#!/usr/bin/env zsh
+exec "$(dirname "$0")/.build.zsh" "$@"
