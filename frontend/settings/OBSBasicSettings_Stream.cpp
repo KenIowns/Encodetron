@@ -1,3 +1,5 @@
+extern bool EncodetronIsEncoderAllowedInCurrentMode(const char *encoderId, bool isNewAdvanced);
+
 #include "OBSBasicSettings.hpp"
 
 #ifdef YOUTUBE_ENABLED
@@ -1585,7 +1587,7 @@ static bool return_first_id(void *data, const char *id)
 
 bool OBSBasicSettings::ServiceAndVCodecCompatible()
 {
-	bool simple = (ui->outputMode->currentIndex() == 0);
+	bool simple = false;
 	bool ret;
 
 	const char *codec;
@@ -1622,7 +1624,7 @@ bool OBSBasicSettings::ServiceAndVCodecCompatible()
 
 bool OBSBasicSettings::ServiceAndACodecCompatible()
 {
-	bool simple = (ui->outputMode->currentIndex() == 0);
+	bool simple = false;
 	bool ret;
 
 	QString codec;
@@ -1729,7 +1731,7 @@ bool OBSBasicSettings::ServiceSupportsCodecCheck()
 	QString fb_video_name;
 	QString cur_audio_name;
 	QString fb_audio_name;
-	bool simple = (ui->outputMode->currentIndex() == 0);
+	bool simple = false;
 
 	/* ------------------------------------------------- */
 	/* get current codec                                 */
@@ -1856,8 +1858,19 @@ void OBSBasicSettings::ResetEncoders(bool streamOnly)
 				continue;
 			}
 
-			if (service_supports_codec(vcodecs, codec) || (codec && (strcmp(codec, "h264") == 0 || strcmp(codec, "hevc") == 0 || strcmp(codec, "av1") == 0 || strcmp(codec, "vvc") == 0 || strcmp(codec, "h266") == 0))) {
-				ui->advOutEncoder->addItem(qName, qType);
+			bool isNewAdv = (ui->outputMode->currentIndex() == 1);
+			if (!EncodetronIsEncoderAllowedInCurrentMode(type, isNewAdv)) {
+				continue;
+			}
+
+			if (isNewAdv) {
+				if (service_supports_codec(vcodecs, codec) || (codec && (strcmp(codec, "h264") == 0 || strcmp(codec, "hevc") == 0 || strcmp(codec, "av1") == 0 || strcmp(codec, "vvc") == 0 || strcmp(codec, "h266") == 0))) {
+					ui->advOutEncoder->addItem(qName, qType);
+				}
+			} else {
+				if (service_supports_codec(vcodecs, codec)) {
+					ui->advOutEncoder->addItem(qName, qType);
+				}
 			}
 			if (!streamOnly) {
 				ui->advOutRecEncoder->addItem(qName, qType);

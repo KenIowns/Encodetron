@@ -101,6 +101,77 @@ static bool HasGpuVendor(const char *hexVendor)
 #endif
 }
 
+static bool IsGpuEncoderCompatibleForOldAdvanced(const QString &encId)
+{
+    if (encId.isEmpty())
+        return true;
+    QString low = encId.toLower();
+    if (low.contains("vvc") || low.contains("h266"))
+        return false;
+    if (!low.contains("nvenc") && !low.contains("vaapi") && !low.contains("amf") && !low.contains("vulkan") &&
+        !low.contains("qsv") && !low.contains("videotoolbox") && !low.contains("v4l2m2m") &&
+        !low.contains("rkmpp") && !low.contains("mediacodec"))
+        return true;
+#ifdef __linux__
+    if (low.contains("nvenc"))
+        return HasGpuVendor("0x10de");
+    if (low.contains("qsv"))
+        return HasGpuVendor("0x8086");
+    if (low.contains("amf"))
+        return false;
+    if (low.contains("vaapi"))
+        return (HasGpuVendor("0x1002") || HasGpuVendor("0x8086"));
+    if (low.contains("vulkan")) {
+        obs_data_t *tmp = obs_data_create();
+        obs_encoder_t *e = obs_video_encoder_create(encId.toUtf8().constData(), "vlk_probe_old", tmp, nullptr);
+        obs_data_release(tmp);
+        if (e) {
+            obs_encoder_release(e);
+            return true;
+        }
+    }
+    return false;
+#elif defined(_WIN32)
+    obs_data_t *pd = obs_get_private_data();
+    bool ok = false;
+    if (low.contains("nvenc"))
+        ok = HasGpuVendor("0x10de") && obs_data_get_bool(pd, "encodetron_nvenc_has_adapter");
+    else if (low.contains("amf"))
+        ok = HasGpuVendor("0x1002") && obs_data_get_bool(pd, "encodetron_amf_has_adapter");
+    else if (low.contains("qsv"))
+        ok = HasGpuVendor("0x8086") && obs_data_get_bool(pd, "encodetron_qsv_has_adapter");
+    else if (low.contains("vulkan")) {
+        obs_data_t *tmp = obs_data_create();
+        obs_encoder_t *e = obs_video_encoder_create(encId.toUtf8().constData(), "win_vlk_probe_old", tmp, nullptr);
+        obs_data_release(tmp);
+        if (e) {
+            obs_encoder_release(e);
+            ok = true;
+        }
+    }
+    obs_data_release(pd);
+    return ok;
+#else
+    if (low.contains("videotoolbox")) {
+        obs_data_t *tmp = obs_data_create();
+        obs_encoder_t *e = obs_video_encoder_create(encId.toUtf8().constData(), "vt_probe_old", tmp, nullptr);
+        obs_data_release(tmp);
+        if (e) {
+            obs_encoder_release(e);
+            return true;
+        }
+    }
+    return false;
+#endif
+}
+
+bool EncodetronIsEncoderAllowedInCurrentMode(const char *encoderId, bool isNewAdvanced)
+{
+    if (isNewAdvanced || !encoderId)
+        return true;
+    return IsGpuEncoderCompatibleForOldAdvanced(QString::fromUtf8(encoderId));
+}
+
 static void CheckGpuEncoderWarning(QWidget *parent, const QString &encId)
 {
 	if (encId.isEmpty())
@@ -845,10 +916,39 @@ OBSBasicSettings::OBSBasicSettings(QWidget *parent)
 
 	connect(ui->streamDelaySec, &QSpinBox::valueChanged, this, &OBSBasicSettings::UpdateStreamDelayEstimate);
 	connect(ui->outputMode, &QComboBox::currentIndexChanged, this, &OBSBasicSettings::UpdateStreamDelayEstimate);
-	ui->outputMode->setCurrentIndex(1);
-	ui->outputMode->setVisible(false);
-	if (ui->outputModeLabel)
-		ui->outputModeLabel->setVisible(false);
+    ui->outputMode->setItemText(0, QStringLiteral("Old Advanced"));
+    ui->outputMode->setItemText(1, QStringLiteral("New Advanced"));
+    ui->outputMode->setVisible(true);
+    if (ui->outputModeLabel)
+        ui->outputModeLabel->setVisible(true);
+    auto applyAdvModeUi = [this](int modeIdx) {
+        bool isNewAdv = (modeIdx == 1);
+        if (QStackedWidget *sw = qobject_cast<QStackedWidget *>(ui->simpleOutputPage->parentWidget())) sw->setCurrentIndex(1);
+        ui->advOutBitDepth->setVisible(isNewAdv);
+        ui->advOutRecBitDepth->setVisible(isNewAdv);
+        for (QLabel *lbl : findChildren<QLabel *>()) {
+            if (lbl->buddy() == ui->advOutBitDepth || lbl->buddy() == ui->advOutRecBitDepth)
+                lbl->setVisible(isNewAdv);
+        }
+        if (!isNewAdv) {
+            int b8s = ui->advOutBitDepth->findData(8);
+            if (b8s >= 0) ui->advOutBitDepth->setCurrentIndex(b8s);
+            int b8r = ui->advOutRecBitDepth->findData(8);
+            if (b8r >= 0) ui->advOutRecBitDepth->setCurrentIndex(b8r);
+        }
+    };
+    connect(ui->outputMode, &QComboBox::currentIndexChanged, this, [this, applyAdvModeUi](int idx) {
+        applyAdvModeUi(idx);
+        if (!loading) {
+            QString curStr = GetComboData(ui->advOutEncoder);
+            QString curRec = GetComboData(ui->advOutRecEncoder);
+            ResetEncoders();
+            if (!SetComboByValue(ui->advOutEncoder, curStr) && ui->advOutEncoder->count() > 0)
+                ui->advOutEncoder->setCurrentIndex(0);
+            if (!SetComboByValue(ui->advOutRecEncoder, curRec) && ui->advOutRecEncoder->count() > 0)
+                ui->advOutRecEncoder->setCurrentIndex(0);
+        }
+    });
 	connect(ui->simpleOutputVBitrate, &QSpinBox::valueChanged, this, &OBSBasicSettings::UpdateStreamDelayEstimate);
 	connect(ui->simpleOutputABitrate, &QComboBox::currentIndexChanged, this,
 		&OBSBasicSettings::UpdateStreamDelayEstimate);
@@ -2471,7 +2571,10 @@ void OBSBasicSettings::LoadOutputSettings()
 	ResetEncoders();
 
 	config_set_string(main->Config(), "Output", "Mode", "Advanced");
-	ui->outputMode->setCurrentIndex(1);
+	const char *advModeStr = config_get_string(main->Config(), "Output", "AdvMode");
+	int advModeIdx = (advModeStr && astrcmpi(advModeStr, "NewAdvanced") == 0) ? 1 : 0;
+	ui->outputMode->setCurrentIndex(advModeIdx);
+	if (QStackedWidget *sw = qobject_cast<QStackedWidget *>(ui->simpleOutputPage->parentWidget())) sw->setCurrentIndex(1);
 
 	LoadSimpleOutputSettings();
 	LoadAdvOutputStreamingSettings();
@@ -3718,6 +3821,7 @@ void OBSBasicSettings::SaveEncoder(QComboBox *combo, const char *section, const 
 void OBSBasicSettings::SaveOutputSettings()
 {
 	config_set_string(main->Config(), "Output", "Mode", "Advanced");
+	config_set_string(main->Config(), "Output", "AdvMode", ui->outputMode->currentIndex() == 1 ? "NewAdvanced" : "OldAdvanced");
 
 	QString encoder = ui->simpleOutStrEncoder->currentData().toString();
 	const char *presetType;
@@ -4136,7 +4240,7 @@ bool OBSBasicSettings::QueryChanges()
 
 bool OBSBasicSettings::QueryAllowedToClose()
 {
-	bool simple = (ui->outputMode->currentIndex() == 0);
+	bool simple = false;
 
 	bool invalidEncoder = false;
 	bool invalidFormat = false;
@@ -5147,7 +5251,7 @@ void OBSBasicSettings::UpdateAdvOutStreamDelayEstimate()
 
 void OBSBasicSettings::UpdateStreamDelayEstimate()
 {
-	if (ui->outputMode->currentIndex() == 0) {
+	if (false) {
 		UpdateSimpleOutStreamDelayEstimate();
 	} else {
 		UpdateAdvOutStreamDelayEstimate();
@@ -5378,7 +5482,7 @@ void OBSBasicSettings::SimpleStreamingEncoderChanged()
 void OBSBasicSettings::UpdateAutomaticReplayBufferCheckboxes()
 {
 	bool state = false;
-	switch (ui->outputMode->currentIndex()) {
+	switch (1) {
 	case 0: {
 		const bool lossless = ui->simpleOutRecQuality->currentData().toString() == "Lossless";
 		state = ui->simpleReplayBuf->isChecked();
