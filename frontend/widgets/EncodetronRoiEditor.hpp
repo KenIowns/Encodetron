@@ -13,8 +13,17 @@
 
 struct EncodetronRoiRegion {
 	QString name;
+	QString sourceName;
 	QRectF normRect;
+	QVector<QRectF> shapeCells;
 	int bitratePct = 100;
+};
+
+struct EncodetronCanvasSourceHit {
+	QString sourceName;
+	QRectF normRect;
+	QVector<QRectF> shapeCells;
+	QImage alphaMask;
 };
 
 class EncodetronRoiCanvas : public QWidget {
@@ -22,6 +31,7 @@ public:
 	explicit EncodetronRoiCanvas(QWidget *parent = nullptr);
 	void setRegions(QVector<EncodetronRoiRegion> *regions, int *selectedIdx);
 	void refreshScreenshot();
+	QVector<EncodetronCanvasSourceHit> liveSources() const { return m_liveSources; }
 	std::function<void()> onRegionsChanged;
 
 protected:
@@ -33,6 +43,8 @@ protected:
 private:
 	QVector<EncodetronRoiRegion> *m_regions = nullptr;
 	int *m_selected = nullptr;
+	QVector<EncodetronCanvasSourceHit> m_liveSources;
+	QString m_hoverSource;
 	QImage m_bgImage;
 	double m_aspect = 16.0 / 9.0;
 	bool m_dragging = false;
