@@ -304,6 +304,11 @@ private:
 	void SaveGeneralSettings();
 	void SaveStream1Settings();
 	void SaveOutputSettings();
+	QRadioButton *mixerRecLosslessRb = nullptr;
+	QRadioButton *mixerRecCompressedRb = nullptr;
+	QComboBox *mixerRecFormatCb = nullptr;
+	QSpinBox *mixerRecBitrateSb = nullptr;
+	void InitMixerSoloRecordingUI();
 	void SaveAudioSettings();
 	void SaveVideoSettings();
 	void SaveHotkeySettings();

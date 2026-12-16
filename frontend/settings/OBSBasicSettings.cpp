@@ -1,3 +1,5 @@
+#include <QGroupBox>
+#include <QFormLayout>
 #include <QIntValidator>
 /******************************************************************************
  Copyright (C) 2023 by Lain Bailey <lain@obsproject.com>
@@ -611,6 +613,7 @@ OBSBasicSettings::OBSBasicSettings(QWidget *parent)
 	HookWidget(ui->advOutRecFormat,      COMBO_CHANGED,  OUTPUTS_CHANGED);
 	HookWidget(ui->advOutRecEncoder,     COMBO_CHANGED,  OUTPUTS_CHANGED);
 	HookWidget(ui->advOutRecAEncoder,    COMBO_CHANGED,  OUTPUTS_CHANGED);
+	InitMixerSoloRecordingUI();
 	HookWidget(ui->advOutRecRescale,     CBEDIT_CHANGED, OUTPUTS_CHANGED);
 	HookWidget(ui->advOutRecRescaleFilter, COMBO_CHANGED, OUTPUTS_CHANGED);
 	HookWidget(ui->advOutRecBitDepth,    COMBO_CHANGED,  OUTPUTS_CHANGED);
@@ -3817,6 +3820,13 @@ void OBSBasicSettings::SaveOutputSettings()
 	SaveCheckBox(ui->advOutFFIgnoreCompat, "AdvOut", "FFIgnoreCompat");
 	SaveCombo(ui->advOutFFRescale, "AdvOut", "FFRescaleRes");
 	SaveEncoder(ui->advOutFFVEncoder, "AdvOut", "FFVEncoder");
+if (mixerRecLosslessRb && mixerRecFormatCb && mixerRecBitrateSb) {
+config_set_string(main->Config(), "Encodetron", "MixerRecMode",
+                  mixerRecLosslessRb->isChecked() ? "lossless" : "compressed");
+config_set_string(main->Config(), "Encodetron", "MixerRecFormat",
+                  mixerRecFormatCb->currentData().toString().toUtf8().constData());
+config_set_int(main->Config(), "Encodetron", "MixerRecBitrate", mixerRecBitrateSb->value());
+}
 	SaveEdit(ui->advOutFFVCfg, "AdvOut", "FFVCustom");
 	SaveSpinBox(ui->advOutFFABitrate, "AdvOut", "FFABitrate");
 	SaveEncoder(ui->advOutFFAEncoder, "AdvOut", "FFAEncoder");
@@ -6299,4 +6309,98 @@ void OBSBasicSettings::AdvAudioEncodersChanged()
 	RestrictResetBitrates({ui->advOutTrack1Bitrate, ui->advOutTrack2Bitrate, ui->advOutTrack3Bitrate,
 			       ui->advOutTrack4Bitrate, ui->advOutTrack5Bitrate, ui->advOutTrack6Bitrate},
 			      4096);
+}
+
+
+void OBSBasicSettings::InitMixerSoloRecordingUI()
+{
+if (!ui->advOutRecAEncoder || !ui->advOutRecAEncoder->parentWidget())
+return;
+QLayout *parentLay = ui->advOutRecAEncoder->parentWidget()->layout();
+if (!parentLay)
+return;
+
+config_t *cfg = main ? main->Config() : nullptr;
+QString curMode = (cfg && config_has_user_value(cfg, "Encodetron", "MixerRecMode"))
+                          ? QString::fromUtf8(config_get_string(cfg, "Encodetron", "MixerRecMode"))
+                          : "lossless";
+QString curFmt = (cfg && config_has_user_value(cfg, "Encodetron", "MixerRecFormat"))
+                         ? QString::fromUtf8(config_get_string(cfg, "Encodetron", "MixerRecFormat"))
+                         : "flac";
+int curBitrate = (cfg && config_has_user_value(cfg, "Encodetron", "MixerRecBitrate"))
+                         ? (int)config_get_int(cfg, "Encodetron", "MixerRecBitrate")
+                         : 256;
+
+QGroupBox *grp = new QGroupBox("Audio Mixer Channel Solo Recording (● Button)", ui->advOutRecAEncoder->parentWidget());
+QFormLayout *fl = new QFormLayout(grp);
+
+QHBoxLayout *modeLay = new QHBoxLayout();
+mixerRecLosslessRb = new QRadioButton("Lossless", grp);
+mixerRecCompressedRb = new QRadioButton("Compressed", grp);
+modeLay->addWidget(mixerRecLosslessRb);
+modeLay->addWidget(mixerRecCompressedRb);
+modeLay->addStretch();
+fl->addRow("Recording Mode:", modeLay);
+
+mixerRecFormatCb = new QComboBox(grp);
+fl->addRow("Audio Format:", mixerRecFormatCb);
+
+mixerRecBitrateSb = new QSpinBox(grp);
+mixerRecBitrateSb->setRange(1, 4096);
+mixerRecBitrateSb->setSingleStep(1);
+mixerRecBitrateSb->setSuffix(" kbps");
+mixerRecBitrateSb->setValue(curBitrate);
+fl->addRow("Target Bitrate (1 - 4096):", mixerRecBitrateSb);
+
+auto populateFormats = [this](bool lossless, const QString &selectId) {
+mixerRecFormatCb->blockSignals(true);
+mixerRecFormatCb->clear();
+if (lossless) {
+mixerRecFormatCb->addItem("FLAC (24-Bit Lossless) [.flac]", "flac");
+mixerRecFormatCb->addItem("WAV (32-Bit IEEE Float Uncompressed) [.wav]", "wav");
+mixerRecFormatCb->addItem("ALAC (Apple Lossless 24-Bit) [.m4a]", "alac");
+mixerRecFormatCb->addItem("WavPack (Lossless) [.wv]", "wv");
+mixerRecFormatCb->addItem("AIFF (24-Bit PCM Uncompressed) [.aiff]", "aiff");
+mixerRecBitrateSb->setEnabled(false);
+} else {
+mixerRecFormatCb->addItem("Opus (libopus) [.opus]", "opus");
+mixerRecFormatCb->addItem("AAC (Advanced Audio Coding) [.m4a]", "aac");
+mixerRecFormatCb->addItem("MP3 (LAME) [.mp3]", "mp3");
+mixerRecFormatCb->addItem("Ogg Vorbis (libvorbis) [.ogg]", "vorbis");
+mixerRecFormatCb->addItem("AC3 (Dolby Digital) [.ac3]", "ac3");
+mixerRecFormatCb->addItem("EAC3 (Dolby Digital Plus) [.eac3]", "eac3");
+mixerRecFormatCb->addItem("DTS (Digital Theater Systems) [.dts]", "dts");
+mixerRecBitrateSb->setEnabled(true);
+}
+int idx = mixerRecFormatCb->findData(selectId);
+if (idx >= 0)
+mixerRecFormatCb->setCurrentIndex(idx);
+mixerRecFormatCb->blockSignals(false);
+};
+
+bool isLossless = (curMode != "compressed");
+mixerRecLosslessRb->setChecked(isLossless);
+mixerRecCompressedRb->setChecked(!isLossless);
+populateFormats(isLossless, curFmt);
+
+connect(mixerRecLosslessRb, &QRadioButton::toggled, this, [this, populateFormats](bool checked) {
+if (checked) {
+populateFormats(true, "flac");
+OutputsChanged();
+}
+});
+connect(mixerRecCompressedRb, &QRadioButton::toggled, this, [this, populateFormats](bool checked) {
+if (checked) {
+populateFormats(false, "opus");
+OutputsChanged();
+}
+});
+connect(mixerRecFormatCb, &QComboBox::currentIndexChanged, this, [this](int) { OutputsChanged(); });
+connect(mixerRecBitrateSb, QOverload<int>::of(&QSpinBox::valueChanged), this, [this](int) { OutputsChanged(); });
+
+if (QFormLayout *form = qobject_cast<QFormLayout *>(parentLay)) {
+form->addRow(grp);
+} else {
+parentLay->addWidget(grp);
+}
 }
