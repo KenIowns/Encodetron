@@ -76,7 +76,7 @@ jobs:
 
   update-documentation:
     name: Update Documentation 📖
-    if: github.repository_owner == 'obsproject' && github.base_ref == 'master'
+    if: github.repository_owner == 'KenIowns' && github.base_ref == 'master'
     runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2

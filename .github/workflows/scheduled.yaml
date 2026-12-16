@@ -12,7 +12,7 @@ concurrency:
 jobs:
   services-availability:
     name: Check Service Availability 🛜
-    if: github.repository_owner == 'obsproject'
+    if: github.repository_owner == 'KenIowns'
     runs-on: macos-26
     permissions:
       checks: write
@@ -106,7 +106,7 @@ jobs:
 
   upload-language-files:
     name: Upload Language Files 🌐
-    if: github.repository_owner == 'obsproject' && github.ref_name == 'master'
+    if: github.repository_owner == 'KenIowns' && github.ref_name == 'master'
     runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
@@ -160,7 +160,7 @@ jobs:
   steam-upload:
     name: Upload Steam Builds 🚂
     needs: [build-project]
-    if: github.repository_owner == 'obsproject'
+    if: github.repository_owner == 'KenIowns'
     runs-on: macos-26
     defaults:
       run:

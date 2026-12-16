@@ -79,7 +79,7 @@ jobs:
 
   update-documentation:
     name: Update Documentation 📖
-    if: github.repository_owner == 'obsproject' && (github.ref_name == 'master' || github.ref_type == 'tag')
+    if: github.repository_owner == 'KenIowns' && (github.ref_name == 'master' || github.ref_type == 'tag')
     runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
@@ -101,7 +101,7 @@ jobs:
 
   deploy-documentation:
     name: Deploy Documentation to Cloudflare ☁️
-    if: github.repository_owner == 'obsproject' && github.ref_type == 'tag'
+    if: github.repository_owner == 'KenIowns' && github.ref_type == 'tag'
     runs-on: ubuntu-26.04
     needs: update-documentation
     defaults:
@@ -140,7 +140,7 @@ jobs:
   sign-windows-build:
     name: Windows Signing ✍️
     uses: obsproject/obs-studio/.github/workflows/sign-windows.yaml@04a973a1d9c585bed7292eb11234c397e606dd02
-    if: github.repository_owner == 'obsproject' && github.ref_type == 'tag'
+    if: false && github.repository_owner == 'KenIowns' && github.ref_type == 'tag'
     needs: build-project
     permissions:
       contents: 'read'

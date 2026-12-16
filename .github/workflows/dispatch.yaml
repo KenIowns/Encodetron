@@ -38,7 +38,7 @@ permissions:
 jobs:
   services-validation:
     name: Validate Services 🕵️
-    if: github.repository_owner == 'obsproject' && inputs.job == 'services'
+    if: github.repository_owner == 'KenIowns' && inputs.job == 'services'
     runs-on: macos-26
     permissions:
       checks: write
@@ -58,7 +58,7 @@ jobs:
 
   download-language-files:
     name: Download Language Files 🌐
-    if: github.repository_owner == 'obsproject' && inputs.job == 'translations'
+    if: github.repository_owner == 'KenIowns' && inputs.job == 'translations'
     runs-on: ubuntu-26.04
     env:
       CROWDIN_PAT: ${{ secrets.CROWDIN_SYNC_CROWDIN_PAT }}
@@ -72,7 +72,7 @@ jobs:
 
   steam-upload:
     name: Upload Steam Builds 🚂
-    if: github.repository_owner == 'obsproject' && inputs.job == 'steam'
+    if: github.repository_owner == 'KenIowns' && inputs.job == 'steam'
     runs-on: macos-26
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
@@ -90,7 +90,7 @@ jobs:
 
   update-documentation:
     name: Update Documentation 📖
-    if: github.repository_owner == 'obsproject' && inputs.job == 'documentation'
+    if: github.repository_owner == 'KenIowns' && inputs.job == 'documentation'
     runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
@@ -98,7 +98,7 @@ jobs:
 
   update-documentation-cloudflare:
     name: Update Documentation for Cloudflare ☁️
-    if: github.repository_owner == 'obsproject' && inputs.job == 'documentation'
+    if: github.repository_owner == 'KenIowns' && inputs.job == 'documentation'
     runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
@@ -108,7 +108,7 @@ jobs:
 
   deploy-documentation:
     name: Deploy Documentation to Cloudflare ☁️
-    if: github.repository_owner == 'obsproject' && inputs.job == 'documentation'
+    if: github.repository_owner == 'KenIowns' && inputs.job == 'documentation'
     runs-on: ubuntu-26.04
     needs: update-documentation-cloudflare
     defaults:
@@ -138,7 +138,7 @@ jobs:
 
   windows-patches:
     name: Create Windows Patches 🩹
-    if: github.repository_owner == 'obsproject' && inputs.job == 'patches'
+    if: github.repository_owner == 'KenIowns' && inputs.job == 'patches'
     runs-on: windows-2025-vs2026
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2

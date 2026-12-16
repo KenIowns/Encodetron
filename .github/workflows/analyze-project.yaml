@@ -5,7 +5,7 @@ jobs:
   windows:
     name: Windows 🪟 (PVS-Studio)
     runs-on: windows-2025-vs2026
-    if: false && github.repository_owner == 'obsproject'
+    if: false && github.repository_owner == 'KenIowns'
     defaults:
       run:
         shell: pwsh
