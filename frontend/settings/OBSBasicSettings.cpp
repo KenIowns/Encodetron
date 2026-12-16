@@ -536,6 +536,9 @@ void RestrictResetBitrates(initializer_list<QComboBox *> boxes, int maxbitrate);
 #define ADV_RESTART     &OBSBasicSettings::AdvancedChangedRestart
 /* clang-format on */
 
+extern bool g_encodetronNewAdvancedMode;
+static void ApplyEncodetronAdvModeUi(OBSBasicSettings *dlg, Ui::OBSBasicSettings *ui, int modeIdx);
+
 OBSBasicSettings::OBSBasicSettings(QWidget *parent)
 	: QDialog(parent),
 	  main(qobject_cast<OBSBasic *>(parent)),
@@ -916,37 +919,33 @@ OBSBasicSettings::OBSBasicSettings(QWidget *parent)
 
 	connect(ui->streamDelaySec, &QSpinBox::valueChanged, this, &OBSBasicSettings::UpdateStreamDelayEstimate);
 	connect(ui->outputMode, &QComboBox::currentIndexChanged, this, &OBSBasicSettings::UpdateStreamDelayEstimate);
+    disconnect(ui->outputMode, &QComboBox::currentIndexChanged, ui->outputModePages, &QStackedWidget::setCurrentIndex);
+    ui->outputModePages->setCurrentIndex(1);
     ui->outputMode->setItemText(0, QStringLiteral("Old Advanced"));
     ui->outputMode->setItemText(1, QStringLiteral("New Advanced"));
+    if (ui->outputMode->parentWidget())
+        ui->outputMode->parentWidget()->setVisible(true);
     ui->outputMode->setVisible(true);
     if (ui->outputModeLabel)
         ui->outputModeLabel->setVisible(true);
-    auto applyAdvModeUi = [this](int modeIdx) {
-        bool isNewAdv = (modeIdx == 1);
-        if (QStackedWidget *sw = qobject_cast<QStackedWidget *>(ui->simpleOutputPage->parentWidget())) sw->setCurrentIndex(1);
-        ui->advOutBitDepth->setVisible(isNewAdv);
-        ui->advOutRecBitDepth->setVisible(isNewAdv);
-        for (QLabel *lbl : findChildren<QLabel *>()) {
-            if (lbl->buddy() == ui->advOutBitDepth || lbl->buddy() == ui->advOutRecBitDepth)
-                lbl->setVisible(isNewAdv);
-        }
-        if (!isNewAdv) {
-            int b8s = ui->advOutBitDepth->findData(8);
-            if (b8s >= 0) ui->advOutBitDepth->setCurrentIndex(b8s);
-            int b8r = ui->advOutRecBitDepth->findData(8);
-            if (b8r >= 0) ui->advOutRecBitDepth->setCurrentIndex(b8r);
-        }
-    };
-    connect(ui->outputMode, &QComboBox::currentIndexChanged, this, [this, applyAdvModeUi](int idx) {
-        applyAdvModeUi(idx);
+    connect(ui->outputMode, &QComboBox::currentIndexChanged, this, [this](int idx) {
+        ApplyEncodetronAdvModeUi(this, ui.get(), idx);
         if (!loading) {
             QString curStr = GetComboData(ui->advOutEncoder);
             QString curRec = GetComboData(ui->advOutRecEncoder);
+            QString curStrA = GetComboData(ui->advOutAEncoder);
+            QString curRecA = GetComboData(ui->advOutRecAEncoder);
             ResetEncoders();
             if (!SetComboByValue(ui->advOutEncoder, curStr) && ui->advOutEncoder->count() > 0)
                 ui->advOutEncoder->setCurrentIndex(0);
             if (!SetComboByValue(ui->advOutRecEncoder, curRec) && ui->advOutRecEncoder->count() > 0)
                 ui->advOutRecEncoder->setCurrentIndex(0);
+            if (!SetComboByValue(ui->advOutAEncoder, curStrA) && ui->advOutAEncoder->count() > 0)
+                ui->advOutAEncoder->setCurrentIndex(0);
+            if (!SetComboByValue(ui->advOutRecAEncoder, curRecA) && ui->advOutRecAEncoder->count() > 0)
+                ui->advOutRecAEncoder->setCurrentIndex(0);
+            LoadAdvOutputStreamingEncoderProperties();
+            LoadAdvOutputRecordingEncoderProperties();
         }
     });
 	connect(ui->simpleOutputVBitrate, &QSpinBox::valueChanged, this, &OBSBasicSettings::UpdateStreamDelayEstimate);
@@ -1373,6 +1372,87 @@ void OBSBasicSettings::LoadColorSpaces()
 #define CF_P216_STR QTStr("Basic.Settings.Advanced.Video.ColorFormat.P216")
 #define CF_P416_STR QTStr("Basic.Settings.Advanced.Video.ColorFormat.P416")
 #define CF_BGRA_STR QTStr("Basic.Settings.Advanced.Video.ColorFormat.BGRA")
+
+static void ApplyEncodetronAdvModeUi(OBSBasicSettings *dlg, Ui::OBSBasicSettings *ui, int modeIdx)
+{
+    bool isNewAdv = (modeIdx == 1);
+    g_encodetronNewAdvancedMode = isNewAdv;
+    ui->outputModePages->setCurrentIndex(1);
+    ui->advOutBitDepth->setVisible(isNewAdv);
+    ui->advOutRecBitDepth->setVisible(isNewAdv);
+    ui->label_advOutBitDepth->setVisible(isNewAdv);
+    ui->label_advOutRecBitDepth->setVisible(isNewAdv);
+    if (ui->formLayout_27) {
+        for (int r = 4; r < ui->formLayout_27->rowCount(); ++r) {
+            if (QLayoutItem *li = ui->formLayout_27->itemAt(r, QFormLayout::LabelRole))
+                if (li->widget()) li->widget()->setVisible(isNewAdv);
+            if (QLayoutItem *fi = ui->formLayout_27->itemAt(r, QFormLayout::FieldRole))
+                if (fi->widget()) fi->widget()->setVisible(isNewAdv);
+        }
+    }
+    if (QWidget *mBox = dlg->findChild<QWidget *>(QStringLiteral("encodetronMixerRecGroupBox")))
+        mBox->setVisible(isNewAdv);
+
+    ui->renderPrecision->setVisible(isNewAdv);
+    ui->dynamicRange->setVisible(isNewAdv);
+    for (QLabel *lbl : dlg->findChildren<QLabel *>()) {
+        if (lbl->buddy() == ui->renderPrecision || lbl->buddy() == ui->dynamicRange)
+            lbl->setVisible(isNewAdv);
+    }
+
+    auto toggleExtraFilters = [isNewAdv](QComboBox *cb, int baseCount) {
+        if (!cb) return;
+        for (int i = baseCount; i < cb->count(); ++i) {
+            if (auto *m = qobject_cast<QStandardItemModel *>(cb->model())) {
+                if (QStandardItem *it = m->item(i))
+                    it->setFlags(isNewAdv ? (Qt::ItemIsSelectable | Qt::ItemIsEnabled) : Qt::NoItemFlags);
+            }
+        }
+        if (!isNewAdv && cb->currentIndex() >= baseCount)
+            cb->setCurrentIndex(0);
+    };
+    toggleExtraFilters(ui->advOutRescaleFilter, 4);
+    toggleExtraFilters(ui->advOutRecRescaleFilter, 4);
+    toggleExtraFilters(ui->downscaleFilter, 4);
+
+    if (auto *cfModel = qobject_cast<QStandardItemModel *>(ui->colorFormat->model())) {
+        for (int i = 0; i < ui->colorFormat->count(); ++i) {
+            QString d = ui->colorFormat->itemData(i).toString();
+            bool extra = (d == "P216" || d == "P416");
+            if (extra) {
+                if (QStandardItem *it = cfModel->item(i))
+                    it->setFlags(isNewAdv ? (Qt::ItemIsSelectable | Qt::ItemIsEnabled) : Qt::NoItemFlags);
+            }
+        }
+        QString curCf = ui->colorFormat->currentData().toString();
+        if (!isNewAdv && (curCf == "P216" || curCf == "P416"))
+            ui->colorFormat->setCurrentIndex(0);
+    }
+
+    if (!isNewAdv) {
+        int b8s = ui->advOutBitDepth->findData(8);
+        if (b8s >= 0) ui->advOutBitDepth->setCurrentIndex(b8s);
+        int b8r = ui->advOutRecBitDepth->findData(8);
+        if (b8r >= 0) ui->advOutRecBitDepth->setCurrentIndex(b8r);
+        int rp8 = ui->renderPrecision->findData("8");
+        if (rp8 >= 0) ui->renderPrecision->setCurrentIndex(rp8);
+        ui->colorSpace->blockSignals(true);
+        QString prevCs = ui->colorSpace->currentData().toString();
+        ui->colorSpace->clear();
+        ui->colorSpace->addItem(CS_709_STR, "709");
+        ui->colorSpace->addItem(CS_SRGB_STR, "sRGB");
+        ui->colorSpace->addItem(CS_601_STR, "601");
+        ui->colorSpace->addItem(CS_2100PQ_STR, "2100PQ");
+        ui->colorSpace->addItem(CS_2100HLG_STR, "2100HLG");
+        int csIdx = ui->colorSpace->findData(prevCs);
+        ui->colorSpace->setCurrentIndex(csIdx >= 0 ? csIdx : 0);
+        ui->colorSpace->blockSignals(false);
+    } else {
+        bool isHdr = (ui->dynamicRange->currentData().toString() == "HDR");
+        PopulateColorSpaceCombo(ui->colorSpace, isHdr, ui->colorFormat->currentData().toString());
+    }
+}
+
 
 void OBSBasicSettings::LoadColorFormats()
 {
@@ -2564,6 +2644,7 @@ void OBSBasicSettings::LoadAdvOutputAudioSettings()
 	ui->advOutTrack6Name->setText(name6);
 }
 
+
 void OBSBasicSettings::LoadOutputSettings()
 {
 	loading = true;
@@ -2574,7 +2655,8 @@ void OBSBasicSettings::LoadOutputSettings()
 	const char *advModeStr = config_get_string(main->Config(), "Output", "AdvMode");
 	int advModeIdx = (advModeStr && astrcmpi(advModeStr, "NewAdvanced") == 0) ? 1 : 0;
 	ui->outputMode->setCurrentIndex(advModeIdx);
-	if (QStackedWidget *sw = qobject_cast<QStackedWidget *>(ui->simpleOutputPage->parentWidget())) sw->setCurrentIndex(1);
+	ui->outputModePages->setCurrentIndex(1);
+	ApplyEncodetronAdvModeUi(this, ui.get(), advModeIdx);
 
 	LoadSimpleOutputSettings();
 	LoadAdvOutputStreamingSettings();
@@ -3380,6 +3462,10 @@ void OBSBasicSettings::LoadSettings(bool changedOnly)
 	if (!changedOnly || advancedChanged) {
 		LoadAdvancedSettings();
 	}
+	ApplyEncodetronAdvModeUi(this, ui.get(), ui->outputMode->currentIndex());
+	QTimer::singleShot(0, this, [this]() {
+		ApplyEncodetronAdvModeUi(this, ui.get(), ui->outputMode->currentIndex());
+	});
 }
 
 void OBSBasicSettings::SaveGeneralSettings()
@@ -6436,6 +6522,7 @@ int curBitrate = (cfg && config_has_user_value(cfg, "Encodetron", "MixerRecBitra
                          : 256;
 
 QGroupBox *grp = new QGroupBox("Audio Mixer Channel Solo Recording (● Button)", ui->advOutRecAEncoder->parentWidget());
+grp->setObjectName(QStringLiteral("encodetronMixerRecGroupBox"));
 QFormLayout *fl = new QFormLayout(grp);
 
 QHBoxLayout *modeLay = new QHBoxLayout();

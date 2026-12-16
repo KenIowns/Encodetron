@@ -1,3 +1,5 @@
+bool g_encodetronNewAdvancedMode = false;
+
 #include <QIntValidator>
 #include <QGridLayout>
 #include <QFormLayout>
@@ -572,6 +574,11 @@ static QVariant propertyListToQVariant(obs_property_t *prop, size_t idx)
 static void AddComboItem(QComboBox *combo, obs_property_t *prop, size_t idx)
 {
 	const char *name = obs_property_list_item_name(prop, idx);
+	const char *listPropName = obs_property_name(prop);
+	if (!g_encodetronNewAdvancedMode && listPropName && strcmp(listPropName, "profile") == 0 && name) {
+		if (strcmp(name, "high10") == 0 || strcmp(name, "high422") == 0 || strcmp(name, "high444") == 0)
+			return;
+	}
 	QVariant var = propertyListToQVariant(prop, idx);
 
 	combo->addItem(QT_UTF8(name), var);
@@ -1579,6 +1586,17 @@ void OBSPropertiesView::AddGroup(obs_property_t *prop, QFormLayout *layout)
 
 void OBSPropertiesView::AddProperty(obs_property_t *property, QFormLayout *layout)
 {
+	const char *pName = obs_property_name(property);
+	if (!g_encodetronNewAdvancedMode && pName) {
+		if (strcmp(pName, "cqm_preset") == 0 || strcmp(pName, "cqm_file") == 0 ||
+		    strcmp(pName, "luma_qp_offset") == 0 || strcmp(pName, "chroma_qp_offset") == 0 ||
+		    strcmp(pName, "b_pyramid") == 0 || strcmp(pName, "b_frame_ref") == 0 ||
+		    strcmp(pName, "rc_lookahead") == 0 || strcmp(pName, "sync_lookahead") == 0 ||
+		    strcmp(pName, "aq_mode") == 0 || strcmp(pName, "target_qp") == 0 ||
+		    strcmp(pName, "min_qp") == 0 || strcmp(pName, "max_qp") == 0) {
+			return;
+		}
+	}
 	const char *name = obs_property_name(property);
 	obs_property_type type = obs_property_get_type(property);
 
