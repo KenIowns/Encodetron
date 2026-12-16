@@ -34,7 +34,7 @@ static QVector<EncodetronRoiRegion> LoadStoredRegions()
 	if (!doc.isArray())
 		return out;
 	QJsonArray arr = doc.array();
-	for (const QJsonValue &v : arr) {
+	for (const auto &v : arr) {
 		QJsonObject o = v.toObject();
 		EncodetronRoiRegion r;
 		r.name = o.value("name").toString("Region");
