@@ -1,4 +1,8 @@
 #include <QDateTime>
+#ifdef __APPLE__
+#include <ApplicationServices/ApplicationServices.h>
+extern "C" CFUUIDRef CGDisplayCreateUUIDFromDisplayID(CGDirectDisplayID display);
+#endif
 #if defined(__linux__) && __has_include(<QtWaylandClient/private/qwaylandwindow_p.h>) && __has_include(<QtWaylandClient/private/qwaylandsurface_p.h>)
 #define HAVE_QT_WAYLAND_PRIVATE 1
 #include <QtWaylandClient/private/qwaylandwindow_p.h>
@@ -281,7 +285,6 @@ static bool encodetronIsWindowOnCapturedScreen(OBSBasic *window, const Encodetro
 #endif
 
 #ifdef __APPLE__
-	extern "C" CFUUIDRef CGDisplayCreateUUIDFromDisplayID(CGDirectDisplayID display);
 	// macOS screen_capture stores CGDirectDisplayID ("display") or CFUUID ("display_uuid")
 	CGDirectDisplayID displays[16];
 	uint32_t dispCount = 0;
