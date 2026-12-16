@@ -539,7 +539,7 @@ static bool init_encoder_h264(struct nvenc_data *enc, obs_data_t *settings)
 		config->profileGUID = NV_ENC_H264_PROFILE_HIGH_444_GUID;
 	h264_config->chromaFormatIDC = 3;
 		} else if (astrcmpi(enc->props.profile, "high10") == 0 || astrcmpi(enc->props.profile, "main10") == 0) {
-			config->profileGUID = want_10bit ? NV_ENC_H264_PROFILE_HIGH_10_GUID : NV_ENC_H264_PROFILE_HIGH_GUID;
+			config->profileGUID = want_10bit ? NV_ENC_H264_PROFILE_HIGH_444_GUID : NV_ENC_H264_PROFILE_HIGH_GUID;
 			h264_config->chromaFormatIDC = 1;
 		} else if (astrcmpi(enc->props.profile, "main") == 0) {
 			config->profileGUID = NV_ENC_H264_PROFILE_MAIN_GUID;

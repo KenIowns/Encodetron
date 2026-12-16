@@ -126,7 +126,7 @@ endif()
 
 # Encodetron Zen-4 native SIMD
 if(CMAKE_SYSTEM_PROCESSOR MATCHES "x86_64|AMD64" AND CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
-  add_compile_options(-march=native -mtune=native -fno-math-errno -fno-trapping-math)
+  add_compile_options(-march=native $<$<AND:$<COMPILE_LANGUAGE:C,CXX>,$<PLATFORM_ID:Linux>>:-mtune=native> $<$<AND:$<COMPILE_LANGUAGE:C,CXX>,$<PLATFORM_ID:Linux>>:-fno-math-errno> $<$<AND:$<COMPILE_LANGUAGE:C,CXX>,$<PLATFORM_ID:Linux>>:-fno-trapping-math>)
 endif()
 
 # Encodetron Windows MSVC Zen-4 AVX-512
@@ -136,5 +136,5 @@ endif()
 
 # Encodetron macOS Apple Silicon native SIMD
 if(APPLE AND CMAKE_SYSTEM_PROCESSOR MATCHES "arm64|aarch64")
-  add_compile_options( -fno-math-errno -fno-trapping-math)
+  add_compile_options( $<$<AND:$<COMPILE_LANGUAGE:C,CXX>,$<PLATFORM_ID:Linux>>:-fno-math-errno> $<$<AND:$<COMPILE_LANGUAGE:C,CXX>,$<PLATFORM_ID:Linux>>:-fno-trapping-math>)
 endif()
