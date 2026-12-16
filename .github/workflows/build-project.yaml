@@ -353,7 +353,7 @@ jobs:
           bundle: obs-studio-flatpak-${{ needs.check-event.outputs.commitHash }}.flatpak
           manifest-path: ${{ github.workspace }}/build-aux/com.obsproject.Studio.json
           cache: false
-          restore-cache: ${{ fromJSON(steps.setup.outputs.cacheHit) }}
+          restore-cache: false
           cache-key: ${{ steps.setup.outputs.cacheKey }}
           mirror-screenshots-url: https://dl.flathub.org/media
 
