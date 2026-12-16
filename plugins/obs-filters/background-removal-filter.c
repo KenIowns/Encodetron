@@ -151,7 +151,7 @@ static void init_ort_runtime(struct bg_removal_data *d)
 	char *mod_ort = obs_module_file("onnxruntime.dll");
 	const char *libs[] = {bin_ort, mod_ort, "onnxruntime.dll", NULL};
 #elif defined(__APPLE__)
-	const char *libs[4] = {"@executable_path/../Frameworks/libonnxruntime.dylib", "libonnxruntime.dylib", "/opt/homebrew/lib/libonnxruntime.dylib", "/usr/local/lib/libonnxruntime.dylib", NULL};
+	const char *libs[] = {"@executable_path/../Frameworks/libonnxruntime.dylib", "libonnxruntime.dylib", "/opt/homebrew/lib/libonnxruntime.dylib", "/usr/local/lib/libonnxruntime.dylib", NULL};
 #else
 	const char *libs[4] = {"libonnxruntime.so", "/opt/encodetron/lib/libonnxruntime.so", "/usr/lib/libonnxruntime.so", NULL};
 #endif
