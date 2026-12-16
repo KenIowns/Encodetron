@@ -8,7 +8,7 @@ on:
       - master
       - 'release/**'
     tags:
-      - 'v*'
+      - 'disabled-*'
 permissions:
   contents: write
 jobs:
