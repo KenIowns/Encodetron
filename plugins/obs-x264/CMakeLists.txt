@@ -13,11 +13,9 @@ if(UNIX)
     "--disable-cli"
   )
 
-  if(APPLE)
-    find_program(NASM_EXECUTABLE nasm)
-    if(NOT NASM_EXECUTABLE)
-      list(APPEND X264_CONFIGURE_ARGS "--disable-asm")
-    endif()
+  find_program(NASM_EXECUTABLE nasm)
+  if(NOT NASM_EXECUTABLE)
+    list(APPEND X264_CONFIGURE_ARGS "--disable-asm")
   endif()
 
   ExternalProject_Add(custom_x264

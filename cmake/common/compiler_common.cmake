@@ -136,5 +136,5 @@ endif()
 
 # Encodetron macOS Apple Silicon native SIMD
 if(APPLE AND CMAKE_SYSTEM_PROCESSOR MATCHES "arm64|aarch64")
-  add_compile_options(-mcpu=native -fno-math-errno -fno-trapping-math)
+  add_compile_options( -fno-math-errno -fno-trapping-math)
 endif()
