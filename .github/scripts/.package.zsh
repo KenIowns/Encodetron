@@ -197,9 +197,12 @@ package() {
       mkdir -p build_macos/dSYMs
       pushd build_macos/dSYMs
       rm -rf -- *.dSYM(N)
-      cp -pR ${PWD:h}/**/*.dSYM .
-      XZ_OPT=-T0 tar -cvJf ${output_name}-dSYMs.tar.xz -- *
-      mv ${output_name}-dSYMs.tar.xz ${PWD:h}
+      local -a dsyms=(${PWD:h}/**/*.dSYM(N))
+      if (( #dsyms )) {
+        cp -pR ${dsyms} .
+        XZ_OPT=-T0 tar -cvJf ${output_name}-dSYMs.tar.xz -- *
+        mv ${output_name}-dSYMs.tar.xz ${PWD:h}
+      }
       popd
     }
 
