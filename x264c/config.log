@@ -1,0 +1,136 @@
+checking for -Werror=unknown-warning-option... no
+Failed commandline was:
+--------------------------------------------------
+gcc conftest.c  -Wall -I. -I$(SRCPATH)   -Werror=unknown-warning-option   -o conftest
+cc1: error: ‘-Werror=unknown-warning-option’: no option ‘-Wunknown-warning-option’
+--------------------------------------------------
+Failed program was:
+--------------------------------------------------
+int main (void) {  return 0; }
+--------------------------------------------------
+checking for -Werror=unknown-attributes... no
+Failed commandline was:
+--------------------------------------------------
+gcc conftest.c  -Wall -I. -I$(SRCPATH)   -Werror=unknown-attributes   -o conftest
+cc1: error: ‘-Werror=unknown-attributes’: no option ‘-Wunknown-attributes’; did you mean ‘-Wno-attributes’?
+--------------------------------------------------
+Failed program was:
+--------------------------------------------------
+int main (void) {  return 0; }
+--------------------------------------------------
+checking for -Werror=attributes... yes
+checking for -Werror=ignored-attributes... yes
+checking for -Werror=implicit-function-declaration... yes
+x264 configure script
+Command line options: "--prefix=/usr" "--enable-shared" "--enable-pic" "--chroma-format=all"
+
+checking whether gcc works... yes
+checking whether gcc supports for( int i = 0; i < 9; i++ ); with -std=gnu99... yes
+checking whether gcc supports __attribute__((force_align_arg_pointer))... yes
+checking for -mpreferred-stack-boundary=6... yes
+checking whether nasm supports vmovdqa32 [eax]{k1}{z}, zmm0... yes
+checking whether gcc supports __asm__("pabsw %xmm0, %xmm0");... yes
+checking for pthread_create(0,0,0,0); in pthread.h... yes
+checking for cpu_set_t p_aff; return CPU_COUNT(&p_aff); in sched.h... yes
+checking whether gcc supports int *val; __sync_fetch_and_add(&val, 1);... yes
+checking for volatile float x = 2; return log2f(x); in math.h... yes
+checking for strtok_r(0, 0, 0); in string.h... yes
+checking for clock_gettime(CLOCK_MONOTONIC, 0); in time.h... yes
+checking for getauxval(AT_HWCAP); in sys/auxv.h... yes
+checking for unsigned long auxv = 0; elf_aux_info(AT_HWCAP, &auxv, sizeof(auxv)); in sys/auxv.h... no
+Failed commandline was:
+--------------------------------------------------
+gcc conftest.c -m64  -Wall -I. -I$(SRCPATH) -std=gnu99 -D_GNU_SOURCE -mpreferred-stack-boundary=6   -Werror=attributes -Werror=ignored-attributes -Werror=implicit-function-declaration   -m64  -lm -lpthread -o conftest
+conftest.c: In function ‘main’:
+conftest.c:2:43: error: implicit declaration of function ‘elf_aux_info’ [-Wimplicit-function-declaration]
+    2 | int main (void) { unsigned long auxv = 0; elf_aux_info(AT_HWCAP, &auxv, sizeof(auxv)); return 0; }
+      |                                           ^~~~~~~~~~~~
+--------------------------------------------------
+Failed program was:
+--------------------------------------------------
+#include <sys/auxv.h>
+int main (void) { unsigned long auxv = 0; elf_aux_info(AT_HWCAP, &auxv, sizeof(auxv)); return 0; }
+--------------------------------------------------
+checking for sysconf(0); in unistd.h... yes
+checking whether defined(MAP_PRIVATE) is true... yes
+checking for MADV_HUGEPAGE; in sys/mman.h... yes
+checking for packages: libswscale libavutil... yes
+checking for sws_init_context(0,0,0); in libswscale/swscale.h... yes
+checking for AVComponentDescriptor x; x.depth = 8; in libavutil/pixdesc.h... yes
+checking for packages: libavformat libavcodec libavutil... yes
+checking for av_demuxer_iterate(0); in libavformat/avformat.h... yes
+checking for avcodec_send_packet(0,0); in libavcodec/avcodec.h... yes
+checking for packages: ffms2... no
+Failed commandline was:
+--------------------------------------------------
+pkg-config --exists ffms2
+--------------------------------------------------
+checking for FFMS_DestroyVideoSource(0); in ffms.h... no
+Failed commandline was:
+--------------------------------------------------
+gcc conftest.c -m64  -Wall -I. -I$(SRCPATH) -std=gnu99 -D_GNU_SOURCE -mpreferred-stack-boundary=6   -Werror=attributes -Werror=ignored-attributes -Werror=implicit-function-declaration  -lffms2  -m64  -lm -lpthread -o conftest
+conftest.c:1:10: fatal error: ffms.h: No such file or directory
+    1 | #include <ffms.h>
+      |          ^~~~~~~~
+compilation terminated.
+--------------------------------------------------
+Failed program was:
+--------------------------------------------------
+#include <ffms.h>
+int main (void) { FFMS_DestroyVideoSource(0); return 0; }
+--------------------------------------------------
+checking for FFMS_DestroyVideoSource(0); in ffms.h... no
+Failed commandline was:
+--------------------------------------------------
+gcc conftest.c -m64  -Wall -I. -I$(SRCPATH) -std=gnu99 -D_GNU_SOURCE -mpreferred-stack-boundary=6   -Werror=attributes -Werror=ignored-attributes -Werror=implicit-function-declaration  -lffms2 -lstdc++  -lavformat -lavcodec -lavutil  -m64  -lm -lpthread -o conftest
+conftest.c:1:10: fatal error: ffms.h: No such file or directory
+    1 | #include <ffms.h>
+      |          ^~~~~~~~
+compilation terminated.
+--------------------------------------------------
+Failed program was:
+--------------------------------------------------
+#include <ffms.h>
+int main (void) { FFMS_DestroyVideoSource(0); return 0; }
+--------------------------------------------------
+checking for packages: liblsmash... yes
+checking for lsmash_destroy_root(0); in lsmash.h... yes
+checking whether LSMASH_VERSION_MAJOR > 1 || (LSMASH_VERSION_MAJOR == 1 && LSMASH_VERSION_MINOR >= 5) is true... yes
+checking for uint32_t test_vec __attribute__ ((vector_size (16))) = {0,1,2,3}; in stdint.h... yes
+checking for stdio.h... yes
+checking for -fno-tree-vectorize... yes
+checking for fseeko(stdin,0,0); in stdio.h... yes
+checking for -Wshadow... yes
+checking for -Wmaybe-uninitialized... yes
+checking for -fvisibility=hidden... yes
+checking for packages: bash-completion... no
+Failed commandline was:
+--------------------------------------------------
+pkg-config --exists bash-completion
+--------------------------------------------------
+
+platform:       X86_64
+byte order:     little-endian
+system:         LINUX
+cli:            yes
+libx264:        internal
+shared:         yes
+static:         no
+bashcompletion: no
+asm:            yes
+interlaced:     yes
+avs:            yes
+lavf:           yes
+ffms:           no
+mp4:            lsmash
+gpl:            yes
+thread:         posix
+opencl:         yes
+filters:        resize crop select_every
+lto:            no
+debug:          no
+gprof:          no
+strip:          no
+PIC:            yes
+bit depth:      all
+chroma format:  all
