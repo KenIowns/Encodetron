@@ -1,3 +1,6 @@
+#ifdef __clang__
+#pragma clang diagnostic ignored "-Wunreachable-code"
+#endif
 #include <QColorDialog>
 #pragma warning(disable : 4068 4996)
 #include <QPointer>
