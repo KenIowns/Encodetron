@@ -33,7 +33,8 @@ static QVector<EncodetronRoiRegion> LoadStoredRegions()
 	QJsonDocument doc = QJsonDocument::fromJson(f.readAll());
 	if (!doc.isArray())
 		return out;
-	for (const QJsonValue &v : doc.array()) {
+	QJsonArray arr = doc.array();
+	for (const QJsonValue &v : arr) {
 		QJsonObject o = v.toObject();
 		EncodetronRoiRegion r;
 		r.name = o.value("name").toString("Region");
