@@ -5,6 +5,7 @@ on:
     paths-ignore:
       - '**.md'
     branches:
+      - main
       - master
       - 'release/**'
     tags:
@@ -24,7 +25,7 @@ jobs:
     uses: ./.github/workflows/build-project.yaml
     secrets: inherit
     permissions:
-      contents: read
+      contents: write
 
   compatibility-validation:
     name: Validate Compatibility 🕵️
