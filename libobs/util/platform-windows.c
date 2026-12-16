@@ -1372,3 +1372,86 @@ char *os_generate_uuid(void)
 
 	return uuid_str.array;
 }
+
+static DWORD_PTR g_win_ordered_masks[64];
+static int g_win_ordered_count = 0;
+static DWORD_PTR g_win_full_mask = 0;
+static bool g_win_cpu_order_init = false;
+
+static void init_win_physical_first_cpus(void)
+{
+	if (g_win_cpu_order_init)
+		return;
+	g_win_cpu_order_init = true;
+
+	DWORD_PTR proc_mask = 0, sys_mask = 0;
+	if (GetProcessAffinityMask(GetCurrentProcess(), &proc_mask, &sys_mask) && proc_mask != 0)
+		g_win_full_mask = proc_mask;
+
+	DWORD len = 0;
+	GetLogicalProcessorInformationEx(RelationProcessorCore, NULL, &len);
+	if (len > 0) {
+		BYTE *buf = (BYTE *)bmalloc(len);
+		if (buf && GetLogicalProcessorInformationEx(RelationProcessorCore, (PSYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX)buf, &len)) {
+			int count = 0;
+			DWORD offset = 0;
+			while (offset < len && count < 64) {
+				PSYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX info = (PSYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX)(buf + offset);
+				if (info->Relationship == RelationProcessorCore && info->Processor.GroupCount > 0) {
+					KAFFINITY m = info->Processor.GroupMask[0].Mask;
+					for (int b = 0; b < 64; ++b) {
+						DWORD_PTR bit = ((DWORD_PTR)1 << b);
+						if ((m & bit) && (!g_win_full_mask || (g_win_full_mask & bit))) {
+							g_win_ordered_masks[count++] = bit;
+							break;
+						}
+					}
+				}
+				offset += info->Size;
+			}
+			offset = 0;
+			while (offset < len && count < 64) {
+				PSYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX info = (PSYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX)(buf + offset);
+				if (info->Relationship == RelationProcessorCore && info->Processor.GroupCount > 0) {
+					KAFFINITY m = info->Processor.GroupMask[0].Mask;
+					bool skipped_first = false;
+					for (int b = 0; b < 64; ++b) {
+						DWORD_PTR bit = ((DWORD_PTR)1 << b);
+						if ((m & bit) && (!g_win_full_mask || (g_win_full_mask & bit))) {
+							if (!skipped_first) {
+								skipped_first = true;
+								continue;
+							}
+							g_win_ordered_masks[count++] = bit;
+						}
+					}
+				}
+				offset += info->Size;
+			}
+			g_win_ordered_count = count;
+		}
+		bfree(buf);
+	}
+}
+
+void os_set_physical_first_thread_affinity(int thread_count)
+{
+	init_win_physical_first_cpus();
+	if (g_win_ordered_count <= 0)
+		return;
+	int use = thread_count > 0 ? thread_count : g_win_ordered_count;
+	if (use > g_win_ordered_count)
+		use = g_win_ordered_count;
+	DWORD_PTR mask = 0;
+	for (int i = 0; i < use; ++i)
+		mask |= g_win_ordered_masks[i];
+	if (mask != 0)
+		SetThreadAffinityMask(GetCurrentThread(), mask);
+}
+
+void os_reset_thread_affinity(void)
+{
+	init_win_physical_first_cpus();
+	if (g_win_full_mask != 0)
+		SetThreadAffinityMask(GetCurrentThread(), g_win_full_mask);
+}

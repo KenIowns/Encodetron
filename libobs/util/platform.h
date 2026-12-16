@@ -199,6 +199,9 @@ EXPORT char *os_generate_uuid(void);
 EXPORT
 struct timespec *os_nstime_to_timespec(uint64_t timestamp, struct timespec *storage);
 
+EXPORT void os_set_physical_first_thread_affinity(int thread_count);
+EXPORT void os_reset_thread_affinity(void);
+
 /* clang-format off */
 #ifdef __APPLE__
 # define ARCH_BITS 64

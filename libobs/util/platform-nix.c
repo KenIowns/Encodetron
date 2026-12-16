@@ -1,3 +1,6 @@
+#ifndef _GNU_SOURCE
+#define _GNU_SOURCE
+#endif
 /*
  * Copyright (c) 2023 Lain Bailey <lain@obsproject.com>
  *
@@ -1106,3 +1109,91 @@ char *os_generate_uuid(void)
 	uuid_unparse_lower(uuid, out);
 	return out;
 }
+
+#ifdef __linux__
+#include <sched.h>
+#include <pthread.h>
+
+static int g_ordered_cpus[CPU_SETSIZE];
+static int g_ordered_cpu_count = 0;
+static cpu_set_t g_full_cpu_set;
+static bool g_cpu_order_init = false;
+
+static void init_linux_physical_first_cpus(void)
+{
+	if (g_cpu_order_init)
+		return;
+	g_cpu_order_init = true;
+	CPU_ZERO(&g_full_cpu_set);
+	if (pthread_getaffinity_np(pthread_self(), sizeof(cpu_set_t), &g_full_cpu_set) != 0) {
+		int n = os_get_logical_cores();
+		if (n > CPU_SETSIZE)
+			n = CPU_SETSIZE;
+		for (int i = 0; i < n; ++i)
+			CPU_SET(i, &g_full_cpu_set);
+	}
+
+	bool seen_primary[CPU_SETSIZE] = {false};
+	bool added[CPU_SETSIZE] = {false};
+	int count = 0;
+
+	for (int cpu = 0; cpu < CPU_SETSIZE; ++cpu) {
+		if (!CPU_ISSET(cpu, &g_full_cpu_set))
+			continue;
+		char path[128];
+		snprintf(path, sizeof(path), "/sys/devices/system/cpu/cpu%d/topology/thread_siblings_list", cpu);
+		FILE *f = fopen(path, "r");
+		int primary = cpu;
+		if (f) {
+			int first = -1;
+			if (fscanf(f, "%d", &first) == 1 && first >= 0 && first < CPU_SETSIZE)
+				primary = first;
+			fclose(f);
+		}
+		if (!seen_primary[primary] && CPU_ISSET(primary, &g_full_cpu_set)) {
+			seen_primary[primary] = true;
+			added[primary] = true;
+			g_ordered_cpus[count++] = primary;
+		}
+	}
+
+	for (int cpu = 0; cpu < CPU_SETSIZE; ++cpu) {
+		if (CPU_ISSET(cpu, &g_full_cpu_set) && !added[cpu]) {
+			added[cpu] = true;
+			g_ordered_cpus[count++] = cpu;
+		}
+	}
+	g_ordered_cpu_count = count;
+}
+
+void os_set_physical_first_thread_affinity(int thread_count)
+{
+	init_linux_physical_first_cpus();
+	if (g_ordered_cpu_count <= 0)
+		return;
+	int use = thread_count > 0 ? thread_count : g_ordered_cpu_count;
+	if (use > g_ordered_cpu_count)
+		use = g_ordered_cpu_count;
+	cpu_set_t mask;
+	CPU_ZERO(&mask);
+	for (int i = 0; i < use; ++i)
+		CPU_SET(g_ordered_cpus[i], &mask);
+	pthread_setaffinity_np(pthread_self(), sizeof(cpu_set_t), &mask);
+}
+
+void os_reset_thread_affinity(void)
+{
+	init_linux_physical_first_cpus();
+	if (g_ordered_cpu_count > 0)
+		pthread_setaffinity_np(pthread_self(), sizeof(cpu_set_t), &g_full_cpu_set);
+}
+#else
+void os_set_physical_first_thread_affinity(int thread_count)
+{
+	UNUSED_PARAMETER(thread_count);
+}
+
+void os_reset_thread_affinity(void)
+{
+}
+#endif
