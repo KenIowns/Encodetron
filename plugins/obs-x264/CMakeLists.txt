@@ -18,6 +18,14 @@ if(UNIX)
     list(APPEND X264_CONFIGURE_ARGS "--disable-asm")
   endif()
 
+  if(APPLE AND CMAKE_OSX_ARCHITECTURES STREQUAL "x86_64")
+    list(APPEND X264_CONFIGURE_ARGS
+      "--host=x86_64-apple-darwin"
+      "--extra-cflags=-arch x86_64"
+      "--extra-ldflags=-arch x86_64"
+    )
+  endif()
+
   ExternalProject_Add(custom_x264
     SOURCE_DIR "${CUSTOM_X264_SRC}"
     CONFIGURE_COMMAND "${CUSTOM_X264_SRC}/configure" ${X264_CONFIGURE_ARGS}
