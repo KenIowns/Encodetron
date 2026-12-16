@@ -1,2 +1,1 @@
-#!/usr/bin/env zsh
-exec "$(dirname "$0")/.package.zsh" "$@"
+.package.zsh
