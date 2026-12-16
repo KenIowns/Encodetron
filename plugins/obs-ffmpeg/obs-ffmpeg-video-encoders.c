@@ -1,3 +1,4 @@
+#include <util/platform.h>
 #include "obs-ffmpeg-video-encoders.h"
 #include <libavutil/mastering_display_metadata.h>
 
@@ -20,7 +21,28 @@ bool ffmpeg_video_encoder_init_codec(struct ffmpeg_video_encoder *enc)
 			enc->context->rc_buffer_size = (int)(enc->context->rc_max_rate > 0 ? enc->context->rc_max_rate : enc->context->bit_rate);
 		}
 	}
+	bool applied_aff = false;
+	if (enc->context && enc->avcodec) {
+		const char *cname = enc->avcodec->name ? enc->avcodec->name : "";
+		bool isHw = (enc->avcodec->capabilities & AV_CODEC_CAP_HARDWARE) != 0 ||
+			    strstr(cname, "nvenc") || strstr(cname, "vaapi") || strstr(cname, "qsv") ||
+			    strstr(cname, "amf") || strstr(cname, "videotoolbox") || strstr(cname, "vulkan") ||
+			    strstr(cname, "v4l2m2m") || strstr(cname, "rkmpp") || strstr(cname, "mediacodec");
+		if (!isHw) {
+			int phys = os_get_physical_cores();
+			int logi = os_get_logical_cores();
+			if (enc->context->thread_count == 0) {
+				enc->context->thread_count = (enc->context->width > 1920 || enc->context->height > 1080) ? logi : phys;
+				if (enc->context->thread_count < 2)
+					enc->context->thread_count = 2;
+			}
+			os_set_physical_first_thread_affinity(enc->context->thread_count);
+			applied_aff = true;
+		}
+	}
 	int ret = avcodec_open2(enc->context, enc->avcodec, NULL);
+	if (applied_aff)
+		os_reset_thread_affinity();
 	if (ret < 0) {
 		if (!obs_encoder_get_last_error(enc->encoder)) {
 			if (enc->on_init_error) {
