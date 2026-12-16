@@ -432,8 +432,11 @@ void OBSPropertiesView::AddPath(obs_property_t *prop, QFormLayout *layout, QLabe
 		const char *expPropName = (strcmp(name, "cqm_file") == 0) ? "cqm_export_path" : "hevc_export_path";
 		connect(saveBtn, &QPushButton::clicked, this, [this, expPropName]() {
 			obs_property_t *expProp = obs_properties_get(properties, expPropName);
-			if (!expProp) return;
-			QString out = SaveFile(this, QStringLiteral("Save Matrix (.cfg)"), QString(), QStringLiteral("CQM Files (*.cfg);;All Files (*.*)"));
+			if (!expProp) {
+				return;
+			}
+			QString out = SaveFile(this, QStringLiteral("Save Matrix (.cfg)"), QString(),
+					       QStringLiteral("CQM Files (*.cfg);;All Files (*.*)"));
 			if (!out.isEmpty()) {
 				obs_data_set_string(settings, expPropName, QT_TO_UTF8(out));
 				obs_property_modified(expProp, settings);
@@ -576,8 +579,9 @@ static void AddComboItem(QComboBox *combo, obs_property_t *prop, size_t idx)
 	const char *name = obs_property_list_item_name(prop, idx);
 	const char *listPropName = obs_property_name(prop);
 	if (!g_encodetronNewAdvancedMode && listPropName && strcmp(listPropName, "profile") == 0 && name) {
-		if (strcmp(name, "high10") == 0 || strcmp(name, "high422") == 0 || strcmp(name, "high444") == 0)
+		if (strcmp(name, "high10") == 0 || strcmp(name, "high422") == 0 || strcmp(name, "high444") == 0) {
 			return;
+		}
 	}
 	QVariant var = propertyListToQVariant(prop, idx);
 
@@ -1563,8 +1567,9 @@ void OBSPropertiesView::AddGroup(obs_property_t *prop, QFormLayout *layout)
 			}
 		}
 		while (QLayoutItem *rem = subLayout->takeAt(0)) {
-			if (rem->widget())
+			if (rem->widget()) {
 				delete rem->widget();
+			}
 			delete rem;
 		}
 		delete subLayout;
@@ -1592,8 +1597,8 @@ void OBSPropertiesView::AddProperty(obs_property_t *property, QFormLayout *layou
 		    strcmp(pName, "luma_qp_offset") == 0 || strcmp(pName, "chroma_qp_offset") == 0 ||
 		    strcmp(pName, "b_pyramid") == 0 || strcmp(pName, "b_frame_ref") == 0 ||
 		    strcmp(pName, "rc_lookahead") == 0 || strcmp(pName, "sync_lookahead") == 0 ||
-		    strcmp(pName, "aq_mode") == 0 || strcmp(pName, "target_qp") == 0 ||
-		    strcmp(pName, "min_qp") == 0 || strcmp(pName, "max_qp") == 0) {
+		    strcmp(pName, "aq_mode") == 0 || strcmp(pName, "target_qp") == 0 || strcmp(pName, "min_qp") == 0 ||
+		    strcmp(pName, "max_qp") == 0) {
 			return;
 		}
 	}
@@ -2013,20 +2018,24 @@ bool WidgetInfo::FontChanged(const char *setting)
 #endif
 
 	QFont initial;
-	if (font_obj)
+	if (font_obj) {
 		MakeQFont(font_obj, initial);
+	}
 	QFontDialog dlg(initial, view);
 	dlg.setWindowTitle(tr("Basic.PropertiesWindow.SelectFont.WindowTitle"));
 	dlg.setOptions(options);
-	for (QSpinBox *sb : dlg.findChildren<QSpinBox *>())
+	for (QSpinBox *sb : dlg.findChildren<QSpinBox *>()) {
 		sb->setRange(1, 8192);
+	}
 	for (QLineEdit *le : dlg.findChildren<QLineEdit *>()) {
-		if (auto *iv = qobject_cast<QIntValidator *>(const_cast<QValidator *>(le->validator())))
+		if (auto *iv = qobject_cast<QIntValidator *>(const_cast<QValidator *>(le->validator()))) {
 			iv->setRange(1, 8192);
+		}
 	}
 	success = (dlg.exec() == QDialog::Accepted);
-	if (success)
+	if (success) {
 		font = dlg.selectedFont();
+	}
 
 	if (!success) {
 		return false;

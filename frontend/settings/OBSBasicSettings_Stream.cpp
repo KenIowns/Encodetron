@@ -179,8 +179,9 @@ void OBSBasicSettings::InitStreamPage()
 		static constexpr std::array<int, 7> defaultAudioBitrates = {160, 128, 96, 64, 64, 64, 64};
 		for (size_t i = 0; i < 7; i++) {
 			int idx = multitrackAudioBitrate.at(i)->findData(defaultAudioBitrates.at(i));
-			if (idx >= 0)
+			if (idx >= 0) {
 				multitrackAudioBitrate.at(i)->setCurrentIndex(idx);
+			}
 			multitrackTrackBackend.at(i)->setCurrentIndex(0);
 		}
 		Stream1Changed();
@@ -264,8 +265,9 @@ void OBSBasicSettings::LoadStream1Settings()
 	for (size_t i = 0; i < 7; i++) {
 		std::string key = "MultitrackAudioBitrate" + std::to_string(i);
 		int val = (int)config_get_int(main->Config(), "Stream1", key.c_str());
-		if (val < 8 || val > 320 || (val % 8) != 0)
+		if (val < 8 || val > 320 || (val % 8) != 0) {
 			val = defaultAudioBitrates.at(i);
+		}
 		int idx = multitrackAudioBitrate.at(i)->findData(val);
 		multitrackAudioBitrate.at(i)->setCurrentIndex(idx >= 0 ? idx : 0);
 		std::string bKey = "MultitrackTrackBackend" + std::to_string(i);
@@ -297,7 +299,7 @@ void OBSBasicSettings::LoadStream1Settings()
 		ui->multitrackVideoConfigOverride->setPlainText(
 			DeserializeConfigText(
 				config_get_string(main->Config(), "Stream1", "MultitrackVideoConfigOverride"))
-			.c_str());
+				.c_str());
 	}
 
 	ui->multitrackVideoAdditionalCanvas->clear();
@@ -368,7 +370,6 @@ void OBSBasicSettings::LoadStream1Settings()
 
 	QMetaObject::invokeMethod(this, &OBSBasicSettings::UpdateResFPSLimits, Qt::QueuedConnection);
 }
-
 
 #define SRT_PROTOCOL "srt"
 #define RIST_PROTOCOL "rist"
@@ -476,7 +477,7 @@ void OBSBasicSettings::SaveStream1Settings()
 		OBSDataAutoRelease settings = obs_data_create();
 		obs_data_set_string(settings, "service", QT_TO_UTF8(ui->service->currentText()));
 		OBSServiceAutoRelease temp_service =
-		obs_service_create_private("rtmp_common", "auto config query service", settings);
+			obs_service_create_private("rtmp_common", "auto config query service", settings);
 		settings = obs_service_get_settings(temp_service);
 		auto available = obs_data_has_user_value(settings, "multitrack_video_configuration_url");
 
@@ -513,15 +514,15 @@ void OBSBasicSettings::SaveStream1Settings()
 			       multitrackAudioBitrate.at(i)->currentData().toInt());
 		std::string bKey = "MultitrackTrackBackend" + std::to_string(i);
 		config_set_string(main->Config(), "Stream1", bKey.c_str(),
-		                  QT_TO_UTF8(multitrackTrackBackend.at(i)->currentData().toString()));
+				  QT_TO_UTF8(multitrackTrackBackend.at(i)->currentData().toString()));
 	}
 
 	if (oldMultitrackVideoSetting != ui->enableMultitrackVideo->isChecked() ||
-		oldWHIPSimulcastTotalLayers != ui->whipSimulcastTotalLayers->value()) {
+	    oldWHIPSimulcastTotalLayers != ui->whipSimulcastTotalLayers->value()) {
 		main->ResetOutputs();
-		}
+	}
 
-		SwapMultiTrack(QT_TO_UTF8(protocol));
+	SwapMultiTrack(QT_TO_UTF8(protocol));
 }
 
 void OBSBasicSettings::UpdateMoreInfoLink()
@@ -1863,14 +1864,13 @@ void OBSBasicSettings::ResetEncoders(bool streamOnly)
 				continue;
 			}
 
-			if (isNewAdv) {
-				if (service_supports_codec(vcodecs, codec) || (codec && (strcmp(codec, "h264") == 0 || strcmp(codec, "hevc") == 0 || strcmp(codec, "av1") == 0 || strcmp(codec, "vvc") == 0 || strcmp(codec, "h266") == 0))) {
-					ui->advOutEncoder->addItem(qName, qType);
-				}
-			} else {
-				if (service_supports_codec(vcodecs, codec)) {
-					ui->advOutEncoder->addItem(qName, qType);
-				}
+			bool codecAllowed = service_supports_codec(vcodecs, codec) ||
+					    (isNewAdv && codec &&
+					     (strcmp(codec, "h264") == 0 || strcmp(codec, "hevc") == 0 ||
+					      strcmp(codec, "av1") == 0 || strcmp(codec, "vvc") == 0 ||
+					      strcmp(codec, "h266") == 0));
+			if (codecAllowed) {
+				ui->advOutEncoder->addItem(qName, qType);
 			}
 			if (!streamOnly) {
 				ui->advOutRecEncoder->addItem(qName, qType);

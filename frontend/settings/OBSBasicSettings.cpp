@@ -68,30 +68,35 @@ static bool HasGpuVendor(const char *hexVendor)
 	for (const QString &entry : dri.entryList(QStringList() << "card*", QDir::Dirs)) {
 		QFile f("/sys/class/drm/" + entry + "/device/vendor");
 		if (f.open(QIODevice::ReadOnly)) {
-			if (f.readAll().trimmed().toLower() == QString::fromLatin1(hexVendor).toLower())
+			if (f.readAll().trimmed().toLower() == QString::fromLatin1(hexVendor).toLower()) {
 				return true;
+			}
 		}
 	}
 	return false;
 #elif defined(_WIN32)
 	bool ok = false;
 	uint32_t targetId = QString::fromLatin1(hexVendor).toUInt(&ok, 16);
-	if (!ok)
+	if (!ok) {
 		return false;
+	}
 	IDXGIFactory1 *factory = nullptr;
-	if (FAILED(CreateDXGIFactory1(__uuidof(IDXGIFactory1), (void **)&factory)) || !factory)
+	if (FAILED(CreateDXGIFactory1(__uuidof(IDXGIFactory1), (void **)&factory)) || !factory) {
 		return false;
+	}
 	bool found = false;
 	IDXGIAdapter1 *adapter = nullptr;
 	for (UINT i = 0; factory->EnumAdapters1(i, &adapter) != DXGI_ERROR_NOT_FOUND; ++i) {
 		DXGI_ADAPTER_DESC1 desc = {};
 		if (SUCCEEDED(adapter->GetDesc1(&desc))) {
-			if ((desc.Flags & DXGI_ADAPTER_FLAG_SOFTWARE) == 0 && desc.VendorId == targetId)
+			if ((desc.Flags & DXGI_ADAPTER_FLAG_SOFTWARE) == 0 && desc.VendorId == targetId) {
 				found = true;
+			}
 		}
 		adapter->Release();
-		if (found)
+		if (found) {
 			break;
+		}
 	}
 	factory->Release();
 	return found;
@@ -103,82 +108,95 @@ static bool HasGpuVendor(const char *hexVendor)
 
 static bool IsGpuEncoderCompatibleForOldAdvanced(const QString &encId)
 {
-    if (encId.isEmpty())
-        return true;
-    QString low = encId.toLower();
-    if (low.contains("vvc") || low.contains("h266"))
-        return false;
-    if (!low.contains("nvenc") && !low.contains("vaapi") && !low.contains("amf") && !low.contains("vulkan") &&
-        !low.contains("qsv") && !low.contains("videotoolbox") && !low.contains("v4l2m2m") &&
-        !low.contains("rkmpp") && !low.contains("mediacodec"))
-        return true;
+	if (encId.isEmpty()) {
+		return true;
+	}
+	QString low = encId.toLower();
+	if (low.contains("vvc") || low.contains("h266")) {
+		return false;
+	}
+	if (!low.contains("nvenc") && !low.contains("vaapi") && !low.contains("amf") && !low.contains("vulkan") &&
+	    !low.contains("qsv") && !low.contains("videotoolbox") && !low.contains("v4l2m2m") &&
+	    !low.contains("rkmpp") && !low.contains("mediacodec")) {
+		return true;
+	}
 #ifdef __linux__
-    if (low.contains("nvenc"))
-        return HasGpuVendor("0x10de");
-    if (low.contains("qsv"))
-        return HasGpuVendor("0x8086");
-    if (low.contains("amf"))
-        return false;
-    if (low.contains("vaapi"))
-        return (HasGpuVendor("0x1002") || HasGpuVendor("0x8086"));
-    if (low.contains("vulkan")) {
-        obs_data_t *tmp = obs_data_create();
-        obs_encoder_t *e = obs_video_encoder_create(encId.toUtf8().constData(), "vlk_probe_old", tmp, nullptr);
-        obs_data_release(tmp);
-        if (e) {
-            obs_encoder_release(e);
-            return true;
-        }
-    }
-    return false;
+	if (low.contains("nvenc")) {
+		return HasGpuVendor("0x10de");
+	}
+	if (low.contains("qsv")) {
+		return HasGpuVendor("0x8086");
+	}
+	if (low.contains("amf")) {
+		return false;
+	}
+	if (low.contains("vaapi")) {
+		return (HasGpuVendor("0x1002") || HasGpuVendor("0x8086"));
+	}
+	if (low.contains("vulkan")) {
+		obs_data_t *tmp = obs_data_create();
+		obs_encoder_t *e = obs_video_encoder_create(encId.toUtf8().constData(), "vlk_probe_old", tmp, nullptr);
+		obs_data_release(tmp);
+		if (e) {
+			obs_encoder_release(e);
+			return true;
+		}
+	}
+	return false;
 #elif defined(_WIN32)
-    obs_data_t *pd = obs_get_private_data();
-    bool ok = false;
-    if (low.contains("nvenc"))
-        ok = HasGpuVendor("0x10de") && obs_data_get_bool(pd, "encodetron_nvenc_has_adapter");
-    else if (low.contains("amf"))
-        ok = HasGpuVendor("0x1002") && obs_data_get_bool(pd, "encodetron_amf_has_adapter");
-    else if (low.contains("qsv"))
-        ok = HasGpuVendor("0x8086") && obs_data_get_bool(pd, "encodetron_qsv_has_adapter");
-    else if (low.contains("vulkan")) {
-        obs_data_t *tmp = obs_data_create();
-        obs_encoder_t *e = obs_video_encoder_create(encId.toUtf8().constData(), "win_vlk_probe_old", tmp, nullptr);
-        obs_data_release(tmp);
-        if (e) {
-            obs_encoder_release(e);
-            ok = true;
-        }
-    }
-    obs_data_release(pd);
-    return ok;
+	obs_data_t *pd = obs_get_private_data();
+	bool ok = false;
+	if (low.contains("nvenc")) {
+		ok = HasGpuVendor("0x10de") && obs_data_get_bool(pd, "encodetron_nvenc_has_adapter");
+	} else if (low.contains("amf")) {
+		ok = HasGpuVendor("0x1002") && obs_data_get_bool(pd, "encodetron_amf_has_adapter");
+	} else if (low.contains("qsv")) {
+		ok = HasGpuVendor("0x8086") && obs_data_get_bool(pd, "encodetron_qsv_has_adapter");
+	} else if (low.contains("vulkan")) {
+		obs_data_t *tmp = obs_data_create();
+		obs_encoder_t *e =
+			obs_video_encoder_create(encId.toUtf8().constData(), "win_vlk_probe_old", tmp, nullptr);
+		obs_data_release(tmp);
+		if (e) {
+			obs_encoder_release(e);
+			ok = true;
+		}
+	}
+	obs_data_release(pd);
+	return ok;
 #else
-    if (low.contains("videotoolbox")) {
-        obs_data_t *tmp = obs_data_create();
-        obs_encoder_t *e = obs_video_encoder_create(encId.toUtf8().constData(), "vt_probe_old", tmp, nullptr);
-        obs_data_release(tmp);
-        if (e) {
-            obs_encoder_release(e);
-            return true;
-        }
-    }
-    return false;
+	if (low.contains("videotoolbox")) {
+		obs_data_t *tmp = obs_data_create();
+		obs_encoder_t *e = obs_video_encoder_create(encId.toUtf8().constData(), "vt_probe_old", tmp, nullptr);
+		obs_data_release(tmp);
+		if (e) {
+			obs_encoder_release(e);
+			return true;
+		}
+	}
+	return false;
 #endif
 }
 
 bool EncodetronIsEncoderAllowedInCurrentMode(const char *encoderId, bool isNewAdvanced)
 {
-    if (isNewAdvanced || !encoderId)
-        return true;
-    return IsGpuEncoderCompatibleForOldAdvanced(QString::fromUtf8(encoderId));
+	if (isNewAdvanced || !encoderId) {
+		return true;
+	}
+	return IsGpuEncoderCompatibleForOldAdvanced(QString::fromUtf8(encoderId));
 }
 
 static void CheckGpuEncoderWarning(QWidget *parent, const QString &encId)
 {
-	if (encId.isEmpty())
+	if (encId.isEmpty()) {
 		return;
+	}
 	QString low = encId.toLower();
-	if (!low.contains("nvenc") && !low.contains("vaapi") && !low.contains("amf") && !low.contains("vulkan") && !low.contains("qsv") && !low.contains("videotoolbox") && !low.contains("v4l2m2m") && !low.contains("rkmpp") && !low.contains("mediacodec"))
+	if (!low.contains("nvenc") && !low.contains("vaapi") && !low.contains("amf") && !low.contains("vulkan") &&
+	    !low.contains("qsv") && !low.contains("videotoolbox") && !low.contains("v4l2m2m") &&
+	    !low.contains("rkmpp") && !low.contains("mediacodec")) {
 		return;
+	}
 
 	bool compatible = false;
 #ifdef __linux__
@@ -231,14 +249,15 @@ static void CheckGpuEncoderWarning(QWidget *parent, const QString &encId)
 
 	if (!compatible) {
 		static QElapsedTimer lastWarnTimer;
-		if (lastWarnTimer.isValid() && lastWarnTimer.elapsed() < 500)
+		if (lastWarnTimer.isValid() && lastWarnTimer.elapsed() < 500) {
 			return;
+		}
 		lastWarnTimer.restart();
 		QTimer::singleShot(80, parent, [parent]() {
-			QMessageBox *msg = new QMessageBox(QMessageBox::Warning,
-			                                   QStringLiteral("Incompatible GPU"),
-			                                   QStringLiteral("No work possible as there is no compatible gpu"),
-			                                   QMessageBox::Ok, parent);
+			QMessageBox *msg =
+				new QMessageBox(QMessageBox::Warning, QStringLiteral("Incompatible GPU"),
+						QStringLiteral("No work possible as there is no compatible gpu"),
+						QMessageBox::Ok, parent);
 			msg->setAttribute(Qt::WA_DeleteOnClose);
 			msg->setWindowModality(Qt::ApplicationModal);
 			msg->show();
@@ -552,7 +571,11 @@ OBSBasicSettings::OBSBasicSettings(QWidget *parent)
 
 	ui->setupUi(this);
 	ui->language->hide();
-	for (QLabel *l : findChildren<QLabel *>()) { if (l->buddy() == ui->language) l->hide(); }
+	for (QLabel *l : findChildren<QLabel *>()) {
+		if (l->buddy() == ui->language) {
+			l->hide();
+		}
+	}
 
 	main->EnableOutputs(false);
 
@@ -690,7 +713,6 @@ OBSBasicSettings::OBSBasicSettings(QWidget *parent)
 	InitMixerSoloRecordingUI();
 	HookWidget(ui->advOutRecRescale,     CBEDIT_CHANGED, OUTPUTS_CHANGED);
 	HookWidget(ui->advOutRecRescaleFilter, COMBO_CHANGED, OUTPUTS_CHANGED);
-	HookWidget(ui->advOutRecBitDepth,    COMBO_CHANGED,  OUTPUTS_CHANGED);
 	HookWidget(ui->advOutRecBitDepth,    COMBO_CHANGED,  OUTPUTS_CHANGED);
 	HookWidget(ui->advOutMuxCustom,      EDIT_CHANGED,   OUTPUTS_CHANGED);
 	HookWidget(ui->advOutSplitFile,      CHECK_CHANGED,  OUTPUTS_CHANGED);
@@ -919,35 +941,42 @@ OBSBasicSettings::OBSBasicSettings(QWidget *parent)
 
 	connect(ui->streamDelaySec, &QSpinBox::valueChanged, this, &OBSBasicSettings::UpdateStreamDelayEstimate);
 	connect(ui->outputMode, &QComboBox::currentIndexChanged, this, &OBSBasicSettings::UpdateStreamDelayEstimate);
-    disconnect(ui->outputMode, &QComboBox::currentIndexChanged, ui->outputModePages, &QStackedWidget::setCurrentIndex);
-    ui->outputModePages->setCurrentIndex(1);
-    ui->outputMode->setItemText(0, QStringLiteral("Old Advanced"));
-    ui->outputMode->setItemText(1, QStringLiteral("New Advanced"));
-    if (ui->outputMode->parentWidget())
-        ui->outputMode->parentWidget()->setVisible(true);
-    ui->outputMode->setVisible(true);
-    if (ui->outputModeLabel)
-        ui->outputModeLabel->setVisible(true);
-    connect(ui->outputMode, &QComboBox::currentIndexChanged, this, [this](int idx) {
-        ApplyEncodetronAdvModeUi(this, ui.get(), idx);
-        if (!loading) {
-            QString curStr = GetComboData(ui->advOutEncoder);
-            QString curRec = GetComboData(ui->advOutRecEncoder);
-            QString curStrA = GetComboData(ui->advOutAEncoder);
-            QString curRecA = GetComboData(ui->advOutRecAEncoder);
-            ResetEncoders();
-            if (!SetComboByValue(ui->advOutEncoder, curStr) && ui->advOutEncoder->count() > 0)
-                ui->advOutEncoder->setCurrentIndex(0);
-            if (!SetComboByValue(ui->advOutRecEncoder, curRec) && ui->advOutRecEncoder->count() > 0)
-                ui->advOutRecEncoder->setCurrentIndex(0);
-            if (!SetComboByValue(ui->advOutAEncoder, curStrA) && ui->advOutAEncoder->count() > 0)
-                ui->advOutAEncoder->setCurrentIndex(0);
-            if (!SetComboByValue(ui->advOutRecAEncoder, curRecA) && ui->advOutRecAEncoder->count() > 0)
-                ui->advOutRecAEncoder->setCurrentIndex(0);
-            LoadAdvOutputStreamingEncoderProperties();
-            LoadAdvOutputRecordingEncoderProperties();
-        }
-    });
+	disconnect(ui->outputMode, &QComboBox::currentIndexChanged, ui->outputModePages,
+		   &QStackedWidget::setCurrentIndex);
+	ui->outputModePages->setCurrentIndex(1);
+	ui->outputMode->setItemText(0, QStringLiteral("Old Advanced"));
+	ui->outputMode->setItemText(1, QStringLiteral("New Advanced"));
+	if (ui->outputMode->parentWidget()) {
+		ui->outputMode->parentWidget()->setVisible(true);
+	}
+	ui->outputMode->setVisible(true);
+	if (ui->outputModeLabel) {
+		ui->outputModeLabel->setVisible(true);
+	}
+	connect(ui->outputMode, &QComboBox::currentIndexChanged, this, [this](int idx) {
+		ApplyEncodetronAdvModeUi(this, ui.get(), idx);
+		if (!loading) {
+			QString curStr = GetComboData(ui->advOutEncoder);
+			QString curRec = GetComboData(ui->advOutRecEncoder);
+			QString curStrA = GetComboData(ui->advOutAEncoder);
+			QString curRecA = GetComboData(ui->advOutRecAEncoder);
+			ResetEncoders();
+			if (!SetComboByValue(ui->advOutEncoder, curStr) && ui->advOutEncoder->count() > 0) {
+				ui->advOutEncoder->setCurrentIndex(0);
+			}
+			if (!SetComboByValue(ui->advOutRecEncoder, curRec) && ui->advOutRecEncoder->count() > 0) {
+				ui->advOutRecEncoder->setCurrentIndex(0);
+			}
+			if (!SetComboByValue(ui->advOutAEncoder, curStrA) && ui->advOutAEncoder->count() > 0) {
+				ui->advOutAEncoder->setCurrentIndex(0);
+			}
+			if (!SetComboByValue(ui->advOutRecAEncoder, curRecA) && ui->advOutRecAEncoder->count() > 0) {
+				ui->advOutRecAEncoder->setCurrentIndex(0);
+			}
+			LoadAdvOutputStreamingEncoderProperties();
+			LoadAdvOutputRecordingEncoderProperties();
+		}
+	});
 	connect(ui->simpleOutputVBitrate, &QSpinBox::valueChanged, this, &OBSBasicSettings::UpdateStreamDelayEstimate);
 	connect(ui->simpleOutputABitrate, &QComboBox::currentIndexChanged, this,
 		&OBSBasicSettings::UpdateStreamDelayEstimate);
@@ -1338,8 +1367,9 @@ static void PopulateColorSpaceCombo(QComboBox *combo, bool isHdr, const QString 
 		combo->addItem("Rec. 2020", "2020");
 		combo->addItem(CS_601_STR, "601");
 		int idx = combo->findData(prev);
-		if (idx < 0)
+		if (idx < 0) {
 			idx = combo->findData("2020");
+		}
 		combo->setCurrentIndex(idx >= 0 ? idx : 0);
 	}
 	combo->blockSignals(false);
@@ -1356,8 +1386,9 @@ void OBSBasicSettings::LoadColorSpaces()
 		const QString fmt = ui->colorFormat->currentData().toString();
 		PopulateColorSpaceCombo(ui->colorSpace, isHdr, fmt);
 		UpdateColorFormatSpaceWarning();
-		if (!loading)
+		if (!loading) {
 			AdvancedChanged();
+		}
 	};
 
 	connect(ui->dynamicRange, &QComboBox::currentIndexChanged, this, refreshColorSpaces);
@@ -1375,84 +1406,105 @@ void OBSBasicSettings::LoadColorSpaces()
 
 static void ApplyEncodetronAdvModeUi(OBSBasicSettings *dlg, Ui::OBSBasicSettings *ui, int modeIdx)
 {
-    bool isNewAdv = (modeIdx == 1);
-    g_encodetronNewAdvancedMode = isNewAdv;
-    ui->outputModePages->setCurrentIndex(1);
-    ui->advOutBitDepth->setVisible(isNewAdv);
-    ui->advOutRecBitDepth->setVisible(isNewAdv);
-    ui->label_advOutBitDepth->setVisible(isNewAdv);
-    ui->label_advOutRecBitDepth->setVisible(isNewAdv);
-    if (ui->formLayout_27) {
-        for (int r = 4; r < ui->formLayout_27->rowCount(); ++r) {
-            if (QLayoutItem *li = ui->formLayout_27->itemAt(r, QFormLayout::LabelRole))
-                if (li->widget()) li->widget()->setVisible(isNewAdv);
-            if (QLayoutItem *fi = ui->formLayout_27->itemAt(r, QFormLayout::FieldRole))
-                if (fi->widget()) fi->widget()->setVisible(isNewAdv);
-        }
-    }
-    if (QWidget *mBox = dlg->findChild<QWidget *>(QStringLiteral("encodetronMixerRecGroupBox")))
-        mBox->setVisible(isNewAdv);
+	bool isNewAdv = (modeIdx == 1);
+	g_encodetronNewAdvancedMode = isNewAdv;
+	ui->outputModePages->setCurrentIndex(1);
+	ui->advOutBitDepth->setVisible(isNewAdv);
+	ui->advOutRecBitDepth->setVisible(isNewAdv);
+	ui->label_advOutBitDepth->setVisible(isNewAdv);
+	ui->label_advOutRecBitDepth->setVisible(isNewAdv);
+	if (ui->formLayout_27) {
+		for (int r = 4; r < ui->formLayout_27->rowCount(); ++r) {
+			if (QLayoutItem *li = ui->formLayout_27->itemAt(r, QFormLayout::LabelRole)) {
+				if (li->widget()) {
+					li->widget()->setVisible(isNewAdv);
+				}
+			}
+			if (QLayoutItem *fi = ui->formLayout_27->itemAt(r, QFormLayout::FieldRole)) {
+				if (fi->widget()) {
+					fi->widget()->setVisible(isNewAdv);
+				}
+			}
+		}
+	}
+	if (QWidget *mBox = dlg->findChild<QWidget *>(QStringLiteral("encodetronMixerRecGroupBox"))) {
+		mBox->setVisible(isNewAdv);
+	}
 
-    ui->renderPrecision->setVisible(isNewAdv);
-    ui->dynamicRange->setVisible(isNewAdv);
-    for (QLabel *lbl : dlg->findChildren<QLabel *>()) {
-        if (lbl->buddy() == ui->renderPrecision || lbl->buddy() == ui->dynamicRange)
-            lbl->setVisible(isNewAdv);
-    }
+	ui->renderPrecision->setVisible(isNewAdv);
+	ui->dynamicRange->setVisible(isNewAdv);
+	for (QLabel *lbl : dlg->findChildren<QLabel *>()) {
+		if (lbl->buddy() == ui->renderPrecision || lbl->buddy() == ui->dynamicRange) {
+			lbl->setVisible(isNewAdv);
+		}
+	}
 
-    auto toggleExtraFilters = [isNewAdv](QComboBox *cb, int baseCount) {
-        if (!cb) return;
-        for (int i = baseCount; i < cb->count(); ++i) {
-            if (auto *m = qobject_cast<QStandardItemModel *>(cb->model())) {
-                if (QStandardItem *it = m->item(i))
-                    it->setFlags(isNewAdv ? (Qt::ItemIsSelectable | Qt::ItemIsEnabled) : Qt::NoItemFlags);
-            }
-        }
-        if (!isNewAdv && cb->currentIndex() >= baseCount)
-            cb->setCurrentIndex(0);
-    };
-    toggleExtraFilters(ui->advOutRescaleFilter, 4);
-    toggleExtraFilters(ui->advOutRecRescaleFilter, 4);
-    toggleExtraFilters(ui->downscaleFilter, 4);
+	auto toggleExtraFilters = [isNewAdv](QComboBox *cb, int baseCount) {
+		if (!cb) {
+			return;
+		}
+		for (int i = baseCount; i < cb->count(); ++i) {
+			if (auto *m = qobject_cast<QStandardItemModel *>(cb->model())) {
+				if (QStandardItem *it = m->item(i)) {
+					it->setFlags(isNewAdv ? (Qt::ItemIsSelectable | Qt::ItemIsEnabled)
+							      : Qt::NoItemFlags);
+				}
+			}
+		}
+		if (!isNewAdv && cb->currentIndex() >= baseCount) {
+			cb->setCurrentIndex(0);
+		}
+	};
+	toggleExtraFilters(ui->advOutRescaleFilter, 4);
+	toggleExtraFilters(ui->advOutRecRescaleFilter, 4);
+	toggleExtraFilters(ui->downscaleFilter, 4);
 
-    if (auto *cfModel = qobject_cast<QStandardItemModel *>(ui->colorFormat->model())) {
-        for (int i = 0; i < ui->colorFormat->count(); ++i) {
-            QString d = ui->colorFormat->itemData(i).toString();
-            bool extra = (d == "P216" || d == "P416");
-            if (extra) {
-                if (QStandardItem *it = cfModel->item(i))
-                    it->setFlags(isNewAdv ? (Qt::ItemIsSelectable | Qt::ItemIsEnabled) : Qt::NoItemFlags);
-            }
-        }
-        QString curCf = ui->colorFormat->currentData().toString();
-        if (!isNewAdv && (curCf == "P216" || curCf == "P416"))
-            ui->colorFormat->setCurrentIndex(0);
-    }
+	if (auto *cfModel = qobject_cast<QStandardItemModel *>(ui->colorFormat->model())) {
+		for (int i = 0; i < ui->colorFormat->count(); ++i) {
+			QString d = ui->colorFormat->itemData(i).toString();
+			bool extra = (d == "P216" || d == "P416");
+			if (extra) {
+				if (QStandardItem *it = cfModel->item(i)) {
+					it->setFlags(isNewAdv ? (Qt::ItemIsSelectable | Qt::ItemIsEnabled)
+							      : Qt::NoItemFlags);
+				}
+			}
+		}
+		QString curCf = ui->colorFormat->currentData().toString();
+		if (!isNewAdv && (curCf == "P216" || curCf == "P416")) {
+			ui->colorFormat->setCurrentIndex(0);
+		}
+	}
 
-    if (!isNewAdv) {
-        int b8s = ui->advOutBitDepth->findData(8);
-        if (b8s >= 0) ui->advOutBitDepth->setCurrentIndex(b8s);
-        int b8r = ui->advOutRecBitDepth->findData(8);
-        if (b8r >= 0) ui->advOutRecBitDepth->setCurrentIndex(b8r);
-        int rp8 = ui->renderPrecision->findData("8");
-        if (rp8 >= 0) ui->renderPrecision->setCurrentIndex(rp8);
-        ui->colorSpace->blockSignals(true);
-        QString prevCs = ui->colorSpace->currentData().toString();
-        ui->colorSpace->clear();
-        ui->colorSpace->addItem(CS_709_STR, "709");
-        ui->colorSpace->addItem(CS_SRGB_STR, "sRGB");
-        ui->colorSpace->addItem(CS_601_STR, "601");
-        ui->colorSpace->addItem(CS_2100PQ_STR, "2100PQ");
-        ui->colorSpace->addItem(CS_2100HLG_STR, "2100HLG");
-        int csIdx = ui->colorSpace->findData(prevCs);
-        ui->colorSpace->setCurrentIndex(csIdx >= 0 ? csIdx : 0);
-        ui->colorSpace->blockSignals(false);
-    } else {
-        bool isHdr = (ui->dynamicRange->currentData().toString() == "HDR");
-        PopulateColorSpaceCombo(ui->colorSpace, isHdr, ui->colorFormat->currentData().toString());
-    }
+	if (!isNewAdv) {
+		int b8s = ui->advOutBitDepth->findData(8);
+		if (b8s >= 0) {
+			ui->advOutBitDepth->setCurrentIndex(b8s);
+		}
+		int b8r = ui->advOutRecBitDepth->findData(8);
+		if (b8r >= 0) {
+			ui->advOutRecBitDepth->setCurrentIndex(b8r);
+		}
+		int rp8 = ui->renderPrecision->findData("8");
+		if (rp8 >= 0) {
+			ui->renderPrecision->setCurrentIndex(rp8);
+		}
+		ui->colorSpace->blockSignals(true);
+		QString prevCs = ui->colorSpace->currentData().toString();
+		ui->colorSpace->clear();
+		ui->colorSpace->addItem(CS_709_STR, "709");
+		ui->colorSpace->addItem(CS_SRGB_STR, "sRGB");
+		ui->colorSpace->addItem(CS_601_STR, "601");
+		ui->colorSpace->addItem(CS_2100PQ_STR, "2100PQ");
+		ui->colorSpace->addItem(CS_2100HLG_STR, "2100HLG");
+		int csIdx = ui->colorSpace->findData(prevCs);
+		ui->colorSpace->setCurrentIndex(csIdx >= 0 ? csIdx : 0);
+		ui->colorSpace->blockSignals(false);
+	} else {
+		bool isHdr = (ui->dynamicRange->currentData().toString() == "HDR");
+		PopulateColorSpaceCombo(ui->colorSpace, isHdr, ui->colorFormat->currentData().toString());
+	}
 }
-
 
 void OBSBasicSettings::LoadColorFormats()
 {
@@ -1464,9 +1516,9 @@ void OBSBasicSettings::LoadColorFormats()
 	ui->colorFormat->addItem(CF_P216_STR, "P216");
 	ui->colorFormat->addItem(CF_P416_STR, "P416");
 	ui->colorFormat->addItem(CF_BGRA_STR, "RGB"); // Avoid config break
-        ui->renderPrecision->addItem("Normal (8-Bit RGBA)", "8");
-        ui->renderPrecision->addItem("High (16-Bit RGBA16F)", "16");
-        ui->renderPrecision->addItem("Ultra (32-Bit RGBA32F)", "32");
+	ui->renderPrecision->addItem("Normal (8-Bit RGBA)", "8");
+	ui->renderPrecision->addItem("High (16-Bit RGBA16F)", "16");
+	ui->renderPrecision->addItem("Ultra (32-Bit RGBA32F)", "32");
 }
 
 #define AV_FORMAT_DEFAULT_STR QTStr("Basic.Settings.Output.Adv.FFmpeg.FormatDefault")
@@ -2018,7 +2070,8 @@ void OBSBasicSettings::LoadDownscaleFilters()
 		ui->downscaleFilter->addItem("Sinc (Maximum sharpness scaling, 64 samples)", QT_UTF8("sinc"));
 		ui->downscaleFilter->addItem("Fast Bilinear (Ultra-fast linear, 4 samples)", QT_UTF8("fast_bilinear"));
 		ui->downscaleFilter->addItem("Bicublin (Hybrid Catmull-Rom/Bilinear, 16 samples)", QT_UTF8("bicublin"));
-		ui->downscaleFilter->addItem("Experimental (Hamming-windowed Sinc, 64 samples)", QT_UTF8("experimental"));
+		ui->downscaleFilter->addItem("Experimental (Hamming-windowed Sinc, 64 samples)",
+					     QT_UTF8("experimental"));
 
 		if (downscaleFilter == "bilinear") {
 			ui->downscaleFilter->setCurrentIndex(0);
@@ -2302,7 +2355,9 @@ void OBSBasicSettings::LoadAdvOutputStreamingSettings()
 {
 	const char *rescaleRes = config_get_string(main->Config(), "AdvOut", "RescaleRes");
 	int rescaleFilter = config_get_int(main->Config(), "AdvOut", "RescaleFilter");
-	int streamBitDepth = config_has_user_value(main->Config(), "AdvOut", "StreamBitDepth") ? (int)config_get_int(main->Config(), "AdvOut", "StreamBitDepth") : 8;
+	int streamBitDepth = config_has_user_value(main->Config(), "AdvOut", "StreamBitDepth")
+				     ? (int)config_get_int(main->Config(), "AdvOut", "StreamBitDepth")
+				     : 8;
 	int bdStreamIdx = ui->advOutBitDepth->findData(streamBitDepth);
 	ui->advOutBitDepth->setCurrentIndex(bdStreamIdx != -1 ? bdStreamIdx : 0);
 	int trackIndex = config_get_int(main->Config(), "AdvOut", "TrackIndex");
@@ -2357,8 +2412,9 @@ void OBSBasicSettings::LoadAdvOutputStreamingSettings()
 
 OBSPropertiesView *OBSBasicSettings::CreateEncoderPropertyView(const char *encoder, const char *path, bool changed)
 {
-	if (!loading && encoder)
+	if (!loading && encoder) {
 		CheckGpuEncoderWarning(this, QString::fromUtf8(encoder));
+	}
 	OBSDataAutoRelease settings = obs_encoder_defaults(encoder);
 	OBSPropertiesView *view;
 
@@ -2424,7 +2480,9 @@ void OBSBasicSettings::LoadAdvOutputRecordingSettings()
 	bool noSpace = config_get_bool(main->Config(), "AdvOut", "RecFileNameWithoutSpace");
 	const char *rescaleRes = config_get_string(main->Config(), "AdvOut", "RecRescaleRes");
 	int rescaleFilter = config_get_int(main->Config(), "AdvOut", "RecRescaleFilter");
-	int recBitDepth = config_has_user_value(main->Config(), "AdvOut", "RecBitDepth") ? (int)config_get_int(main->Config(), "AdvOut", "RecBitDepth") : 8;
+	int recBitDepth = config_has_user_value(main->Config(), "AdvOut", "RecBitDepth")
+				  ? (int)config_get_int(main->Config(), "AdvOut", "RecBitDepth")
+				  : 8;
 	int bdRecIdx = ui->advOutRecBitDepth->findData(recBitDepth);
 	ui->advOutRecBitDepth->setCurrentIndex(bdRecIdx != -1 ? bdRecIdx : 0);
 	const char *muxCustom = config_get_string(main->Config(), "AdvOut", "RecMuxerCustom");
@@ -2621,7 +2679,9 @@ void OBSBasicSettings::LoadAdvOutputAudioSettings()
 	PopulateAdvancedBitrates({ui->advOutTrack1Bitrate, ui->advOutTrack2Bitrate, ui->advOutTrack3Bitrate,
 				  ui->advOutTrack4Bitrate, ui->advOutTrack5Bitrate, ui->advOutTrack6Bitrate},
 				 encoder_id, strcmp(rec_encoder_id, "none") != 0 ? rec_encoder_id : encoder_id);
-	auto clampBr = [](int v) { return v < 1 ? 160 : (v > 4096 ? 4096 : v); };
+	auto clampBr = [](int v) {
+		return v < 1 ? 160 : (v > 4096 ? 4096 : v);
+	};
 	track1Bitrate = clampBr(track1Bitrate);
 	track2Bitrate = clampBr(track2Bitrate);
 	track3Bitrate = clampBr(track3Bitrate);
@@ -2643,7 +2703,6 @@ void OBSBasicSettings::LoadAdvOutputAudioSettings()
 	ui->advOutTrack5Name->setText(name5);
 	ui->advOutTrack6Name->setText(name6);
 }
-
 
 void OBSBasicSettings::LoadOutputSettings()
 {
@@ -3012,8 +3071,10 @@ void OBSBasicSettings::UpdateColorFormatSpaceWarning()
 void OBSBasicSettings::LoadAdvancedSettings()
 {
 	const char *videoColorFormat = config_get_string(main->Config(), "Video", "ColorFormat");
-        const char *videoRenderPrecision = config_get_string(main->Config(), "Video", "RenderPrecision");
-        if (!videoRenderPrecision || !*videoRenderPrecision) videoRenderPrecision = "16";
+	const char *videoRenderPrecision = config_get_string(main->Config(), "Video", "RenderPrecision");
+	if (!videoRenderPrecision || !*videoRenderPrecision) {
+		videoRenderPrecision = "16";
+	}
 	const char *videoColorSpace = config_get_string(main->Config(), "Video", "ColorSpace");
 	const char *videoDynamicRange = config_get_string(main->Config(), "Video", "DynamicRange");
 	const char *videoColorRange = config_get_string(main->Config(), "Video", "ColorRange");
@@ -3077,7 +3138,7 @@ void OBSBasicSettings::LoadAdvancedSettings()
 
 	const bool isHdrSaved = (videoDynamicRange && astrcmpi(videoDynamicRange, "HDR") == 0);
 	SetComboByValue(ui->colorFormat, videoColorFormat);
-        SetComboByValue(ui->renderPrecision, videoRenderPrecision);
+	SetComboByValue(ui->renderPrecision, videoRenderPrecision);
 	SetComboByValue(ui->dynamicRange, isHdrSaved ? "HDR" : "SDR");
 	PopulateColorSpaceCombo(ui->colorSpace, isHdrSaved, ui->colorFormat->currentData().toString());
 	SetComboByValue(ui->colorSpace, videoColorSpace);
@@ -3463,9 +3524,8 @@ void OBSBasicSettings::LoadSettings(bool changedOnly)
 		LoadAdvancedSettings();
 	}
 	ApplyEncodetronAdvModeUi(this, ui.get(), ui->outputMode->currentIndex());
-	QTimer::singleShot(0, this, [this]() {
-		ApplyEncodetronAdvModeUi(this, ui.get(), ui->outputMode->currentIndex());
-	});
+	QTimer::singleShot(0, this,
+			   [this]() { ApplyEncodetronAdvModeUi(this, ui.get(), ui->outputMode->currentIndex()); });
 }
 
 void OBSBasicSettings::SaveGeneralSettings()
@@ -3743,7 +3803,7 @@ void OBSBasicSettings::SaveAdvancedSettings()
 #endif
 
 	SaveComboData(ui->colorFormat, "Video", "ColorFormat");
-        SaveComboData(ui->renderPrecision, "Video", "RenderPrecision");
+	SaveComboData(ui->renderPrecision, "Video", "RenderPrecision");
 	SaveComboData(ui->colorSpace, "Video", "ColorSpace");
 	SaveComboData(ui->dynamicRange, "Video", "DynamicRange");
 	SaveComboData(ui->colorRange, "Video", "ColorRange");
@@ -3907,7 +3967,8 @@ void OBSBasicSettings::SaveEncoder(QComboBox *combo, const char *section, const 
 void OBSBasicSettings::SaveOutputSettings()
 {
 	config_set_string(main->Config(), "Output", "Mode", "Advanced");
-	config_set_string(main->Config(), "Output", "AdvMode", ui->outputMode->currentIndex() == 1 ? "NewAdvanced" : "OldAdvanced");
+	config_set_string(main->Config(), "Output", "AdvMode",
+			  ui->outputMode->currentIndex() == 1 ? "NewAdvanced" : "OldAdvanced");
 
 	QString encoder = ui->simpleOutStrEncoder->currentData().toString();
 	const char *presetType;
@@ -4010,13 +4071,13 @@ void OBSBasicSettings::SaveOutputSettings()
 	SaveCheckBox(ui->advOutFFIgnoreCompat, "AdvOut", "FFIgnoreCompat");
 	SaveCombo(ui->advOutFFRescale, "AdvOut", "FFRescaleRes");
 	SaveEncoder(ui->advOutFFVEncoder, "AdvOut", "FFVEncoder");
-if (mixerRecLosslessRb && mixerRecFormatCb && mixerRecBitrateSb) {
-config_set_string(main->Config(), "Encodetron", "MixerRecMode",
-                  mixerRecLosslessRb->isChecked() ? "lossless" : "compressed");
-config_set_string(main->Config(), "Encodetron", "MixerRecFormat",
-                  mixerRecFormatCb->currentData().toString().toUtf8().constData());
-config_set_int(main->Config(), "Encodetron", "MixerRecBitrate", mixerRecBitrateSb->value());
-}
+	if (mixerRecLosslessRb && mixerRecFormatCb && mixerRecBitrateSb) {
+		config_set_string(main->Config(), "Encodetron", "MixerRecMode",
+				  mixerRecLosslessRb->isChecked() ? "lossless" : "compressed");
+		config_set_string(main->Config(), "Encodetron", "MixerRecFormat",
+				  mixerRecFormatCb->currentData().toString().toUtf8().constData());
+		config_set_int(main->Config(), "Encodetron", "MixerRecBitrate", mixerRecBitrateSb->value());
+	}
 	SaveEdit(ui->advOutFFVCfg, "AdvOut", "FFVCustom");
 	SaveSpinBox(ui->advOutFFABitrate, "AdvOut", "FFABitrate");
 	SaveEncoder(ui->advOutFFAEncoder, "AdvOut", "FFAEncoder");
@@ -4031,8 +4092,12 @@ config_set_int(main->Config(), "Encodetron", "MixerRecBitrate", mixerRecBitrateS
 	auto saveManualBr = [this](QComboBox *cb, const char *key) {
 		bool ok = false;
 		int v = cb->currentText().trimmed().toInt(&ok);
-		if (!ok || v < 1) v = 160;
-		if (v > 4096) v = 4096;
+		if (!ok || v < 1) {
+			v = 160;
+		}
+		if (v > 4096) {
+			v = 4096;
+		}
 		config_set_uint(main->Config(), "AdvOut", key, (uint64_t)v);
 	};
 	saveManualBr(ui->advOutTrack1Bitrate, "Track1Bitrate");
@@ -4509,8 +4574,9 @@ void OBSBasicSettings::on_advOutFFPathBrowse_clicked()
 
 void OBSBasicSettings::on_advOutEncoder_currentIndexChanged()
 {
-	if (!loading)
+	if (!loading) {
 		CheckGpuEncoderWarning(this, GetComboData(ui->advOutEncoder));
+	}
 	QString encoder = GetComboData(ui->advOutEncoder);
 	if (!loading) {
 		bool loadSettings = encoder == curAdvStreamEncoder;
@@ -4528,8 +4594,9 @@ void OBSBasicSettings::on_advOutEncoder_currentIndexChanged()
 
 void OBSBasicSettings::on_advOutRecEncoder_currentIndexChanged(int idx)
 {
-	if (!loading)
+	if (!loading) {
 		CheckGpuEncoderWarning(this, GetComboData(ui->advOutRecEncoder));
+	}
 	if (!loading) {
 		delete recordEncoderProps;
 		recordEncoderProps = nullptr;
@@ -5568,22 +5635,10 @@ void OBSBasicSettings::SimpleStreamingEncoderChanged()
 void OBSBasicSettings::UpdateAutomaticReplayBufferCheckboxes()
 {
 	bool state = false;
-	int advSwitchMode = 1;
-	switch (advSwitchMode) {
-	case 0: {
-		const bool lossless = ui->simpleOutRecQuality->currentData().toString() == "Lossless";
-		state = ui->simpleReplayBuf->isChecked();
-		ui->simpleReplayBuf->setEnabled(!obs_frontend_replay_buffer_active() && !lossless);
-		break;
-	}
-	case 1: {
-		state = ui->advReplayBuf->isChecked();
-		bool customFFmpeg = ui->advOutRecType->currentIndex() == 1;
-		ui->advReplayBuf->setEnabled(!obs_frontend_replay_buffer_active() && !customFFmpeg);
-		ui->advReplayBufCustomFFmpeg->setVisible(customFFmpeg);
-		break;
-	}
-	}
+	state = ui->advReplayBuf->isChecked();
+	bool customFFmpeg = ui->advOutRecType->currentIndex() == 1;
+	ui->advReplayBuf->setEnabled(!obs_frontend_replay_buffer_active() && !customFFmpeg);
+	ui->advReplayBufCustomFFmpeg->setVisible(customFFmpeg);
 	ui->replayWhileStreaming->setEnabled(state);
 	ui->keepReplayStreamStops->setEnabled(state && ui->replayWhileStreaming->isChecked());
 }
@@ -6502,97 +6557,101 @@ void OBSBasicSettings::AdvAudioEncodersChanged()
 			      4096);
 }
 
-
 void OBSBasicSettings::InitMixerSoloRecordingUI()
 {
-if (!ui->advOutRecAEncoder || !ui->advOutRecAEncoder->parentWidget())
-return;
-QLayout *parentLay = ui->advOutRecAEncoder->parentWidget()->layout();
-if (!parentLay)
-return;
+	if (!ui->advOutRecAEncoder || !ui->advOutRecAEncoder->parentWidget()) {
+		return;
+	}
+	QLayout *parentLay = ui->advOutRecAEncoder->parentWidget()->layout();
+	if (!parentLay) {
+		return;
+	}
 
-config_t *cfg = main ? main->Config() : nullptr;
-QString curMode = (cfg && config_has_user_value(cfg, "Encodetron", "MixerRecMode"))
-                          ? QString::fromUtf8(config_get_string(cfg, "Encodetron", "MixerRecMode"))
-                          : "lossless";
-QString curFmt = (cfg && config_has_user_value(cfg, "Encodetron", "MixerRecFormat"))
-                         ? QString::fromUtf8(config_get_string(cfg, "Encodetron", "MixerRecFormat"))
-                         : "flac";
-int curBitrate = (cfg && config_has_user_value(cfg, "Encodetron", "MixerRecBitrate"))
-                         ? (int)config_get_int(cfg, "Encodetron", "MixerRecBitrate")
-                         : 256;
+	config_t *cfg = main ? main->Config() : nullptr;
+	QString curMode = (cfg && config_has_user_value(cfg, "Encodetron", "MixerRecMode"))
+				  ? QString::fromUtf8(config_get_string(cfg, "Encodetron", "MixerRecMode"))
+				  : "lossless";
+	QString curFmt = (cfg && config_has_user_value(cfg, "Encodetron", "MixerRecFormat"))
+				 ? QString::fromUtf8(config_get_string(cfg, "Encodetron", "MixerRecFormat"))
+				 : "flac";
+	int curBitrate = (cfg && config_has_user_value(cfg, "Encodetron", "MixerRecBitrate"))
+				 ? (int)config_get_int(cfg, "Encodetron", "MixerRecBitrate")
+				 : 256;
 
-QGroupBox *grp = new QGroupBox("Audio Mixer Channel Solo Recording (● Button)", ui->advOutRecAEncoder->parentWidget());
-grp->setObjectName(QStringLiteral("encodetronMixerRecGroupBox"));
-QFormLayout *fl = new QFormLayout(grp);
+	QGroupBox *grp =
+		new QGroupBox("Audio Mixer Channel Solo Recording (● Button)", ui->advOutRecAEncoder->parentWidget());
+	grp->setObjectName(QStringLiteral("encodetronMixerRecGroupBox"));
+	QFormLayout *fl = new QFormLayout(grp);
 
-QHBoxLayout *modeLay = new QHBoxLayout();
-mixerRecLosslessRb = new QRadioButton("Lossless", grp);
-mixerRecCompressedRb = new QRadioButton("Compressed", grp);
-modeLay->addWidget(mixerRecLosslessRb);
-modeLay->addWidget(mixerRecCompressedRb);
-modeLay->addStretch();
-fl->addRow("Recording Mode:", modeLay);
+	QHBoxLayout *modeLay = new QHBoxLayout();
+	mixerRecLosslessRb = new QRadioButton("Lossless", grp);
+	mixerRecCompressedRb = new QRadioButton("Compressed", grp);
+	modeLay->addWidget(mixerRecLosslessRb);
+	modeLay->addWidget(mixerRecCompressedRb);
+	modeLay->addStretch();
+	fl->addRow("Recording Mode:", modeLay);
 
-mixerRecFormatCb = new QComboBox(grp);
-fl->addRow("Audio Format:", mixerRecFormatCb);
+	mixerRecFormatCb = new QComboBox(grp);
+	fl->addRow("Audio Format:", mixerRecFormatCb);
 
-mixerRecBitrateSb = new QSpinBox(grp);
-mixerRecBitrateSb->setRange(1, 4096);
-mixerRecBitrateSb->setSingleStep(1);
-mixerRecBitrateSb->setSuffix(" kbps");
-mixerRecBitrateSb->setValue(curBitrate);
-fl->addRow("Target Bitrate (1 - 4096):", mixerRecBitrateSb);
+	mixerRecBitrateSb = new QSpinBox(grp);
+	mixerRecBitrateSb->setRange(1, 4096);
+	mixerRecBitrateSb->setSingleStep(1);
+	mixerRecBitrateSb->setSuffix(" kbps");
+	mixerRecBitrateSb->setValue(curBitrate);
+	fl->addRow("Target Bitrate (1 - 4096):", mixerRecBitrateSb);
 
-auto populateFormats = [this](bool lossless, const QString &selectId) {
-mixerRecFormatCb->blockSignals(true);
-mixerRecFormatCb->clear();
-if (lossless) {
-mixerRecFormatCb->addItem("FLAC (24-Bit Lossless) [.flac]", "flac");
-mixerRecFormatCb->addItem("WAV (32-Bit IEEE Float Uncompressed) [.wav]", "wav");
-mixerRecFormatCb->addItem("ALAC (Apple Lossless 24-Bit) [.m4a]", "alac");
-mixerRecFormatCb->addItem("WavPack (Lossless) [.wv]", "wv");
-mixerRecFormatCb->addItem("AIFF (24-Bit PCM Uncompressed) [.aiff]", "aiff");
-mixerRecBitrateSb->setEnabled(false);
-} else {
-mixerRecFormatCb->addItem("Opus (libopus) [.opus]", "opus");
-mixerRecFormatCb->addItem("AAC (Advanced Audio Coding) [.m4a]", "aac");
-mixerRecFormatCb->addItem("MP3 (LAME) [.mp3]", "mp3");
-mixerRecFormatCb->addItem("Ogg Vorbis (libvorbis) [.ogg]", "vorbis");
-mixerRecFormatCb->addItem("AC3 (Dolby Digital) [.ac3]", "ac3");
-mixerRecFormatCb->addItem("EAC3 (Dolby Digital Plus) [.eac3]", "eac3");
-mixerRecFormatCb->addItem("DTS (Digital Theater Systems) [.dts]", "dts");
-mixerRecBitrateSb->setEnabled(true);
-}
-int idx = mixerRecFormatCb->findData(selectId);
-if (idx >= 0)
-mixerRecFormatCb->setCurrentIndex(idx);
-mixerRecFormatCb->blockSignals(false);
-};
+	auto populateFormats = [this](bool lossless, const QString &selectId) {
+		mixerRecFormatCb->blockSignals(true);
+		mixerRecFormatCb->clear();
+		if (lossless) {
+			mixerRecFormatCb->addItem("FLAC (24-Bit Lossless) [.flac]", "flac");
+			mixerRecFormatCb->addItem("WAV (32-Bit IEEE Float Uncompressed) [.wav]", "wav");
+			mixerRecFormatCb->addItem("ALAC (Apple Lossless 24-Bit) [.m4a]", "alac");
+			mixerRecFormatCb->addItem("WavPack (Lossless) [.wv]", "wv");
+			mixerRecFormatCb->addItem("AIFF (24-Bit PCM Uncompressed) [.aiff]", "aiff");
+			mixerRecBitrateSb->setEnabled(false);
+		} else {
+			mixerRecFormatCb->addItem("Opus (libopus) [.opus]", "opus");
+			mixerRecFormatCb->addItem("AAC (Advanced Audio Coding) [.m4a]", "aac");
+			mixerRecFormatCb->addItem("MP3 (LAME) [.mp3]", "mp3");
+			mixerRecFormatCb->addItem("Ogg Vorbis (libvorbis) [.ogg]", "vorbis");
+			mixerRecFormatCb->addItem("AC3 (Dolby Digital) [.ac3]", "ac3");
+			mixerRecFormatCb->addItem("EAC3 (Dolby Digital Plus) [.eac3]", "eac3");
+			mixerRecFormatCb->addItem("DTS (Digital Theater Systems) [.dts]", "dts");
+			mixerRecBitrateSb->setEnabled(true);
+		}
+		int idx = mixerRecFormatCb->findData(selectId);
+		if (idx >= 0) {
+			mixerRecFormatCb->setCurrentIndex(idx);
+		}
+		mixerRecFormatCb->blockSignals(false);
+	};
 
-bool isLossless = (curMode != "compressed");
-mixerRecLosslessRb->setChecked(isLossless);
-mixerRecCompressedRb->setChecked(!isLossless);
-populateFormats(isLossless, curFmt);
+	bool isLossless = (curMode != "compressed");
+	mixerRecLosslessRb->setChecked(isLossless);
+	mixerRecCompressedRb->setChecked(!isLossless);
+	populateFormats(isLossless, curFmt);
 
-connect(mixerRecLosslessRb, &QRadioButton::toggled, this, [this, populateFormats](bool checked) {
-if (checked) {
-populateFormats(true, "flac");
-OutputsChanged();
-}
-});
-connect(mixerRecCompressedRb, &QRadioButton::toggled, this, [this, populateFormats](bool checked) {
-if (checked) {
-populateFormats(false, "opus");
-OutputsChanged();
-}
-});
-connect(mixerRecFormatCb, &QComboBox::currentIndexChanged, this, [this](int) { OutputsChanged(); });
-connect(mixerRecBitrateSb, QOverload<int>::of(&QSpinBox::valueChanged), this, [this](int) { OutputsChanged(); });
+	connect(mixerRecLosslessRb, &QRadioButton::toggled, this, [this, populateFormats](bool checked) {
+		if (checked) {
+			populateFormats(true, "flac");
+			OutputsChanged();
+		}
+	});
+	connect(mixerRecCompressedRb, &QRadioButton::toggled, this, [this, populateFormats](bool checked) {
+		if (checked) {
+			populateFormats(false, "opus");
+			OutputsChanged();
+		}
+	});
+	connect(mixerRecFormatCb, &QComboBox::currentIndexChanged, this, [this](int) { OutputsChanged(); });
+	connect(mixerRecBitrateSb, QOverload<int>::of(&QSpinBox::valueChanged), this,
+		[this](int) { OutputsChanged(); });
 
-if (QFormLayout *form = qobject_cast<QFormLayout *>(parentLay)) {
-form->addRow(grp);
-} else {
-parentLay->addWidget(grp);
-}
+	if (QFormLayout *form = qobject_cast<QFormLayout *>(parentLay)) {
+		form->addRow(grp);
+	} else {
+		parentLay->addWidget(grp);
+	}
 }
