@@ -698,6 +698,16 @@ static void update_params(struct obs_x264 *obsx264, obs_data_t *settings, const 
 	obsx264->params.pf_log = log_x264;
 	obsx264->params.p_log_private = obsx264;
 	obsx264->params.i_log_level = X264_LOG_WARNING;
+	if (obsx264->params.i_threads == 0) {
+		int phys = os_get_physical_cores();
+		if (phys < 2)
+			phys = 2;
+		if (phys > 16)
+			phys = 16;
+		obsx264->params.i_threads = phys;
+		if (obsx264->params.i_lookahead_threads == 0)
+			obsx264->params.i_lookahead_threads = phys >= 8 ? 2 : 1;
+	}
 
 	if (obs_data_has_user_value(settings, "bf"))
 		obsx264->params.i_bframe = bf;
