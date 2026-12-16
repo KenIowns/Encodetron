@@ -149,7 +149,7 @@ static void init_ort_runtime(struct bg_removal_data *d)
 #ifdef _WIN32
 	char exe_ort[512] = {0}; GetModuleFileNameA(NULL, exe_ort, sizeof(exe_ort)); char *sl = strrchr(exe_ort, 92); if (sl) snprintf(sl + 1, sizeof(exe_ort) - (size_t)(sl + 1 - exe_ort), "onnxruntime.dll"); char *bin_ort = bstrdup(exe_ort);
 	char *mod_ort = obs_module_file("onnxruntime.dll");
-	const char *libs[4] = {bin_ort, mod_ort, "onnxruntime.dll", NULL};
+	const char *libs[] = {bin_ort, mod_ort, "onnxruntime.dll", NULL};
 #elif defined(__APPLE__)
 	const char *libs[4] = {"@executable_path/../Frameworks/libonnxruntime.dylib", "libonnxruntime.dylib", "/opt/homebrew/lib/libonnxruntime.dylib", "/usr/local/lib/libonnxruntime.dylib", NULL};
 #else
