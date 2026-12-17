@@ -768,6 +768,8 @@ float4 PSPlanar444_12LE_Reverse(FragPos frag_in) : TARGET
 	yuv *= 65535. / 4095.;
 	float3 rgb = YUV_to_RGB(yuv);
 	rgb = srgb_nonlinear_to_linear(rgb);
+	if (is_bt2020 != 0)
+		rgb = rec2020_to_rec709(rgb);
 	return float4(rgb, 1.);
 }
 
@@ -822,6 +824,8 @@ float4 PSPlanar444A_12LE_Reverse(FragPos frag_in) : TARGET
 	yuv *= 65535. / 4095.;
 	float3 rgb = YUV_to_RGB(yuv);
 	rgb = srgb_nonlinear_to_linear(rgb);
+	if (is_bt2020 != 0)
+		rgb = rec2020_to_rec709(rgb);
 	return float4(rgb, alpha);
 }
 
