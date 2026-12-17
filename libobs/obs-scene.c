@@ -913,14 +913,7 @@ static inline void render_item(struct obs_scene_item *item)
 	obs_source_t *const source = item->source;
 	const enum gs_color_space current_space = gs_get_color_space();
 	const enum gs_color_space source_space = obs_source_get_color_space(source, 1, &current_space);
-	enum gs_color_format format = gs_get_format_from_space(source_space);
-	uint32_t prec = obs->video.ovi.render_precision;
-	if (prec == 32) {
-		format = GS_RGBA32F;
-	} else if (prec == 16 || prec == 0) {
-		if (format != GS_RGBA32F)
-			format = GS_RGBA16F;
-	}
+	const enum gs_color_format format = gs_get_format_from_space(source_space);
 
 	if (item->item_render && (!use_texrender || (gs_texrender_get_format(item->item_render) != format))) {
 		gs_texrender_destroy(item->item_render);
