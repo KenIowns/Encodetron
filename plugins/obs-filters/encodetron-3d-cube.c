@@ -169,7 +169,7 @@ static void cube_rotate_inverse(float x, float y, float z, float yaw, float pitc
 	*oz = -x2 * sy + z2 * cy;
 }
 
-static gs_texture_t *render_side_to_tex(obs_weak_source_t *weak, gs_texrender_t **prt, bool face_visible, uint32_t target_w, uint32_t target_h, obs_source_t *self_parent)
+static gs_texture_t *render_side_to_tex(obs_weak_source_t *weak, gs_texrender_t **prt, bool face_visible, enum gs_color_format cube_fmt, uint32_t target_w, uint32_t target_h, obs_source_t *self_parent)
 {
 	if (!weak || !face_visible) {
 		if (!weak && *prt) {
@@ -178,8 +178,12 @@ static gs_texture_t *render_side_to_tex(obs_weak_source_t *weak, gs_texrender_t 
 		}
 		return NULL;
 	}
+	if (*prt && gs_texrender_get_format(*prt) != cube_fmt) {
+		gs_texrender_destroy(*prt);
+		*prt = NULL;
+	}
 	if (!*prt)
-		*prt = gs_texrender_create(GS_RGBA, GS_ZS_NONE);
+		*prt = gs_texrender_create(cube_fmt, GS_ZS_NONE);
 	gs_texrender_t *rt = *prt;
 	if (!rt)
 		return NULL;
@@ -266,13 +270,22 @@ static void cube3d_render(void *data, gs_effect_t *effect)
 	const bool vis_top = ro_y < -1.0f;
 	const bool vis_bottom = ro_y > 1.0f;
 
-	gs_texture_t *tr = render_side_to_tex(f->src_right, &f->rt_right, vis_right, w, h, parent);
-	gs_texture_t *tb = render_side_to_tex(f->src_back, &f->rt_back, vis_back, w, h, parent);
-	gs_texture_t *tl = render_side_to_tex(f->src_left, &f->rt_left, vis_left, w, h, parent);
-	gs_texture_t *tt = render_side_to_tex(f->src_top, &f->rt_top, vis_top, w, h, parent);
-	gs_texture_t *tbot = render_side_to_tex(f->src_bottom, &f->rt_bottom, vis_bottom, w, h, parent);
+	struct obs_video_info ovi;
+	enum gs_color_format cube_fmt = GS_RGBA16F;
+	if (obs_get_video_info(&ovi)) {
+		if (ovi.render_precision == 32)
+			cube_fmt = GS_RGBA32F;
+		else if (ovi.render_precision == 8)
+			cube_fmt = GS_RGBA;
+	}
 
-	if (!obs_source_process_filter_begin(f->context, GS_RGBA, OBS_ALLOW_DIRECT_RENDERING))
+	gs_texture_t *tr = render_side_to_tex(f->src_right, &f->rt_right, vis_right, cube_fmt, w, h, parent);
+	gs_texture_t *tb = render_side_to_tex(f->src_back, &f->rt_back, vis_back, cube_fmt, w, h, parent);
+	gs_texture_t *tl = render_side_to_tex(f->src_left, &f->rt_left, vis_left, cube_fmt, w, h, parent);
+	gs_texture_t *tt = render_side_to_tex(f->src_top, &f->rt_top, vis_top, cube_fmt, w, h, parent);
+	gs_texture_t *tbot = render_side_to_tex(f->src_bottom, &f->rt_bottom, vis_bottom, cube_fmt, w, h, parent);
+
+	if (!obs_source_process_filter_begin(f->context, cube_fmt, OBS_ALLOW_DIRECT_RENDERING))
 		return;
 	gs_effect_set_float(f->param_yaw, f->yaw_deg * deg2rad);
 	gs_effect_set_float(f->param_pitch, f->pitch_deg * deg2rad);
