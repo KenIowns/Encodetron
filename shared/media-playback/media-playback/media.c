@@ -124,23 +124,90 @@ static inline enum speaker_layout convert_speaker_layout(uint8_t channels)
 }
 
 static inline enum video_colorspace convert_color_space(enum AVColorSpace s, enum AVColorTransferCharacteristic trc,
-							enum AVColorPrimaries color_primaries)
+                                                       enum AVColorPrimaries color_primaries)
 {
-	switch (s) {
-	case AVCOL_SPC_BT709:
-		return (trc == AVCOL_TRC_IEC61966_2_1) ? VIDEO_CS_SRGB : VIDEO_CS_709;
-	case AVCOL_SPC_FCC:
-	case AVCOL_SPC_BT470BG:
-	case AVCOL_SPC_SMPTE170M:
-	case AVCOL_SPC_SMPTE240M:
-		return VIDEO_CS_601;
-	case AVCOL_SPC_BT2020_NCL:
-		return (trc == AVCOL_TRC_ARIB_STD_B67) ? VIDEO_CS_2100_HLG : VIDEO_CS_2100_PQ;
-	default:
-		return (color_primaries == AVCOL_PRI_BT2020)
-			       ? ((trc == AVCOL_TRC_ARIB_STD_B67) ? VIDEO_CS_2100_HLG : VIDEO_CS_2100_PQ)
-			       : VIDEO_CS_DEFAULT;
-	}
+        if (trc == AVCOL_TRC_SMPTE2084)
+                return VIDEO_CS_2100_PQ;
+        if (trc == AVCOL_TRC_ARIB_STD_B67)
+                return VIDEO_CS_2100_HLG;
+
+        switch (s) {
+        case AVCOL_SPC_BT709:
+                return (trc == AVCOL_TRC_IEC61966_2_1) ? VIDEO_CS_SRGB : VIDEO_CS_709;
+        case AVCOL_SPC_FCC:
+        case AVCOL_SPC_BT470BG:
+        case AVCOL_SPC_SMPTE170M:
+        case AVCOL_SPC_SMPTE240M:
+                return VIDEO_CS_601;
+        case AVCOL_SPC_BT2020_NCL:
+        case AVCOL_SPC_BT2020_CL:
+                return VIDEO_CS_2020;
+        case AVCOL_SPC_RGB:
+                return VIDEO_CS_SRGB;
+        default:
+                break;
+        }
+
+        switch (color_primaries) {
+        case AVCOL_PRI_BT2020:
+                return VIDEO_CS_2020;
+        case AVCOL_PRI_BT709:
+                return (trc == AVCOL_TRC_IEC61966_2_1) ? VIDEO_CS_SRGB : VIDEO_CS_709;
+        case AVCOL_PRI_BT470M:
+        case AVCOL_PRI_BT470BG:
+        case AVCOL_PRI_SMPTE170M:
+        case AVCOL_PRI_SMPTE240M:
+                return VIDEO_CS_601;
+        default:
+                break;
+        }
+
+        if (trc == AVCOL_TRC_IEC61966_2_1)
+                return VIDEO_CS_SRGB;
+        if (trc == AVCOL_TRC_BT2020_10 || trc == AVCOL_TRC_BT2020_12)
+                return VIDEO_CS_2020;
+
+        return VIDEO_CS_DEFAULT;
+}
+
+static inline void resolve_decode_color_tags(const struct mp_decode *d, const AVFrame *f,
+                                             enum AVColorSpace *out_spc,
+                                             enum AVColorTransferCharacteristic *out_trc,
+                                             enum AVColorPrimaries *out_pri,
+                                             enum AVColorRange *out_rng)
+{
+        enum AVColorSpace spc = f ? f->colorspace : AVCOL_SPC_UNSPECIFIED;
+        enum AVColorTransferCharacteristic trc = f ? f->color_trc : AVCOL_TRC_UNSPECIFIED;
+        enum AVColorPrimaries pri = f ? f->color_primaries : AVCOL_PRI_UNSPECIFIED;
+        enum AVColorRange rng = f ? f->color_range : AVCOL_RANGE_UNSPECIFIED;
+
+        if (d && d->decoder) {
+                if (spc == AVCOL_SPC_UNSPECIFIED)
+                        spc = d->decoder->colorspace;
+                if (trc == AVCOL_TRC_UNSPECIFIED)
+                        trc = d->decoder->color_trc;
+                if (pri == AVCOL_PRI_UNSPECIFIED)
+                        pri = d->decoder->color_primaries;
+                if (rng == AVCOL_RANGE_UNSPECIFIED)
+                        rng = d->decoder->color_range;
+        }
+
+        if (d && d->stream && d->stream->codecpar) {
+                const AVCodecParameters *cp = d->stream->codecpar;
+                if (spc == AVCOL_SPC_UNSPECIFIED)
+                        spc = cp->color_space;
+                if (trc == AVCOL_TRC_UNSPECIFIED)
+                        trc = cp->color_trc;
+                if (pri == AVCOL_PRI_UNSPECIFIED)
+                        pri = cp->color_primaries;
+                if (rng == AVCOL_RANGE_UNSPECIFIED)
+                        rng = cp->color_range;
+        }
+
+        *out_spc = spc;
+        *out_trc = trc;
+        *out_pri = pri;
+        *out_rng = rng;
 }
 
 static inline enum video_range_type convert_color_range(enum AVColorRange r)
@@ -220,7 +287,8 @@ static inline int get_sws_colorspace(enum AVColorSpace cs)
 	case AVCOL_SPC_SMPTE240M:
 		return SWS_CS_SMPTE240M;
 	case AVCOL_SPC_BT2020_NCL:
-		return SWS_CS_BT2020;
+        case AVCOL_SPC_BT2020_CL:
+                return SWS_CS_BT2020;
 	default:
 		break;
 	}
@@ -237,8 +305,19 @@ static inline int get_sws_range(enum AVColorRange r)
 
 static bool mp_media_init_scaling(mp_media_t *m)
 {
-	int space = get_sws_colorspace(m->v.frame->colorspace);
-	int range = get_sws_range(m->v.frame->color_range);
+        enum AVColorSpace eff_spc;
+        enum AVColorTransferCharacteristic eff_trc;
+        enum AVColorPrimaries eff_pri;
+        enum AVColorRange eff_rng;
+        resolve_decode_color_tags(&m->v, m->v.frame, &eff_spc, &eff_trc, &eff_pri, &eff_rng);
+        if (eff_spc == AVCOL_SPC_UNSPECIFIED) {
+                if (eff_pri == AVCOL_PRI_BT2020)
+                        eff_spc = AVCOL_SPC_BT2020_NCL;
+                else if (eff_pri == AVCOL_PRI_SMPTE170M || eff_pri == AVCOL_PRI_BT470BG || eff_pri == AVCOL_PRI_BT470M)
+                        eff_spc = AVCOL_SPC_SMPTE170M;
+        }
+        int space = get_sws_colorspace(eff_spc);
+        int range = get_sws_range(eff_rng);
 	const int *coeff = sws_getCoefficients(space);
 
 	m->swscale = sws_getCachedContext(NULL, m->v.frame->width, m->v.frame->height, m->v.frame->format,
@@ -424,9 +503,15 @@ void mp_media_next_video(mp_media_t *m, bool preload)
 	if (flip)
 		frame->data[0] -= frame->linesize[0] * ((size_t)f->height - 1);
 
-	new_format = convert_pixel_format(m->scale_format);
-	new_space = convert_color_space(f->colorspace, f->color_trc, f->color_primaries);
-	new_range = m->force_range == VIDEO_RANGE_DEFAULT ? convert_color_range(f->color_range) : m->force_range;
+        enum AVColorSpace frame_spc;
+        enum AVColorTransferCharacteristic frame_trc;
+        enum AVColorPrimaries frame_pri;
+        enum AVColorRange frame_rng;
+        resolve_decode_color_tags(d, f, &frame_spc, &frame_trc, &frame_pri, &frame_rng);
+
+        new_format = convert_pixel_format(m->scale_format);
+        new_space = convert_color_space(frame_spc, frame_trc, frame_pri);
+        new_range = m->force_range == VIDEO_RANGE_DEFAULT ? convert_color_range(frame_rng) : m->force_range;
 
 	if (new_format != frame->format || new_space != m->cur_space || new_range != m->cur_range) {
 		bool success;
@@ -458,15 +543,17 @@ void mp_media_next_video(mp_media_t *m, bool preload)
 	frame->max_luminance = d->max_luminance;
 	frame->flip = flip;
 	frame->flags = m->is_linear_alpha ? OBS_SOURCE_FRAME_LINEAR_ALPHA : 0;
-	switch (f->color_trc) {
-	case AVCOL_TRC_BT709:
-	case AVCOL_TRC_GAMMA22:
-	case AVCOL_TRC_GAMMA28:
-	case AVCOL_TRC_SMPTE170M:
-	case AVCOL_TRC_SMPTE240M:
-	case AVCOL_TRC_IEC61966_2_1:
-		frame->trc = VIDEO_TRC_SRGB;
-		break;
+        switch (frame_trc) {
+        case AVCOL_TRC_BT709:
+        case AVCOL_TRC_GAMMA22:
+        case AVCOL_TRC_GAMMA28:
+        case AVCOL_TRC_SMPTE170M:
+        case AVCOL_TRC_SMPTE240M:
+        case AVCOL_TRC_IEC61966_2_1:
+        case AVCOL_TRC_BT2020_10:
+        case AVCOL_TRC_BT2020_12:
+                frame->trc = VIDEO_TRC_SRGB;
+                break;
 	case AVCOL_TRC_SMPTE2084:
 		frame->trc = VIDEO_TRC_PQ;
 		break;
