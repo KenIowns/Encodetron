@@ -44,7 +44,6 @@
 #include <sys/socket.h>
 #include <sys/sysctl.h>
 #include <sys/user.h>
-#include <unistd.h>
 #if defined(__FreeBSD__)
 #include <libprocstat.h>
 #endif
@@ -1193,7 +1192,5 @@ void os_set_physical_first_thread_affinity(int thread_count)
 	UNUSED_PARAMETER(thread_count);
 }
 
-void os_reset_thread_affinity(void)
-{
-}
+void os_reset_thread_affinity(void) {}
 #endif

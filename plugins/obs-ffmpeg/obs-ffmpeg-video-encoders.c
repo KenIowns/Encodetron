@@ -13,26 +13,30 @@
 bool ffmpeg_video_encoder_init_codec(struct ffmpeg_video_encoder *enc)
 {
 	if (enc->context && enc->avcodec) {
-		enc->context->qmax = (enc->avcodec->id == AV_CODEC_ID_AV1 || enc->avcodec->id == AV_CODEC_ID_HEVC) ? 63 : 51;
-		if (strcmp(enc->avcodec->name, "libsvtav1") != 0 && enc->context->bit_rate > 0 && enc->context->rc_max_rate == 0) {
+		enc->context->qmax = (enc->avcodec->id == AV_CODEC_ID_AV1 || enc->avcodec->id == AV_CODEC_ID_HEVC) ? 63
+														   : 51;
+		if (strcmp(enc->avcodec->name, "libsvtav1") != 0 && enc->context->bit_rate > 0 &&
+		    enc->context->rc_max_rate == 0) {
 			enc->context->rc_max_rate = enc->context->bit_rate;
 		}
 		if (enc->context->bit_rate > 0 && enc->context->rc_buffer_size == 0) {
-			enc->context->rc_buffer_size = (int)(enc->context->rc_max_rate > 0 ? enc->context->rc_max_rate : enc->context->bit_rate);
+			enc->context->rc_buffer_size = (int)(enc->context->rc_max_rate > 0 ? enc->context->rc_max_rate
+											   : enc->context->bit_rate);
 		}
 	}
 	bool applied_aff = false;
 	if (enc->context && enc->avcodec) {
 		const char *cname = enc->avcodec->name ? enc->avcodec->name : "";
-		bool isHw = (enc->avcodec->capabilities & AV_CODEC_CAP_HARDWARE) != 0 ||
-			    strstr(cname, "nvenc") || strstr(cname, "vaapi") || strstr(cname, "qsv") ||
-			    strstr(cname, "amf") || strstr(cname, "videotoolbox") || strstr(cname, "vulkan") ||
-			    strstr(cname, "v4l2m2m") || strstr(cname, "rkmpp") || strstr(cname, "mediacodec");
+		bool isHw = (enc->avcodec->capabilities & AV_CODEC_CAP_HARDWARE) != 0 || strstr(cname, "nvenc") ||
+			    strstr(cname, "vaapi") || strstr(cname, "qsv") || strstr(cname, "amf") ||
+			    strstr(cname, "videotoolbox") || strstr(cname, "vulkan") || strstr(cname, "v4l2m2m") ||
+			    strstr(cname, "rkmpp") || strstr(cname, "mediacodec");
 		if (!isHw) {
 			int phys = os_get_physical_cores();
 			int logi = os_get_logical_cores();
 			if (enc->context->thread_count == 0) {
-				enc->context->thread_count = (enc->context->width > 1920 || enc->context->height > 1080) ? logi : phys;
+				enc->context->thread_count =
+					(enc->context->width > 1920 || enc->context->height > 1080) ? logi : phys;
 				if (enc->context->thread_count < 2)
 					enc->context->thread_count = 2;
 			}
@@ -133,7 +137,10 @@ void ffmpeg_video_encoder_update(struct ffmpeg_video_encoder *enc, int bitrate, 
 		break;
 	case VIDEO_CS_2020:
 		enc->context->color_primaries = AVCOL_PRI_BT2020;
-		enc->context->color_trc = (pix_fmt == AV_PIX_FMT_YUV420P12LE || pix_fmt == AV_PIX_FMT_YUV422P12LE || pix_fmt == AV_PIX_FMT_YUV444P12LE) ? AVCOL_TRC_BT2020_12 : AVCOL_TRC_BT2020_10;
+		enc->context->color_trc = (pix_fmt == AV_PIX_FMT_YUV420P12LE || pix_fmt == AV_PIX_FMT_YUV422P12LE ||
+					   pix_fmt == AV_PIX_FMT_YUV444P12LE)
+						  ? AVCOL_TRC_BT2020_12
+						  : AVCOL_TRC_BT2020_10;
 		colorspace = AVCOL_SPC_BT2020_NCL;
 		break;
 	case VIDEO_CS_2100_PQ:
@@ -148,7 +155,8 @@ void ffmpeg_video_encoder_update(struct ffmpeg_video_encoder *enc, int bitrate, 
 	}
 
 	if (info->colorspace == VIDEO_CS_2100_PQ || info->colorspace == VIDEO_CS_2100_HLG) {
-		const float peak_nits = obs_get_video_hdr_nominal_peak_level() > 0.f ? obs_get_video_hdr_nominal_peak_level() : 1000.f;
+		const float peak_nits =
+			obs_get_video_hdr_nominal_peak_level() > 0.f ? obs_get_video_hdr_nominal_peak_level() : 1000.f;
 		const float sdr_nits = obs_get_video_sdr_white_level() > 0.f ? obs_get_video_sdr_white_level() : 300.f;
 
 		size_t cll_size = 0;
@@ -157,8 +165,8 @@ void ffmpeg_video_encoder_update(struct ffmpeg_video_encoder *enc, int bitrate, 
 			cll->MaxCLL = (unsigned int)peak_nits;
 			cll->MaxFALL = (unsigned int)(sdr_nits < peak_nits ? sdr_nits : peak_nits);
 			AVPacketSideData *sd = av_packet_side_data_new(&enc->context->coded_side_data,
-								 &enc->context->nb_coded_side_data,
-								 AV_PKT_DATA_CONTENT_LIGHT_LEVEL, cll_size, 0);
+								       &enc->context->nb_coded_side_data,
+								       AV_PKT_DATA_CONTENT_LIGHT_LEVEL, cll_size, 0);
 			if (sd)
 				memcpy(sd->data, cll, cll_size);
 			av_free(cll);
@@ -180,8 +188,9 @@ void ffmpeg_video_encoder_update(struct ffmpeg_video_encoder *enc, int bitrate, 
 			mdm->max_luminance = av_make_q((int)peak_nits, 1);
 			mdm->has_luminance = 1;
 			AVPacketSideData *sd = av_packet_side_data_new(&enc->context->coded_side_data,
-								 &enc->context->nb_coded_side_data,
-								 AV_PKT_DATA_MASTERING_DISPLAY_METADATA, mdm_size, 0);
+								       &enc->context->nb_coded_side_data,
+								       AV_PKT_DATA_MASTERING_DISPLAY_METADATA, mdm_size,
+								       0);
 			if (sd)
 				memcpy(sd->data, mdm, mdm_size);
 			av_free(mdm);
@@ -292,14 +301,16 @@ static inline void copy_data(AVFrame *pic, const struct encoder_frame *frame, in
 
 		if (semi_output) {
 			for (int y = 0; y < h_sub; y++) {
-				const uint16_t *src = (const uint16_t *)(frame->data[1] + (size_t)y * frame->linesize[1]);
+				const uint16_t *src =
+					(const uint16_t *)(frame->data[1] + (size_t)y * frame->linesize[1]);
 				uint16_t *dst = (uint16_t *)(pic->data[1] + (size_t)y * pic->linesize[1]);
 				for (int x = 0; x < w_sub * 2; x++)
 					dst[x] = src[x] >> shift;
 			}
 		} else if (semi_input) {
 			for (int y = 0; y < h_sub; y++) {
-				const uint16_t *src_uv = (const uint16_t *)(frame->data[1] + (size_t)y * frame->linesize[1]);
+				const uint16_t *src_uv =
+					(const uint16_t *)(frame->data[1] + (size_t)y * frame->linesize[1]);
 				uint16_t *du = (uint16_t *)(pic->data[1] + (size_t)y * pic->linesize[1]);
 				uint16_t *dv = (uint16_t *)(pic->data[2] + (size_t)y * pic->linesize[2]);
 				for (int x = 0; x < w_sub; x++) {
@@ -312,8 +323,10 @@ static inline void copy_data(AVFrame *pic, const struct encoder_frame *frame, in
 				if (!frame->data[plane])
 					continue;
 				for (int y = 0; y < h_sub; y++) {
-					const uint16_t *src = (const uint16_t *)(frame->data[plane] + (size_t)y * frame->linesize[plane]);
-					uint16_t *dst = (uint16_t *)(pic->data[plane] + (size_t)y * pic->linesize[plane]);
+					const uint16_t *src = (const uint16_t *)(frame->data[plane] +
+										 (size_t)y * frame->linesize[plane]);
+					uint16_t *dst =
+						(uint16_t *)(pic->data[plane] + (size_t)y * pic->linesize[plane]);
 					for (int x = 0; x < w_sub; x++)
 						dst[x] = src[x] >> shift;
 				}
@@ -382,7 +395,7 @@ static void encodetron_attach_ffmpeg_roi(obs_encoder_t *encoder, AVFrame *frame)
 
 	if (list.arr && list.count > 0) {
 		AVFrameSideData *sd = av_frame_new_side_data(frame, AV_FRAME_DATA_REGIONS_OF_INTEREST,
-		                                             list.count * sizeof(AVRegionOfInterest));
+							     list.count * sizeof(AVRegionOfInterest));
 		if (sd)
 			memcpy(sd->data, list.arr, list.count * sizeof(AVRegionOfInterest));
 	}
@@ -406,7 +419,7 @@ bool ffmpeg_video_encode(struct ffmpeg_video_encoder *enc, struct encoder_frame 
 
 	enc->vframe->pts = frame->pts;
 	encodetron_attach_ffmpeg_roi(enc->encoder, enc->vframe);
-        ret = avcodec_send_frame(enc->context, enc->vframe);
+	ret = avcodec_send_frame(enc->context, enc->vframe);
 	if (ret == 0)
 		ret = avcodec_receive_packet(enc->context, &av_pkt);
 

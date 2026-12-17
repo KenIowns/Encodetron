@@ -1392,11 +1392,13 @@ static void init_win_physical_first_cpus(void)
 	GetLogicalProcessorInformationEx(RelationProcessorCore, NULL, &len);
 	if (len > 0) {
 		BYTE *buf = (BYTE *)bmalloc(len);
-		if (buf && GetLogicalProcessorInformationEx(RelationProcessorCore, (PSYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX)buf, &len)) {
+		if (buf && GetLogicalProcessorInformationEx(RelationProcessorCore,
+							    (PSYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX)buf, &len)) {
 			int count = 0;
 			DWORD offset = 0;
 			while (offset < len && count < 64) {
-				PSYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX info = (PSYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX)(buf + offset);
+				PSYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX info =
+					(PSYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX)(buf + offset);
 				if (info->Relationship == RelationProcessorCore && info->Processor.GroupCount > 0) {
 					KAFFINITY m = info->Processor.GroupMask[0].Mask;
 					for (int b = 0; b < 64; ++b) {
@@ -1411,7 +1413,8 @@ static void init_win_physical_first_cpus(void)
 			}
 			offset = 0;
 			while (offset < len && count < 64) {
-				PSYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX info = (PSYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX)(buf + offset);
+				PSYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX info =
+					(PSYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX)(buf + offset);
 				if (info->Relationship == RelationProcessorCore && info->Processor.GroupCount > 0) {
 					KAFFINITY m = info->Processor.GroupMask[0].Mask;
 					bool skipped_first = false;

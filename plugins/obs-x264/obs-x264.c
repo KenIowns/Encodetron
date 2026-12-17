@@ -128,14 +128,26 @@ static void obs_x264_defaults(obs_data_t *settings)
 	obs_data_set_default_string(settings, "cqm_matrix", "optimized");
 	obs_data_set_default_string(settings, "cqm_file", "");
 	obs_data_set_default_string(settings, "cqm_export_path", "");
-	obs_data_set_default_string(settings, "cqm_man_light_i4", "16, 16, 16, 16,\n16, 16, 16, 16,\n16, 16, 16, 16,\n16, 16, 16, 16");
-	obs_data_set_default_string(settings, "cqm_man_light_p4", "16, 16, 16, 16,\n16, 16, 16, 16,\n16, 16, 16, 16,\n16, 16, 16, 16");
-	obs_data_set_default_string(settings, "cqm_man_light_i8", "16, 16, 16, 16, 16, 16, 16, 16,\n16, 16, 16, 16, 16, 16, 16, 16,\n16, 16, 16, 16, 16, 16, 16, 16,\n16, 16, 16, 16, 16, 16, 16, 16,\n16, 16, 16, 16, 16, 16, 16, 16,\n16, 16, 16, 16, 16, 16, 16, 16,\n16, 16, 16, 16, 16, 16, 16, 16,\n16, 16, 16, 16, 16, 16, 16, 16");
-	obs_data_set_default_string(settings, "cqm_man_light_p8", "16, 16, 16, 16, 16, 16, 16, 16,\n16, 16, 16, 16, 16, 16, 16, 16,\n16, 16, 16, 16, 16, 16, 16, 16,\n16, 16, 16, 16, 16, 16, 16, 16,\n16, 16, 16, 16, 16, 16, 16, 16,\n16, 16, 16, 16, 16, 16, 16, 16,\n16, 16, 16, 16, 16, 16, 16, 16,\n16, 16, 16, 16, 16, 16, 16, 16");
-	obs_data_set_default_string(settings, "cqm_man_color_i4", "16, 16, 16, 16,\n16, 16, 16, 16,\n16, 16, 16, 16,\n16, 16, 16, 16");
-	obs_data_set_default_string(settings, "cqm_man_color_p4", "16, 16, 16, 16,\n16, 16, 16, 16,\n16, 16, 16, 16,\n16, 16, 16, 16");
-	obs_data_set_default_string(settings, "cqm_man_color_i8", "16, 16, 16, 16, 16, 16, 16, 16,\n16, 16, 16, 16, 16, 16, 16, 16,\n16, 16, 16, 16, 16, 16, 16, 16,\n16, 16, 16, 16, 16, 16, 16, 16,\n16, 16, 16, 16, 16, 16, 16, 16,\n16, 16, 16, 16, 16, 16, 16, 16,\n16, 16, 16, 16, 16, 16, 16, 16,\n16, 16, 16, 16, 16, 16, 16, 16");
-	obs_data_set_default_string(settings, "cqm_man_color_p8", "16, 16, 16, 16, 16, 16, 16, 16,\n16, 16, 16, 16, 16, 16, 16, 16,\n16, 16, 16, 16, 16, 16, 16, 16,\n16, 16, 16, 16, 16, 16, 16, 16,\n16, 16, 16, 16, 16, 16, 16, 16,\n16, 16, 16, 16, 16, 16, 16, 16,\n16, 16, 16, 16, 16, 16, 16, 16,\n16, 16, 16, 16, 16, 16, 16, 16");
+	obs_data_set_default_string(settings, "cqm_man_light_i4",
+				    "16, 16, 16, 16,\n16, 16, 16, 16,\n16, 16, 16, 16,\n16, 16, 16, 16");
+	obs_data_set_default_string(settings, "cqm_man_light_p4",
+				    "16, 16, 16, 16,\n16, 16, 16, 16,\n16, 16, 16, 16,\n16, 16, 16, 16");
+	obs_data_set_default_string(
+		settings, "cqm_man_light_i8",
+		"16, 16, 16, 16, 16, 16, 16, 16,\n16, 16, 16, 16, 16, 16, 16, 16,\n16, 16, 16, 16, 16, 16, 16, 16,\n16, 16, 16, 16, 16, 16, 16, 16,\n16, 16, 16, 16, 16, 16, 16, 16,\n16, 16, 16, 16, 16, 16, 16, 16,\n16, 16, 16, 16, 16, 16, 16, 16,\n16, 16, 16, 16, 16, 16, 16, 16");
+	obs_data_set_default_string(
+		settings, "cqm_man_light_p8",
+		"16, 16, 16, 16, 16, 16, 16, 16,\n16, 16, 16, 16, 16, 16, 16, 16,\n16, 16, 16, 16, 16, 16, 16, 16,\n16, 16, 16, 16, 16, 16, 16, 16,\n16, 16, 16, 16, 16, 16, 16, 16,\n16, 16, 16, 16, 16, 16, 16, 16,\n16, 16, 16, 16, 16, 16, 16, 16,\n16, 16, 16, 16, 16, 16, 16, 16");
+	obs_data_set_default_string(settings, "cqm_man_color_i4",
+				    "16, 16, 16, 16,\n16, 16, 16, 16,\n16, 16, 16, 16,\n16, 16, 16, 16");
+	obs_data_set_default_string(settings, "cqm_man_color_p4",
+				    "16, 16, 16, 16,\n16, 16, 16, 16,\n16, 16, 16, 16,\n16, 16, 16, 16");
+	obs_data_set_default_string(
+		settings, "cqm_man_color_i8",
+		"16, 16, 16, 16, 16, 16, 16, 16,\n16, 16, 16, 16, 16, 16, 16, 16,\n16, 16, 16, 16, 16, 16, 16, 16,\n16, 16, 16, 16, 16, 16, 16, 16,\n16, 16, 16, 16, 16, 16, 16, 16,\n16, 16, 16, 16, 16, 16, 16, 16,\n16, 16, 16, 16, 16, 16, 16, 16,\n16, 16, 16, 16, 16, 16, 16, 16");
+	obs_data_set_default_string(
+		settings, "cqm_man_color_p8",
+		"16, 16, 16, 16, 16, 16, 16, 16,\n16, 16, 16, 16, 16, 16, 16, 16,\n16, 16, 16, 16, 16, 16, 16, 16,\n16, 16, 16, 16, 16, 16, 16, 16,\n16, 16, 16, 16, 16, 16, 16, 16,\n16, 16, 16, 16, 16, 16, 16, 16,\n16, 16, 16, 16, 16, 16, 16, 16,\n16, 16, 16, 16, 16, 16, 16, 16");
 	obs_data_set_default_int(settings, "cqm_flat_val_4x4", 16);
 	obs_data_set_default_int(settings, "cqm_flat_val_8x8", 64);
 	obs_data_set_default_int(settings, "cqm_light_i4", 16);
@@ -206,15 +218,21 @@ static obs_data_t *last_x264_settings = NULL;
 static void parse_cqm_grid(const char *txt, uint8_t *dst, int count, uint8_t def_val)
 {
 	memset(dst, def_val, count);
-	if (!txt || !*txt) return;
+	if (!txt || !*txt)
+		return;
 	const char *p = txt;
 	int idx = 0;
 	while (*p && idx < count) {
-		while (*p && (*p < '0' || *p > '9') && *p != '-') p++;
-		if (!*p) break;
+		while (*p && (*p < '0' || *p > '9') && *p != '-')
+			p++;
+		if (!*p)
+			break;
 		char *endp = NULL;
 		long v = strtol(p, &endp, 10);
-		if (endp == p) { p++; continue; }
+		if (endp == p) {
+			p++;
+			continue;
+		}
 		dst[idx++] = (uint8_t)(v < 1 ? 1 : (v > 255 ? 255 : v));
 		p = endp;
 	}
@@ -227,29 +245,37 @@ static void write_x264_mat(FILE *fp, const char *name, const uint8_t *m, int cou
 		fprintf(fp, "%d%s", (int)m[i], (i + 1 < count) ? ((i + 1) % cols == 0 ? ",\n" : ", ") : "\n\n");
 }
 
-
-static void load_section_to_prop(const char *buf, const char *sec, const char *prop_name, obs_data_t *settings, int count, int cols)
+static void load_section_to_prop(const char *buf, const char *sec, const char *prop_name, obs_data_t *settings,
+				 int count, int cols)
 {
 	const char *p = strstr(buf, sec);
-	if (!p) return;
+	if (!p)
+		return;
 	p = strchr(p, '=');
-	if (!p) return;
+	if (!p)
+		return;
 	p++;
 	uint8_t vals[64];
 	int idx = 0;
 	while (*p && idx < count) {
-		while (*p && (*p < '0' || *p > '9') && *p != '=' && *p != '[') p++;
-		if (!*p || *p == '=' || *p == '[') break;
+		while (*p && (*p < '0' || *p > '9') && *p != '=' && *p != '[')
+			p++;
+		if (!*p || *p == '=' || *p == '[')
+			break;
 		char *endp = NULL;
 		long v = strtol(p, &endp, 10);
-		if (endp == p) { p++; continue; }
+		if (endp == p) {
+			p++;
+			continue;
+		}
 		vals[idx++] = (uint8_t)(v < 1 ? 1 : (v > 255 ? 255 : v));
 		p = endp;
 	}
 	if (idx == count) {
 		struct dstr out = {0};
 		for (int i = 0; i < count; i++)
-			dstr_catf(&out, "%d%s", (int)vals[i], (i + 1 < count) ? ((i + 1) % cols == 0 ? ",\n" : ", ") : "");
+			dstr_catf(&out, "%d%s", (int)vals[i],
+				  (i + 1 < count) ? ((i + 1) % cols == 0 ? ",\n" : ", ") : "");
 		obs_data_set_string(settings, prop_name, out.array);
 		dstr_free(&out);
 	}
@@ -257,11 +283,14 @@ static void load_section_to_prop(const char *buf, const char *sec, const char *p
 
 static bool cqm_file_modified(obs_properties_t *ppts, obs_property_t *p, obs_data_t *settings)
 {
-	UNUSED_PARAMETER(ppts); UNUSED_PARAMETER(p);
+	UNUSED_PARAMETER(ppts);
+	UNUSED_PARAMETER(p);
 	const char *cf = obs_data_get_string(settings, "cqm_file");
-	if (!cf || !*cf) return false;
+	if (!cf || !*cf)
+		return false;
 	FILE *fp = fopen(cf, "rb");
-	if (!fp) return false;
+	if (!fp)
+		return false;
 	fseek(fp, 0, SEEK_END);
 	long sz = ftell(fp);
 	fseek(fp, 0, SEEK_SET);
@@ -283,12 +312,13 @@ static bool cqm_file_modified(obs_properties_t *ppts, obs_property_t *p, obs_dat
 	return true;
 }
 
-
 static bool cqm_export_path_modified(obs_properties_t *ppts, obs_property_t *p, obs_data_t *settings)
 {
-	UNUSED_PARAMETER(ppts); UNUSED_PARAMETER(p);
+	UNUSED_PARAMETER(ppts);
+	UNUSED_PARAMETER(p);
 	const char *out_path = obs_data_get_string(settings, "cqm_export_path");
-	if (!out_path || !*out_path) return false;
+	if (!out_path || !*out_path)
+		return false;
 
 	uint8_t m4iy[16], m4py[16], m4ic[16], m4pc[16], m8iy[64], m8py[64], m8ic[64], m8pc[64];
 	parse_cqm_grid(obs_data_get_string(settings, "cqm_man_light_i4"), m4iy, 16, 16);
@@ -342,9 +372,12 @@ static bool cqm_matrix_modified(obs_properties_t *ppts, obs_property_t *p, obs_d
 
 	p = obs_properties_get(ppts, "cqm_group_color");
 	obs_property_set_visible(p, is_custom_flat_lc);
-	p = obs_properties_get(ppts, "cqm_man_group_light"); obs_property_set_visible(p, is_custom);
-	p = obs_properties_get(ppts, "cqm_man_group_color"); obs_property_set_visible(p, is_custom);
-	p = obs_properties_get(ppts, "cqm_export_path"); obs_property_set_visible(p, false);
+	p = obs_properties_get(ppts, "cqm_man_group_light");
+	obs_property_set_visible(p, is_custom);
+	p = obs_properties_get(ppts, "cqm_man_group_color");
+	obs_property_set_visible(p, is_custom);
+	p = obs_properties_get(ppts, "cqm_export_path");
+	obs_property_set_visible(p, false);
 	return true;
 }
 
@@ -405,9 +438,10 @@ static obs_properties_t *obs_x264_props(void *unused)
 	obs_property_set_modified_callback(list, cqm_matrix_modified);
 
 	obs_properties_add_path(props, "cqm_file", "Quantization Matrix File", OBS_PATH_FILE,
-			      "CQM Files (*.cfg *.cqm *.txt);;All Files (*.*)", NULL);
+				"CQM Files (*.cfg *.cqm *.txt);;All Files (*.*)", NULL);
 	obs_property_set_modified_callback(obs_properties_get(props, "cqm_file"), cqm_file_modified);
-	obs_property_t *exp264 = obs_properties_add_path(props, "cqm_export_path", "", OBS_PATH_FILE_SAVE, "CQM Files (*.cfg);;All Files (*.*)", NULL);
+	obs_property_t *exp264 = obs_properties_add_path(props, "cqm_export_path", "", OBS_PATH_FILE_SAVE,
+							 "CQM Files (*.cfg);;All Files (*.*)", NULL);
 	obs_property_set_modified_callback(exp264, cqm_export_path_modified);
 	obs_property_set_visible(exp264, false);
 	obs_properties_t *ml = obs_properties_create();
@@ -415,17 +449,23 @@ static obs_properties_t *obs_x264_props(void *unused)
 	obs_properties_add_text(ml, "cqm_man_light_p4", "Inter 4x4 (16 values)", OBS_TEXT_MULTILINE);
 	obs_properties_add_text(ml, "cqm_man_light_i8", "Intra 8x8 (64 values)", OBS_TEXT_MULTILINE);
 	obs_properties_add_text(ml, "cqm_man_light_p8", "Inter 8x8 (64 values)", OBS_TEXT_MULTILINE);
-	obs_property_set_visible(obs_properties_add_group(props, "cqm_man_group_light", "Manual Matrix — Light (Luma)", OBS_GROUP_NORMAL, ml), false);
+	obs_property_set_visible(obs_properties_add_group(props, "cqm_man_group_light", "Manual Matrix — Light (Luma)",
+							  OBS_GROUP_NORMAL, ml),
+				 false);
 	obs_properties_t *mc = obs_properties_create();
 	obs_properties_add_text(mc, "cqm_man_color_i4", "Intra 4x4 (16 values)", OBS_TEXT_MULTILINE);
 	obs_properties_add_text(mc, "cqm_man_color_p4", "Inter 4x4 (16 values)", OBS_TEXT_MULTILINE);
 	obs_properties_add_text(mc, "cqm_man_color_i8", "Intra 8x8 (64 values)", OBS_TEXT_MULTILINE);
 	obs_properties_add_text(mc, "cqm_man_color_p8", "Inter 8x8 (64 values)", OBS_TEXT_MULTILINE);
-	obs_property_set_visible(obs_properties_add_group(props, "cqm_man_group_color", "Manual Matrix — Color / Colour (Chroma)", OBS_GROUP_NORMAL, mc), false);
+	obs_property_set_visible(obs_properties_add_group(props, "cqm_man_group_color",
+							  "Manual Matrix — Color / Colour (Chroma)", OBS_GROUP_NORMAL,
+							  mc),
+				 false);
 	obs_properties_add_int(props, "cqm_flat_val_4x4", "Flat Matrix Value 4x4", 1, 255, 1);
 	obs_properties_add_int(props, "cqm_flat_val_8x8", "Flat Matrix Value 8x8", 1, 255, 1);
 	obs_properties_add_int(props, "luma_qp_offset", "Luma QP Offset (0 = Default)", -12, 12, 1);
-	obs_properties_add_int(props, "chroma_qp_offset", "Chroma QP Offset (0 = Default, -3 to -12 for CQM \"Optimized\")", -12, 12, 1);
+	obs_properties_add_int(props, "chroma_qp_offset",
+			       "Chroma QP Offset (0 = Default, -3 to -12 for CQM \"Optimized\")", -12, 12, 1);
 
 	obs_properties_t *light_props = obs_properties_create();
 	obs_properties_add_int(light_props, "cqm_light_i4", "Intra 4x4", 1, 255, 1);
@@ -446,13 +486,15 @@ static obs_properties_t *obs_x264_props(void *unused)
 
 	obs_properties_add_int(props, "refs", "P-Frames (Ref)", 1, 16, 1);
 	obs_properties_add_int(props, "bf", "Max B-Frames", 0, 32, 1);
-	obs_property_t *bref_x264 = obs_properties_add_list(props, "b_ref_mode", "B-Frames as Reference", OBS_COMBO_TYPE_LIST, OBS_COMBO_FORMAT_STRING);
+	obs_property_t *bref_x264 = obs_properties_add_list(props, "b_ref_mode", "B-Frames as Reference",
+							    OBS_COMBO_TYPE_LIST, OBS_COMBO_FORMAT_STRING);
 	obs_property_list_add_string(bref_x264, "Disabled", "none");
 	obs_property_list_add_string(bref_x264, "Strict", "strict");
 	obs_property_list_add_string(bref_x264, "Normal (B-Pyramid)", "normal");
 	obs_properties_add_int(props, "rc_lookahead", "RC Lookahead (Frames)", 0, 600, 1);
 	obs_properties_add_int(props, "sync_lookahead", "Sync Lookahead (Frames)", 0, 600, 1);
-	obs_property_t *aq_x264 = obs_properties_add_list(props, "aq_mode", "AQ Mode", OBS_COMBO_TYPE_LIST, OBS_COMBO_FORMAT_INT);
+	obs_property_t *aq_x264 =
+		obs_properties_add_list(props, "aq_mode", "AQ Mode", OBS_COMBO_TYPE_LIST, OBS_COMBO_FORMAT_INT);
 	obs_property_list_add_int(aq_x264, "0 - Disabled", 0);
 	obs_property_list_add_int(aq_x264, "1 - Variance AQ (Default)", 1);
 	obs_property_list_add_int(aq_x264, "2 - Auto-Variance AQ", 2);
@@ -544,7 +586,7 @@ static inline void apply_x264_profile(struct obs_x264 *obsx264, const char *prof
 			else if (obsx264->params.i_csp == X264_CSP_I422)
 				eff_profile = "high422";
 			else if (astrcmpi(profile, "high") == 0 || astrcmpi(profile, "main") == 0 ||
-			         astrcmpi(profile, "baseline") == 0)
+				 astrcmpi(profile, "baseline") == 0)
 				eff_profile = "high10";
 		}
 		int ret = x264_param_apply_profile(&obsx264->params, eff_profile);
@@ -699,7 +741,6 @@ static void update_params(struct obs_x264 *obsx264, obs_data_t *settings, const 
 	obsx264->params.p_log_private = obsx264;
 	obsx264->params.i_log_level = X264_LOG_WARNING;
 
-
 	if (obs_data_has_user_value(settings, "bf"))
 		obsx264->params.i_bframe = bf;
 
@@ -765,7 +806,7 @@ static void update_params(struct obs_x264 *obsx264, obs_data_t *settings, const 
 		obsx264->params.rc.f_rf_constant = (float)crf;
 	}
 
-        enum video_format fmt = info.format;
+	enum video_format fmt = info.format;
 	if (fmt == VIDEO_FORMAT_NONE)
 		fmt = obs_encoder_get_preferred_video_format(obsx264->encoder);
 	if (fmt == VIDEO_FORMAT_NONE) {
@@ -806,13 +847,12 @@ static void update_params(struct obs_x264 *obsx264, obs_data_t *settings, const 
 	} else if (fmt == VIDEO_FORMAT_P416) {
 		obsx264->params.i_csp = X264_CSP_I444;
 		obsx264->params.i_bitdepth = 10;
+	} else {
+		obsx264->params.i_csp = X264_CSP_NV12;
+		obsx264->params.i_bitdepth = 8;
 	}
-        else {
-                obsx264->params.i_csp = X264_CSP_NV12;
-                obsx264->params.i_bitdepth = 8;
-        }
 
-        if (obsx264->params.i_bitdepth >= 10) {
+	if (obsx264->params.i_bitdepth >= 10) {
 		obsx264->params.rc.i_qp_max = 81;
 	} else {
 		obsx264->params.rc.i_qp_max = 69;
@@ -820,70 +860,28 @@ static void update_params(struct obs_x264 *obsx264, obs_data_t *settings, const 
 
 	const char *cqm_matrix = obs_data_get_string(settings, "cqm_matrix");
 	if (cqm_matrix && astrcmpi(cqm_matrix, "optimized") == 0) {
-		static const uint8_t opt_4iy[16] = {
-			13,17,23,5,
-			17,19,17,5,
-			23,17,17,5,
-			5,5,5,3
-		};
-		static const uint8_t opt_4ic[16] = {
-			115,115,127,109,
-			115,127,127,109,
-			127,127,127,109,
-			109,109,109,105
-		};
-		static const uint8_t opt_4py[16] = {
-			13,17,23,5,
-			17,19,17,5,
-			23,17,17,5,
-			5,5,5,3
-		};
-		static const uint8_t opt_4pc[16] = {
-			115,115,127,109,
-			115,127,127,109,
-			127,127,127,109,
-			109,109,109,105
-		};
-		static const uint8_t opt_8iy[64] = {
-			11,13,20,23,39,17,11,11,
-			13,17,20,23,23,39,7,7,
-			20,20,23,39,20,23,11,11,
-			23,23,39,23,23,20,7,7,
-			39,23,20,23,20,23,11,11,
-			17,39,23,20,23,39,7,9,
-			11,7,11,7,11,7,9,7,
-			11,7,11,7,11,9,7,3
-		};
-		static const uint8_t opt_8ic[64] = {
-			19,23,31,37,53,29,19,19,
-			23,29,31,37,37,53,13,13,
-			31,31,37,53,31,37,19,19,
-			37,37,53,37,37,31,13,13,
-			53,37,31,37,31,37,19,19,
-			29,53,37,31,37,53,13,17,
-			19,13,19,13,19,13,17,13,
-			19,13,19,13,19,17,13,11
-		};
-		static const uint8_t opt_8py[64] = {
-			11,13,20,23,39,17,11,11,
-			13,17,20,23,23,39,7,7,
-			20,20,23,39,20,23,11,11,
-			23,23,39,23,23,20,7,7,
-			39,23,20,23,20,23,11,11,
-			17,39,23,20,23,39,7,9,
-			11,7,11,7,11,7,9,7,
-			11,7,11,7,11,9,7,3
-		};
-		static const uint8_t opt_8pc[64] = {
-			19,23,31,37,53,29,19,19,
-			23,29,31,37,37,53,13,13,
-			31,31,37,53,31,37,19,19,
-			37,37,53,37,37,31,13,13,
-			53,37,31,37,31,37,19,19,
-			29,53,37,31,37,53,13,17,
-			19,13,19,13,19,13,17,13,
-			19,13,19,13,19,17,13,11
-		};
+		static const uint8_t opt_4iy[16] = {13, 17, 23, 5, 17, 19, 17, 5, 23, 17, 17, 5, 5, 5, 5, 3};
+		static const uint8_t opt_4ic[16] = {115, 115, 127, 109, 115, 127, 127, 109,
+						    127, 127, 127, 109, 109, 109, 109, 105};
+		static const uint8_t opt_4py[16] = {13, 17, 23, 5, 17, 19, 17, 5, 23, 17, 17, 5, 5, 5, 5, 3};
+		static const uint8_t opt_4pc[16] = {115, 115, 127, 109, 115, 127, 127, 109,
+						    127, 127, 127, 109, 109, 109, 109, 105};
+		static const uint8_t opt_8iy[64] = {11, 13, 20, 23, 39, 17, 11, 11, 13, 17, 20, 23, 23, 39, 7, 7,
+						    20, 20, 23, 39, 20, 23, 11, 11, 23, 23, 39, 23, 23, 20, 7, 7,
+						    39, 23, 20, 23, 20, 23, 11, 11, 17, 39, 23, 20, 23, 39, 7, 9,
+						    11, 7,  11, 7,  11, 7,  9,  7,  11, 7,  11, 7,  11, 9,  7, 3};
+		static const uint8_t opt_8ic[64] = {19, 23, 31, 37, 53, 29, 19, 19, 23, 29, 31, 37, 37, 53, 13, 13,
+						    31, 31, 37, 53, 31, 37, 19, 19, 37, 37, 53, 37, 37, 31, 13, 13,
+						    53, 37, 31, 37, 31, 37, 19, 19, 29, 53, 37, 31, 37, 53, 13, 17,
+						    19, 13, 19, 13, 19, 13, 17, 13, 19, 13, 19, 13, 19, 17, 13, 11};
+		static const uint8_t opt_8py[64] = {11, 13, 20, 23, 39, 17, 11, 11, 13, 17, 20, 23, 23, 39, 7, 7,
+						    20, 20, 23, 39, 20, 23, 11, 11, 23, 23, 39, 23, 23, 20, 7, 7,
+						    39, 23, 20, 23, 20, 23, 11, 11, 17, 39, 23, 20, 23, 39, 7, 9,
+						    11, 7,  11, 7,  11, 7,  9,  7,  11, 7,  11, 7,  11, 9,  7, 3};
+		static const uint8_t opt_8pc[64] = {19, 23, 31, 37, 53, 29, 19, 19, 23, 29, 31, 37, 37, 53, 13, 13,
+						    31, 31, 37, 53, 31, 37, 19, 19, 37, 37, 53, 37, 37, 31, 13, 13,
+						    53, 37, 31, 37, 31, 37, 19, 19, 29, 53, 37, 31, 37, 53, 13, 17,
+						    19, 13, 19, 13, 19, 13, 17, 13, 19, 13, 19, 13, 19, 17, 13, 11};
 		obsx264->params.i_cqm_preset = X264_CQM_CUSTOM;
 		memcpy(obsx264->params.cqm_4iy, opt_4iy, sizeof(obsx264->params.cqm_4iy));
 		memcpy(obsx264->params.cqm_4py, opt_4py, sizeof(obsx264->params.cqm_4py));
@@ -898,14 +896,22 @@ static void update_params(struct obs_x264 *obsx264, obs_data_t *settings, const 
 	} else if (cqm_matrix && astrcmpi(cqm_matrix, "custom") == 0) {
 		{
 			obsx264->params.i_cqm_preset = X264_CQM_CUSTOM;
-			parse_cqm_grid(obs_data_get_string(settings, "cqm_man_light_i4"), obsx264->params.cqm_4iy, 16, 16);
-			parse_cqm_grid(obs_data_get_string(settings, "cqm_man_light_p4"), obsx264->params.cqm_4py, 16, 16);
-			parse_cqm_grid(obs_data_get_string(settings, "cqm_man_color_i4"), obsx264->params.cqm_4ic, 16, 16);
-			parse_cqm_grid(obs_data_get_string(settings, "cqm_man_color_p4"), obsx264->params.cqm_4pc, 16, 16);
-			parse_cqm_grid(obs_data_get_string(settings, "cqm_man_light_i8"), obsx264->params.cqm_8iy, 64, 16);
-			parse_cqm_grid(obs_data_get_string(settings, "cqm_man_light_p8"), obsx264->params.cqm_8py, 64, 16);
-			parse_cqm_grid(obs_data_get_string(settings, "cqm_man_color_i8"), obsx264->params.cqm_8ic, 64, 16);
-			parse_cqm_grid(obs_data_get_string(settings, "cqm_man_color_p8"), obsx264->params.cqm_8pc, 64, 16);
+			parse_cqm_grid(obs_data_get_string(settings, "cqm_man_light_i4"), obsx264->params.cqm_4iy, 16,
+				       16);
+			parse_cqm_grid(obs_data_get_string(settings, "cqm_man_light_p4"), obsx264->params.cqm_4py, 16,
+				       16);
+			parse_cqm_grid(obs_data_get_string(settings, "cqm_man_color_i4"), obsx264->params.cqm_4ic, 16,
+				       16);
+			parse_cqm_grid(obs_data_get_string(settings, "cqm_man_color_p4"), obsx264->params.cqm_4pc, 16,
+				       16);
+			parse_cqm_grid(obs_data_get_string(settings, "cqm_man_light_i8"), obsx264->params.cqm_8iy, 64,
+				       16);
+			parse_cqm_grid(obs_data_get_string(settings, "cqm_man_light_p8"), obsx264->params.cqm_8py, 64,
+				       16);
+			parse_cqm_grid(obs_data_get_string(settings, "cqm_man_color_i8"), obsx264->params.cqm_8ic, 64,
+				       16);
+			parse_cqm_grid(obs_data_get_string(settings, "cqm_man_color_p8"), obsx264->params.cqm_8pc, 64,
+				       16);
 		}
 	} else if (cqm_matrix && astrcmpi(cqm_matrix, "custom_flat") == 0) {
 		int val4 = (int)obs_data_get_int(settings, "cqm_flat_val_4x4");
@@ -952,8 +958,8 @@ static void update_params(struct obs_x264 *obsx264, obs_data_t *settings, const 
 				*vals[i] = 255;
 		}
 
-		if (l_i4 == 16 && l_p4 == 16 && l_i8 == 16 && l_p8 == 16 &&
-		    c_i4 == 16 && c_p4 == 16 && c_i8 == 16 && c_p8 == 16) {
+		if (l_i4 == 16 && l_p4 == 16 && l_i8 == 16 && l_p8 == 16 && c_i4 == 16 && c_p4 == 16 && c_i8 == 16 &&
+		    c_p8 == 16) {
 			obsx264->params.i_cqm_preset = X264_CQM_FLAT;
 		} else {
 			obsx264->params.i_cqm_preset = X264_CQM_CUSTOM;
@@ -965,7 +971,8 @@ static void update_params(struct obs_x264 *obsx264, obs_data_t *settings, const 
 			memset(obsx264->params.cqm_4pc, (uint8_t)c_p4, 16);
 			memset(obsx264->params.cqm_8ic, (uint8_t)c_i8, 64);
 			memset(obsx264->params.cqm_8pc, (uint8_t)c_p8, 64);
-			info("Quantization Matrix: Custom Flat (Light: %d/%d/%d/%d, Color: %d/%d/%d/%d)", l_i4, l_p4, l_i8, l_p8, c_i4, c_p4, c_i8, c_p8);
+			info("Quantization Matrix: Custom Flat (Light: %d/%d/%d/%d, Color: %d/%d/%d/%d)", l_i4, l_p4,
+			     l_i8, l_p8, c_i4, c_p4, c_i8, c_p8);
 		}
 	} else {
 		obsx264->params.i_cqm_preset = X264_CQM_FLAT;
@@ -1029,17 +1036,25 @@ static bool update_settings(struct obs_x264 *obsx264, obs_data_t *settings, bool
 	const char *enc_bref = obs_data_get_string(settings, "b_ref_mode");
 	int enc_rc_la = (int)obs_data_get_int(settings, "rc_lookahead");
 	int enc_sync_la = (int)obs_data_get_int(settings, "sync_lookahead");
-	if (enc_refs >= 1 && enc_refs <= 16) obsx264->params.i_frame_reference = enc_refs;
-	if (enc_bf >= 0 && enc_bf <= 32) obsx264->params.i_bframe = enc_bf;
+	if (enc_refs >= 1 && enc_refs <= 16)
+		obsx264->params.i_frame_reference = enc_refs;
+	if (enc_bf >= 0 && enc_bf <= 32)
+		obsx264->params.i_bframe = enc_bf;
 	if (enc_bref && *enc_bref) {
-		if (strcmp(enc_bref, "none") == 0) obsx264->params.i_bframe_pyramid = X264_B_PYRAMID_NONE;
-		else if (strcmp(enc_bref, "strict") == 0) obsx264->params.i_bframe_pyramid = X264_B_PYRAMID_STRICT;
-		else obsx264->params.i_bframe_pyramid = X264_B_PYRAMID_NORMAL;
+		if (strcmp(enc_bref, "none") == 0)
+			obsx264->params.i_bframe_pyramid = X264_B_PYRAMID_NONE;
+		else if (strcmp(enc_bref, "strict") == 0)
+			obsx264->params.i_bframe_pyramid = X264_B_PYRAMID_STRICT;
+		else
+			obsx264->params.i_bframe_pyramid = X264_B_PYRAMID_NORMAL;
 	}
-	if (enc_rc_la >= 0 && enc_rc_la <= 600) obsx264->params.rc.i_lookahead = enc_rc_la;
-	if (enc_sync_la >= 0 && enc_sync_la <= 600) obsx264->params.i_sync_lookahead = enc_sync_la;
+	if (enc_rc_la >= 0 && enc_rc_la <= 600)
+		obsx264->params.rc.i_lookahead = enc_rc_la;
+	if (enc_sync_la >= 0 && enc_sync_la <= 600)
+		obsx264->params.i_sync_lookahead = enc_sync_la;
 	int enc_aq = (int)obs_data_get_int(settings, "aq_mode");
-	if (enc_aq >= 0 && enc_aq <= 4) obsx264->params.rc.i_aq_mode = enc_aq;
+	if (enc_aq >= 0 && enc_aq <= 4)
+		obsx264->params.rc.i_aq_mode = enc_aq;
 	struct obs_options options = obs_parse_options(obs_data_get_string(settings, "x264opts"));
 	bool repeat_headers = obs_data_get_bool(settings, "repeat_headers");
 
@@ -1152,10 +1167,12 @@ static void *obs_x264_create(obs_data_t *settings, obs_encoder_t *encoder)
 	obsx264->encoder = encoder;
 
 	if (update_settings(obsx264, settings, false)) {
-		info("Encodetron x264 open: i_csp=0x%x i_bitdepth=%d", obsx264->params.i_csp, obsx264->params.i_bitdepth);
-		os_set_physical_first_thread_affinity(obsx264->params.i_threads > 0 ? obsx264->params.i_threads : os_get_logical_cores());
-	obsx264->context = x264_encoder_open(&obsx264->params);
-	os_reset_thread_affinity();
+		info("Encodetron x264 open: i_csp=0x%x i_bitdepth=%d", obsx264->params.i_csp,
+		     obsx264->params.i_bitdepth);
+		os_set_physical_first_thread_affinity(obsx264->params.i_threads > 0 ? obsx264->params.i_threads
+										    : os_get_logical_cores());
+		obsx264->context = x264_encoder_open(&obsx264->params);
+		os_reset_thread_affinity();
 
 		if (obsx264->context == NULL)
 			warn("x264 failed to load");
@@ -1217,10 +1234,10 @@ static inline void init_pic_data(struct obs_x264 *obsx264, x264_picture_t *pic, 
 		int h_sub = (base_csp == X264_CSP_I444 || base_csp == X264_CSP_I422) ? h_full : (h_full / 2);
 
 		size_t stride0 = ((size_t)w_full * 2 + 63) & ~(size_t)63;
-		size_t stride1 = (base_csp == X264_CSP_NV12)
-		                     ? (((size_t)w_full * 2 + 63) & ~(size_t)63)
-		                     : (((size_t)w_sub * 2 + 63) & ~(size_t)63);
-		size_t total_bytes = stride0 * (size_t)h_full + stride1 * (size_t)h_sub * (pic->img.i_plane == 3 ? 2 : 1);
+		size_t stride1 = (base_csp == X264_CSP_NV12) ? (((size_t)w_full * 2 + 63) & ~(size_t)63)
+							     : (((size_t)w_sub * 2 + 63) & ~(size_t)63);
+		size_t total_bytes =
+			stride0 * (size_t)h_full + stride1 * (size_t)h_sub * (pic->img.i_plane == 3 ? 2 : 1);
 
 		if (total_bytes > obsx264->plane10_cap) {
 			bfree(obsx264->plane10_buf);
@@ -1243,7 +1260,8 @@ static inline void init_pic_data(struct obs_x264 *obsx264, x264_picture_t *pic, 
 			pic->img.i_stride[1] = (int)stride1;
 			pic->img.plane[1] = dst_uv;
 			for (int y = 0; y < h_sub; y++) {
-				const uint16_t *src = (const uint16_t *)(frame->data[1] + (size_t)y * frame->linesize[1]);
+				const uint16_t *src =
+					(const uint16_t *)(frame->data[1] + (size_t)y * frame->linesize[1]);
 				uint16_t *dst = (uint16_t *)(dst_uv + (size_t)y * stride1);
 				for (int x = 0; x < w_full; x++)
 					dst[x] = src[x] >> 6;
@@ -1256,7 +1274,8 @@ static inline void init_pic_data(struct obs_x264 *obsx264, x264_picture_t *pic, 
 			pic->img.plane[1] = dst_u;
 			pic->img.plane[2] = dst_v;
 			for (int y = 0; y < h_sub; y++) {
-				const uint16_t *src_uv = (const uint16_t *)(frame->data[1] + (size_t)y * frame->linesize[1]);
+				const uint16_t *src_uv =
+					(const uint16_t *)(frame->data[1] + (size_t)y * frame->linesize[1]);
 				uint16_t *du = (uint16_t *)(dst_u + (size_t)y * stride1);
 				uint16_t *dv = (uint16_t *)(dst_v + (size_t)y * stride1);
 				for (int x = 0; x < w_sub; x++) {
@@ -1272,8 +1291,10 @@ static inline void init_pic_data(struct obs_x264 *obsx264, x264_picture_t *pic, 
 			pic->img.plane[1] = dst_u;
 			pic->img.plane[2] = dst_v;
 			for (int y = 0; y < h_sub; y++) {
-				const uint16_t *su = (const uint16_t *)(frame->data[1] + (size_t)y * frame->linesize[1]);
-				const uint16_t *sv = (const uint16_t *)(frame->data[2] + (size_t)y * frame->linesize[2]);
+				const uint16_t *su =
+					(const uint16_t *)(frame->data[1] + (size_t)y * frame->linesize[1]);
+				const uint16_t *sv =
+					(const uint16_t *)(frame->data[2] + (size_t)y * frame->linesize[2]);
 				uint16_t *du = (uint16_t *)(dst_u + (size_t)y * stride1);
 				uint16_t *dv = (uint16_t *)(dst_v + (size_t)y * stride1);
 				for (int x = 0; x < w_sub; x++) {
@@ -1405,13 +1426,9 @@ static bool obs_x264_sei(void *data, uint8_t **sei, size_t *size)
 
 static inline bool valid_format(enum video_format format)
 {
-	return format == VIDEO_FORMAT_I420 ||
-	format == VIDEO_FORMAT_NV12 ||
-		format == VIDEO_FORMAT_I444 ||
-			format == VIDEO_FORMAT_I010 ||
-				format == VIDEO_FORMAT_P010 ||
-			format == VIDEO_FORMAT_P216 ||
-				format == VIDEO_FORMAT_P416;
+	return format == VIDEO_FORMAT_I420 || format == VIDEO_FORMAT_NV12 || format == VIDEO_FORMAT_I444 ||
+	       format == VIDEO_FORMAT_I010 || format == VIDEO_FORMAT_P010 || format == VIDEO_FORMAT_P216 ||
+	       format == VIDEO_FORMAT_P416;
 }
 
 static void obs_x264_video_info(void *data, struct video_scale_info *info)
@@ -1428,7 +1445,9 @@ static void obs_x264_video_info(void *data, struct video_scale_info *info)
 	info->format = pref_format;
 
 	int want_bd = (pref_format == VIDEO_FORMAT_P010 || pref_format == VIDEO_FORMAT_I010 ||
-	               pref_format == VIDEO_FORMAT_P216 || pref_format == VIDEO_FORMAT_P416) ? 10 : 8;
+		       pref_format == VIDEO_FORMAT_P216 || pref_format == VIDEO_FORMAT_P416)
+			      ? 10
+			      : 8;
 	int want_csp = obsx264->params.i_csp;
 	if (pref_format == VIDEO_FORMAT_NV12 || pref_format == VIDEO_FORMAT_P010)
 		want_csp = X264_CSP_NV12;
@@ -1444,15 +1463,19 @@ static void obs_x264_video_info(void *data, struct video_scale_info *info)
 		obsx264->params.i_csp = want_csp;
 		obsx264->params.rc.i_qp_max = (want_bd >= 10) ? 81 : 69;
 		if (want_bd >= 10) {
-			const char *prof = (want_csp == X264_CSP_I444) ? "high444" : (want_csp == X264_CSP_I422 ? "high422" : "high10");
+			const char *prof = (want_csp == X264_CSP_I444)
+						   ? "high444"
+						   : (want_csp == X264_CSP_I422 ? "high422" : "high10");
 			x264_param_apply_profile(&obsx264->params, prof);
 		}
 		if (obsx264->context)
 			x264_encoder_close(obsx264->context);
-		info("Encodetron x264 synced in video_info for format=%d: i_csp=0x%x i_bitdepth=%d", pref_format, obsx264->params.i_csp, obsx264->params.i_bitdepth);
-		os_set_physical_first_thread_affinity(obsx264->params.i_threads > 0 ? obsx264->params.i_threads : os_get_logical_cores());
-	obsx264->context = x264_encoder_open(&obsx264->params);
-	os_reset_thread_affinity();
+		info("Encodetron x264 synced in video_info for format=%d: i_csp=0x%x i_bitdepth=%d", pref_format,
+		     obsx264->params.i_csp, obsx264->params.i_bitdepth);
+		os_set_physical_first_thread_affinity(obsx264->params.i_threads > 0 ? obsx264->params.i_threads
+										    : os_get_logical_cores());
+		obsx264->context = x264_encoder_open(&obsx264->params);
+		os_reset_thread_affinity();
 		if (obsx264->context) {
 			bfree(obsx264->extra_data);
 			bfree(obsx264->sei);

@@ -3810,7 +3810,6 @@ void OBSBasicSettings::SaveAdvancedSettings()
 	SaveSpinBox(ui->sdrWhiteLevel, "Video", "SdrWhiteLevel");
 	SaveSpinBox(ui->hdrNominalPeakLevel, "Video", "HdrNominalPeakLevel");
 	obs_set_video_levels((float)ui->sdrWhiteLevel->value(), (float)ui->hdrNominalPeakLevel->value());
-	obs_set_video_levels((float)ui->sdrWhiteLevel->value(), (float)ui->hdrNominalPeakLevel->value());
 	if (obs_audio_monitoring_available()) {
 		SaveCombo(ui->monitoringDevice, "Audio", "MonitoringDeviceName");
 		SaveComboData(ui->monitoringDevice, "Audio", "MonitoringDeviceId");
