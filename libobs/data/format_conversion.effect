@@ -241,7 +241,7 @@ float PS_P010_PQ_Y_709_2020(FragPos frag_in) : TARGET
 {
 	float3 rgb = encodetron_to_linear(image.Load(int3(frag_in.pos.xy, 0)).rgb) * sdr_white_nits_over_maximum;
 	rgb = rec709_to_rec2020(rgb);
-	rgb = (sdr_white_nits_over_maximum >= 0.99) ? srgb_linear_to_nonlinear(rgb) : linear_to_st2084(pow(max(rgb, float3(0.0, 0.0, 0.0)), float3(0.84, 0.84, 0.84)));
+	rgb = (sdr_white_nits_over_maximum >= 0.99) ? srgb_linear_to_nonlinear(rgb) : linear_to_st2084(max(rgb, float3(0.0, 0.0, 0.0)));
 	float y = dot(color_vec0.xyz, rgb) + color_vec0.w;
 	y = floor(saturate(y + encodetron_tpdf_dither(frag_in.pos.xy)) * 1023. + 0.5) * (64. / 65535.);
 	return y;
@@ -270,7 +270,7 @@ float PS_P216_PQ_Y_709_2020(FragPos frag_in) : TARGET
 {
 	float3 rgb = encodetron_to_linear(image.Load(int3(frag_in.pos.xy, 0)).rgb) * sdr_white_nits_over_maximum;
 	rgb = rec709_to_rec2020(rgb);
-	rgb = (sdr_white_nits_over_maximum >= 0.99) ? srgb_linear_to_nonlinear(rgb) : linear_to_st2084(pow(max(rgb, float3(0.0, 0.0, 0.0)), float3(0.84, 0.84, 0.84)));
+	rgb = (sdr_white_nits_over_maximum >= 0.99) ? srgb_linear_to_nonlinear(rgb) : linear_to_st2084(max(rgb, float3(0.0, 0.0, 0.0)));
 	float y = dot(color_vec0.xyz, rgb) + color_vec0.w;
 	return y;
 }
@@ -296,7 +296,7 @@ float PS_P416_PQ_Y_709_2020(FragPos frag_in) : TARGET
 {
 	float3 rgb = encodetron_to_linear(image.Load(int3(frag_in.pos.xy, 0)).rgb) * sdr_white_nits_over_maximum;
 	rgb = rec709_to_rec2020(rgb);
-	rgb = (sdr_white_nits_over_maximum >= 0.99) ? srgb_linear_to_nonlinear(rgb) : linear_to_st2084(pow(max(rgb, float3(0.0, 0.0, 0.0)), float3(0.84, 0.84, 0.84)));
+	rgb = (sdr_white_nits_over_maximum >= 0.99) ? srgb_linear_to_nonlinear(rgb) : linear_to_st2084(max(rgb, float3(0.0, 0.0, 0.0)));
 	float y = dot(color_vec0.xyz, rgb) + color_vec0.w;
 	return y;
 }
@@ -322,7 +322,7 @@ float PS_I010_PQ_Y_709_2020(FragPos frag_in) : TARGET
 {
 	float3 rgb = encodetron_to_linear(image.Load(int3(frag_in.pos.xy, 0)).rgb) * sdr_white_nits_over_maximum;
 	rgb = rec709_to_rec2020(rgb);
-	rgb = (sdr_white_nits_over_maximum >= 0.99) ? srgb_linear_to_nonlinear(rgb) : linear_to_st2084(pow(max(rgb, float3(0.0, 0.0, 0.0)), float3(0.84, 0.84, 0.84)));
+	rgb = (sdr_white_nits_over_maximum >= 0.99) ? srgb_linear_to_nonlinear(rgb) : linear_to_st2084(max(rgb, float3(0.0, 0.0, 0.0)));
 	float y = dot(color_vec0.xyz, rgb) + color_vec0.w;
 	return y * (1023. / 65535.);
 }
@@ -362,7 +362,7 @@ float2 PS_P010_PQ_UV_709_2020_WideWide(FragTexWideWide frag_in) : TARGET
 	float3 rgb_bottomright = image.Sample(def_sampler, frag_in.uuvv.yw).rgb;
 	float3 rgb = (encodetron_to_linear(rgb_topleft) + encodetron_to_linear(rgb_topright) + encodetron_to_linear(rgb_bottomleft) + encodetron_to_linear(rgb_bottomright)) * (0.25 * sdr_white_nits_over_maximum);
 	rgb = rec709_to_rec2020(rgb);
-	rgb = (sdr_white_nits_over_maximum >= 0.99) ? srgb_linear_to_nonlinear(rgb) : linear_to_st2084(pow(max(rgb, float3(0.0, 0.0, 0.0)), float3(0.84, 0.84, 0.84)));
+	rgb = (sdr_white_nits_over_maximum >= 0.99) ? srgb_linear_to_nonlinear(rgb) : linear_to_st2084(max(rgb, float3(0.0, 0.0, 0.0)));
 	float u = dot(color_vec1.xyz, rgb) + color_vec1.w;
 	float v = dot(color_vec2.xyz, rgb) + color_vec2.w;
 	float2 uv = float2(u, v);
@@ -405,7 +405,7 @@ float2 PS_P216_PQ_UV_709_2020_Wide(FragTexWide frag_in) : TARGET
 	float3 rgb_right = image.Sample(def_sampler, frag_in.uuv.yz).rgb;
 	float3 rgb = (encodetron_to_linear(rgb_left) + encodetron_to_linear(rgb_right)) * (0.5 * sdr_white_nits_over_maximum);
 	rgb = rec709_to_rec2020(rgb);
-	rgb = (sdr_white_nits_over_maximum >= 0.99) ? srgb_linear_to_nonlinear(rgb) : linear_to_st2084(pow(max(rgb, float3(0.0, 0.0, 0.0)), float3(0.84, 0.84, 0.84)));
+	rgb = (sdr_white_nits_over_maximum >= 0.99) ? srgb_linear_to_nonlinear(rgb) : linear_to_st2084(max(rgb, float3(0.0, 0.0, 0.0)));
 	float u = dot(color_vec1.xyz, rgb) + color_vec1.w;
 	float v = dot(color_vec2.xyz, rgb) + color_vec2.w;
 	float2 uv = float2(u, v);
@@ -441,7 +441,7 @@ float2 PS_P416_PQ_UV_709_2020(FragPos frag_in) : TARGET
 {
 	float3 rgb = encodetron_to_linear(image.Load(int3(frag_in.pos.xy, 0)).rgb) * sdr_white_nits_over_maximum;
 	rgb = rec709_to_rec2020(rgb);
-	rgb = (sdr_white_nits_over_maximum >= 0.99) ? srgb_linear_to_nonlinear(rgb) : linear_to_st2084(pow(max(rgb, float3(0.0, 0.0, 0.0)), float3(0.84, 0.84, 0.84)));
+	rgb = (sdr_white_nits_over_maximum >= 0.99) ? srgb_linear_to_nonlinear(rgb) : linear_to_st2084(max(rgb, float3(0.0, 0.0, 0.0)));
 	float u = dot(color_vec1.xyz, rgb) + color_vec1.w;
 	float v = dot(color_vec2.xyz, rgb) + color_vec2.w;
 	float2 uv = float2(u, v);
@@ -509,7 +509,7 @@ float PS_I010_PQ_U_709_2020_WideWide(FragTexWideWide frag_in) : TARGET
 	float3 rgb_bottomright = image.Sample(def_sampler, frag_in.uuvv.yw).rgb;
 	float3 rgb = (encodetron_to_linear(rgb_topleft) + encodetron_to_linear(rgb_topright) + encodetron_to_linear(rgb_bottomleft) + encodetron_to_linear(rgb_bottomright)) * (0.25 * sdr_white_nits_over_maximum);
 	rgb = rec709_to_rec2020(rgb);
-	rgb = (sdr_white_nits_over_maximum >= 0.99) ? srgb_linear_to_nonlinear(rgb) : linear_to_st2084(pow(max(rgb, float3(0.0, 0.0, 0.0)), float3(0.84, 0.84, 0.84)));
+	rgb = (sdr_white_nits_over_maximum >= 0.99) ? srgb_linear_to_nonlinear(rgb) : linear_to_st2084(max(rgb, float3(0.0, 0.0, 0.0)));
 	float u = dot(color_vec1.xyz, rgb) + color_vec1.w;
 	return u * (1023. / 65535.);
 }
@@ -545,7 +545,7 @@ float PS_I010_PQ_V_709_2020_WideWide(FragTexWideWide frag_in) : TARGET
 	float3 rgb_bottomright = image.Sample(def_sampler, frag_in.uuvv.yw).rgb;
 	float3 rgb = (encodetron_to_linear(rgb_topleft) + encodetron_to_linear(rgb_topright) + encodetron_to_linear(rgb_bottomleft) + encodetron_to_linear(rgb_bottomright)) * (0.25 * sdr_white_nits_over_maximum);
 	rgb = rec709_to_rec2020(rgb);
-	rgb = (sdr_white_nits_over_maximum >= 0.99) ? srgb_linear_to_nonlinear(rgb) : linear_to_st2084(pow(max(rgb, float3(0.0, 0.0, 0.0)), float3(0.84, 0.84, 0.84)));
+	rgb = (sdr_white_nits_over_maximum >= 0.99) ? srgb_linear_to_nonlinear(rgb) : linear_to_st2084(max(rgb, float3(0.0, 0.0, 0.0)));
 	float v = dot(color_vec2.xyz, rgb) + color_vec2.w;
 	return v * (1023. / 65535.);
 }

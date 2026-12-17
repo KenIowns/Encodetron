@@ -92,6 +92,13 @@ float4 PSDrawSrgbCompress(VertInOut vert_in) : TARGET
         return rgba;
 }
 
+float4 PSDrawSrgbCompressMultiply(VertInOut vert_in) : TARGET
+{
+        float4 rgba = image.Sample(def_sampler, vert_in.uv);
+        rgba.rgb = srgb_linear_to_nonlinear(rgba.rgb * multiplier);
+        return rgba;
+}
+
 float4 PSDrawSrgbDecompressMultiply(VertInOut vert_in) : TARGET
 {
 	float4 rgba = image.Sample(def_sampler, vert_in.uv);
@@ -220,6 +227,15 @@ technique DrawSrgbCompress
         {
                 vertex_shader = VSDefault(vert_in);
                 pixel_shader  = PSDrawSrgbCompress(vert_in);
+        }
+}
+
+technique DrawSrgbCompressMultiply
+{
+        pass
+        {
+                vertex_shader = VSDefault(vert_in);
+                pixel_shader  = PSDrawSrgbCompressMultiply(vert_in);
         }
 }
 

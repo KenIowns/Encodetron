@@ -2230,8 +2230,14 @@ static void obs_render_canvas_texture_internal(obs_canvas_t *canvas, enum gs_ble
 	switch (current_space) {
 	case GS_CS_SRGB:
 	case GS_CS_SRGB_16F:
-		if (source_space == GS_CS_709_EXTENDED || source_space == GS_CS_709_SCRGB)
-			tech_name = "DrawSrgbCompress";
+		if (source_space == GS_CS_709_EXTENDED || source_space == GS_CS_709_SCRGB) {
+                        tech_name = "DrawSrgbCompressMultiply";
+                        multiplier = 3.0f;
+                }
+                else if (source_space == GS_CS_SRGB_16F)
+                        tech_name = "DrawSrgbCompress";
+                else if (source_space == GS_CS_SRGB_16F)
+                        tech_name = "DrawSrgbCompress";
 		break;
 	case GS_CS_709_SCRGB:
 		tech_name = is_float_srgb ? "DrawSrgbDecompressMultiply" : "DrawMultiply";
