@@ -68,6 +68,8 @@ static inline enum video_format convert_pixel_format(int f)
 		return VIDEO_FORMAT_BGRX;
 	case AV_PIX_FMT_P010LE:
 		return VIDEO_FORMAT_P010;
+        case AV_PIX_FMT_P416LE:
+                return VIDEO_FORMAT_P416;
 	default:;
 	}
 
@@ -542,6 +544,7 @@ void mp_media_next_video(mp_media_t *m, bool preload)
 	frame->height = f->height;
 	frame->max_luminance = d->max_luminance;
 	frame->flip = flip;
+        frame->is_bt2020 = (new_space == VIDEO_CS_2020 || new_space == VIDEO_CS_2100_PQ || new_space == VIDEO_CS_2100_HLG);
 	frame->flags = m->is_linear_alpha ? OBS_SOURCE_FRAME_LINEAR_ALPHA : 0;
         switch (frame_trc) {
         case AVCOL_TRC_BT709:

@@ -1716,6 +1716,7 @@ enum convert_type {
 	CONVERT_BGR3,
 	CONVERT_I010,
 	CONVERT_P010,
+	CONVERT_P416,
 	CONVERT_V210,
 	CONVERT_R10L,
 };
@@ -1782,8 +1783,7 @@ static inline enum convert_type get_convert_type(enum video_format format, bool 
 
 	case VIDEO_FORMAT_P216:
 	case VIDEO_FORMAT_P416:
-		/* Unimplemented */
-		break;
+		return CONVERT_P416;
 	}
 
 	return CONVERT_NONE;
@@ -2035,6 +2035,18 @@ static inline bool set_i010_sizes(struct obs_source *source, const struct obs_so
 	return true;
 }
 
+static inline bool set_p416_sizes(struct obs_source *source, const struct obs_source_frame *frame)
+{
+	source->async_convert_width[0] = frame->width;
+	source->async_convert_width[1] = frame->width;
+	source->async_convert_height[0] = frame->height;
+	source->async_convert_height[1] = frame->height;
+	source->async_texture_formats[0] = GS_R16;
+	source->async_texture_formats[1] = GS_RG16;
+	source->async_channel_count = 2;
+	return true;
+}
+
 static inline bool set_p010_sizes(struct obs_source *source, const struct obs_source_frame *frame)
 {
 	const uint32_t width = frame->width;
@@ -2127,6 +2139,9 @@ static inline bool init_gpu_conversion(struct obs_source *source, const struct o
 	case CONVERT_P010:
 		return set_p010_sizes(source, frame);
 
+	case CONVERT_P416:
+		return set_p416_sizes(source, frame);
+
 	case CONVERT_V210:
 		return set_v210_sizes(source, frame);
 
@@ -2212,6 +2227,7 @@ static void upload_raw_frame(gs_texture_t *tex[MAX_AV_PLANES], const struct obs_
 	case CONVERT_444_A_PACK:
 	case CONVERT_I010:
 	case CONVERT_P010:
+	case CONVERT_P416:
 	case CONVERT_V210:
 	case CONVERT_R10L:
 		for (size_t c = 0; c < MAX_AV_PLANES; c++) {
@@ -2367,9 +2383,16 @@ static const char *select_conversion_technique(enum video_format format, bool fu
 		break;
 
 	case VIDEO_FORMAT_P216:
-	case VIDEO_FORMAT_P416:
-		/* Unimplemented */
-		break;
+	case VIDEO_FORMAT_P416: {
+		switch (trc) {
+		case VIDEO_TRC_PQ:
+			return "P416_PQ_2020_709_Reverse";
+		case VIDEO_TRC_HLG:
+			return "P416_HLG_2020_709_Reverse";
+		default:
+			return "P416_SRGB_Reverse";
+		}
+	}
 	}
 	return NULL;
 }
@@ -2377,7 +2400,7 @@ static const char *select_conversion_technique(enum video_format format, bool fu
 static bool need_linear_output(enum video_format format)
 {
 	return (format == VIDEO_FORMAT_I010) || (format == VIDEO_FORMAT_P010) || (format == VIDEO_FORMAT_I210) ||
-	       (format == VIDEO_FORMAT_I412) || (format == VIDEO_FORMAT_YA2L);
+	       (format == VIDEO_FORMAT_I412) || (format == VIDEO_FORMAT_YA2L) || (format == VIDEO_FORMAT_P416);
 }
 
 static inline void set_eparam(gs_effect_t *effect, const char *name, float val)
@@ -2434,8 +2457,12 @@ static bool update_async_texrender(struct obs_source *source, const struct obs_s
 		if (hlg_peak_level > 1000.f)
 			hlg_peak_level = 1000.f;
 
-		const float maximum_nits = (frame->trc == VIDEO_TRC_HLG) ? hlg_peak_level : 10000.f;
+		const float pq_peak_nits = (frame->max_luminance > 0) ? (float)frame->max_luminance : 10000.f;
+		const float maximum_nits = (frame->trc == VIDEO_TRC_HLG) ? hlg_peak_level : pq_peak_nits;
 		set_eparam(conv, "maximum_over_sdr_white_nits", maximum_nits / obs_get_video_sdr_white_level());
+		gs_eparam_t *bt2020_param = gs_effect_get_param_by_name(conv, "is_bt2020");
+		if (bt2020_param)
+			gs_effect_set_bool(bt2020_param, frame->is_bt2020);
 		const float hlg_exponent = 0.2f + (0.42f * log10f(hlg_peak_level / 1000.f));
 		set_eparam(conv, "hlg_exponent", hlg_exponent);
 		set_eparam(conv, "hdr_lw", (float)frame->max_luminance);
@@ -3503,7 +3530,8 @@ static void copy_frame_data(struct obs_source_frame *dst, const struct obs_sourc
 
 	case VIDEO_FORMAT_P216:
 	case VIDEO_FORMAT_P416:
-		/* Unimplemented */
+		copy_frame_data_plane(dst, src, 0, dst->height);
+		copy_frame_data_plane(dst, src, 1, dst->height);
 		break;
 	}
 }

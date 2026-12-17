@@ -1,3 +1,4 @@
+uniform bool is_bt2020 = false;
 /******************************************************************************
     Copyright (C) 2023 by Lain Bailey <lain@obsproject.com>
 
@@ -871,6 +872,8 @@ float4 PSI010_SRGB_Reverse(VertTexPos frag_in) : TARGET
 	float3 yuv = float3(y, cb, cr);
 	float3 rgb = YUV_to_RGB(yuv);
 	rgb = srgb_nonlinear_to_linear(rgb);
+	if (is_bt2020)
+		rgb = rec2020_to_rec709(rgb);
 	return float4(rgb, 1.);
 }
 
@@ -909,6 +912,42 @@ float4 PSP010_SRGB_Reverse(VertTexPos frag_in) : TARGET
 	float3 yuv = yuv_1023 / 1023.;
 	float3 rgb = YUV_to_RGB(yuv);
 	rgb = srgb_nonlinear_to_linear(rgb);
+	if (is_bt2020)
+		rgb = rec2020_to_rec709(rgb);
+	return float4(rgb, 1.);
+}
+
+float4 PSP416_SRGB_Reverse(VertTexPos frag_in) : TARGET
+{
+	float y = image.Load(int3(frag_in.pos.xy, 0)).x;
+	float2 cbcr = image1.Load(int3(frag_in.pos.xy, 0)).xy;
+	float3 yuv = float3(y, cbcr);
+	float3 rgb = YUV_to_RGB(yuv);
+	rgb = srgb_nonlinear_to_linear(rgb);
+	if (is_bt2020)
+		rgb = rec2020_to_rec709(rgb);
+	return float4(rgb, 1.);
+}
+
+float4 PSP416_PQ_2020_709_Reverse(VertTexPos frag_in) : TARGET
+{
+	float y = image.Load(int3(frag_in.pos.xy, 0)).x;
+	float2 cbcr = image1.Load(int3(frag_in.pos.xy, 0)).xy;
+	float3 yuv = float3(y, cbcr);
+	float3 pq = YUV_to_RGB(yuv);
+	float3 hdr2020 = st2084_to_linear(pq) * maximum_over_sdr_white_nits;
+	float3 rgb = rec2020_to_rec709(hdr2020);
+	return float4(rgb, 1.);
+}
+
+float4 PSP416_HLG_2020_709_Reverse(VertTexPos frag_in) : TARGET
+{
+	float y = image.Load(int3(frag_in.pos.xy, 0)).x;
+	float2 cbcr = image1.Load(int3(frag_in.pos.xy, 0)).xy;
+	float3 yuv = float3(y, cbcr);
+	float3 hlg = YUV_to_RGB(yuv);
+	float3 hdr2020 = hlg_to_linear(hlg, hlg_exponent) * maximum_over_sdr_white_nits;
+	float3 rgb = rec2020_to_rec709(hdr2020);
 	return float4(rgb, 1.);
 }
 
@@ -1706,6 +1745,33 @@ technique P010_HLG_2020_709_Reverse
 	{
 		vertex_shader = VS420TopLeft_Reverse(id);
 		pixel_shader  = PSP010_HLG_2020_709_Reverse(frag_in);
+	}
+}
+
+technique P416_SRGB_Reverse
+{
+	pass
+	{
+		vertex_shader = VSDefault(id);
+		pixel_shader  = PSP416_SRGB_Reverse(frag_in);
+	}
+}
+
+technique P416_PQ_2020_709_Reverse
+{
+	pass
+	{
+		vertex_shader = VSDefault(id);
+		pixel_shader  = PSP416_PQ_2020_709_Reverse(frag_in);
+	}
+}
+
+technique P416_HLG_2020_709_Reverse
+{
+	pass
+	{
+		vertex_shader = VSDefault(id);
+		pixel_shader  = PSP416_HLG_2020_709_Reverse(frag_in);
 	}
 }
 

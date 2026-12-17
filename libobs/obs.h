@@ -321,6 +321,7 @@ struct obs_source_frame {
 	float color_range_min[3];
 	float color_range_max[3];
 	bool flip;
+	bool is_bt2020;
 	uint8_t flags;
 	uint8_t trc; /* enum video_trc */
 
