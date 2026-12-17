@@ -52,22 +52,30 @@ static const char *svt_av1_getname(void *unused)
 
 static void av1_video_info(void *data, struct video_scale_info *info)
 {
-	UNUSED_PARAMETER(data);
+	struct av1_encoder *enc = data;
+	obs_data_t *settings = enc ? obs_encoder_get_settings(enc->ffve.encoder) : NULL;
+	int enc_bd = settings ? (int)obs_data_get_int(settings, "encodetron_bitdepth") : 10;
+	if (settings)
+		obs_data_release(settings);
+	if (enc_bd <= 0)
+		enc_bd = 10;
 
-	switch (info->format) {
-		case VIDEO_FORMAT_I444:
-			info->format = VIDEO_FORMAT_I444;
-			break;
-		case VIDEO_FORMAT_I412:
-		case VIDEO_FORMAT_P416:
+	bool is_444 = (info->format == VIDEO_FORMAT_I444 || info->format == VIDEO_FORMAT_I412 || info->format == VIDEO_FORMAT_P416);
+	bool is_422 = (info->format == VIDEO_FORMAT_I422 || info->format == VIDEO_FORMAT_I210 || info->format == VIDEO_FORMAT_P216);
+
+	if (enc_bd >= 10) {
+		if (is_444)
 			info->format = VIDEO_FORMAT_I412;
-			break;
-		case VIDEO_FORMAT_I010:
-		case VIDEO_FORMAT_P010:
-		case VIDEO_FORMAT_P216:
+		else if (is_422)
+			info->format = VIDEO_FORMAT_I210;
+		else
 			info->format = VIDEO_FORMAT_I010;
-			break;
-		default:
+	} else {
+		if (is_444)
+			info->format = VIDEO_FORMAT_I444;
+		else if (is_422)
+			info->format = VIDEO_FORMAT_I422;
+		else
 			info->format = VIDEO_FORMAT_I420;
 	}
 }
@@ -134,6 +142,18 @@ static bool av1_update(struct av1_encoder *enc, obs_data_t *settings)
 	int refs_av1 = (int)obs_data_get_int(settings, "refs");
 	if (refs_av1 > 0) enc->ffve.context->refs = refs_av1;
 	int la_av1 = (int)obs_data_get_int(settings, "rc_lookahead");
+        int aq_av1 = (int)obs_data_get_int(settings, "aq_mode");
+        const char *bref_av1 = obs_data_get_string(settings, "b_ref_mode");
+        if (enc->type == AV1_ENCODER_TYPE_SVT) {
+                char svt_p[128];
+                int h_lvl = (bref_av1 && astrcmpi(bref_av1, "disabled") == 0) ? 1 : 4;
+                snprintf(svt_p, sizeof(svt_p), "rc=1:aq-mode=%d:hierarchical-levels=%d:lookahead=%d", aq_av1, h_lvl, la_av1);
+                av_opt_set(enc->ffve.context->priv_data, "svtav1-params", svt_p, 0);
+        } else {
+                av_opt_set_int(enc->ffve.context->priv_data, "aq-mode", aq_av1, 0);
+                if (bref_av1 && astrcmpi(bref_av1, "disabled") == 0)
+                        av_opt_set_int(enc->ffve.context->priv_data, "arnr-maxframes", 0, 0);
+        }
 	if (bf_av1 >= 0) enc->ffve.context->max_b_frames = bf_av1;
 	if (la_av1 > 0) {
 		if (enc->type == AV1_ENCODER_TYPE_SVT)
@@ -147,7 +167,7 @@ static bool av1_update(struct av1_encoder *enc, obs_data_t *settings)
 		enc->ffve.context->rc_buffer_size = (keyint_sec > 0) ? (bitrate * 1000 * keyint_sec) : (bitrate * 1000);
 	int enc_bd = (int)obs_data_get_int(settings, "encodetron_bitdepth");
 	if (enc->type == AV1_ENCODER_TYPE_SVT) {
-		if (enc_bd == 10)
+		if (enc_bd >= 10)
 			enc->ffve.context->pix_fmt = AV_PIX_FMT_YUV420P10LE;
 		else if (enc_bd == 8)
 			enc->ffve.context->pix_fmt = AV_PIX_FMT_YUV420P;

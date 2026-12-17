@@ -1,3 +1,4 @@
+#include <QProgressDialog>
 #ifdef __clang__
 #pragma clang diagnostic ignored "-Wunreachable-code"
 #endif
@@ -2431,8 +2432,97 @@ QStandardPaths::writableLocation(QStandardPaths::MoviesLocation),
 if (files.isEmpty())
 return;
 int firstNew = (int)assets.size();
-for (const QString &f : files) {
-MediaAsset a{f, QFileInfo(f).fileName(), probeDurationMs(f), isAudioOnlyPath(f), isImagePath(f)};
+auto ensureStudioBt2020Clip = [this](const QString &srcPath) -> QString {
+if (qApp && qApp->property("encodetronStudioExpertNoConvert").toBool())
+return srcPath;
+if (isAudioOnlyPath(srcPath) || isImagePath(srcPath))
+return srcPath;
+struct obs_video_info ovi = {};
+obs_get_video_info(&ovi);
+bool isHdrMix = (ovi.colorspace == VIDEO_CS_2100_PQ || ovi.colorspace == VIDEO_CS_2100_HLG);
+if (!isHdrMix && OBSBasic::Get()) {
+const char *dr = config_get_string(OBSBasic::Get()->Config(), "Video", "DynamicRange");
+if (dr && astrcmpi(dr, "HDR") == 0)
+isHdrMix = true;
+}
+QProcess probe;
+probe.start(findEncodetronTool("ffprobe"), {"-v", "error", "-select_streams", "v:0", "-show_entries", "stream=color_primaries,color_transfer,color_space,color_range", "-of", "default=noprint_wrappers=1", srcPath});
+probe.waitForFinished(5000);
+const QString out = QString::fromUtf8(probe.readAllStandardOutput()).toLower();
+QString prim, trc, spc, rng;
+for (const QString &line : out.split('\n')) {
+if (line.startsWith("color_primaries=")) prim = line.mid(16).trimmed();
+else if (line.startsWith("color_transfer=")) trc = line.mid(15).trimmed();
+else if (line.startsWith("color_space=")) spc = line.mid(12).trimmed();
+else if (line.startsWith("color_range=")) rng = line.mid(12).trimmed();
+}
+if (isHdrMix) {
+if (prim == "bt2020" && trc == "smpte2084" && spc == "bt2020nc")
+return srcPath;
+} else {
+if (prim == "bt2020" && (trc == "bt2020-12" || trc == "bt2020-10") && spc == "bt2020nc")
+return srcPath;
+}
+QDir convDir(encodetronStudioLogDir() + "/converted_clips");
+convDir.mkpath(".");
+const QFileInfo fi(srcPath);
+const QString dstPath = convDir.filePath(QString("%1_%2_%3.mkv").arg(fi.completeBaseName()).arg(isHdrMix ? "hdr_pq" : "sdr_2020").arg(QDateTime::currentMSecsSinceEpoch()));
+const bool srcIsHdr = (trc == "smpte2084" || trc == "arib-std-b67");
+QString inPrim = (prim == "bt2020" || prim == "bt709" || prim == "smpte170m" || prim == "bt470bg") ? prim : (srcIsHdr ? "bt2020" : "bt709");
+QString inTrc = (trc == "smpte2084" || trc == "arib-std-b67" || trc == "bt2020-12" || trc == "bt2020-10" || trc == "bt709" || trc == "iec61966-2-1" || trc == "smpte170m") ? trc : (srcIsHdr ? "smpte2084" : "bt709");
+QString inSpc = (spc == "bt2020nc" || spc == "bt709" || spc == "smpte170m" || spc == "bt470bg") ? spc : (srcIsHdr ? "bt2020nc" : "bt709");
+const bool isFullRange = (rng == "pc" || rng == "jpeg" || rng == "full");
+const QString zRng = isFullRange ? "full" : "limited";
+const QString ffRng = isFullRange ? "pc" : "tv";
+QString vf;
+if (isHdrMix) {
+vf = srcIsHdr
+? QString("zscale=primariesin=%1:transferin=%2:matrixin=%3:rangein=%4:primaries=bt2020:transfer=smpte2084:matrix=bt2020nc:range=%4,format=yuv444p10le").arg(inPrim, inTrc, inSpc, zRng)
+: QString("zscale=primariesin=%1:transferin=%2:matrixin=%3:rangein=%4:primaries=bt2020:transfer=smpte2084:matrix=bt2020nc:npl=80:range=%4,format=yuv444p10le").arg(inPrim, inTrc, inSpc, zRng);
+} else {
+vf = srcIsHdr
+? QString("zscale=primariesin=%1:transferin=%2:matrixin=%3:rangein=%4:t=linear:npl=100,format=gbrpf32le,zscale=p=bt2020,tonemap=hable:desat=0,zscale=t=bt2020-12:m=bt2020nc:r=%4,format=yuv444p10le").arg(inPrim, inTrc, inSpc, zRng)
+: QString("zscale=primariesin=%1:transferin=%2:matrixin=%3:rangein=%4:primaries=bt2020:transfer=bt2020-12:matrix=bt2020nc:range=%4,format=yuv444p10le").arg(inPrim, inTrc, inSpc, zRng);
+}
+QStringList args = {"-y", "-i", srcPath, "-vf", vf, "-c:v", "libx264", "-crf", "12", "-preset", "veryfast", "-color_primaries", "bt2020", "-color_trc", isHdrMix ? "smpte2084" : "bt2020-12", "-colorspace", "bt2020nc", "-color_range", ffRng, "-c:a", "copy", dstPath};
+const int64_t totalDurMs = probeDurationMs(srcPath);
+QProgressDialog prog(QString("Converting %1 to %2 (BT.2020 10-Bit)...").arg(fi.fileName()).arg(isHdrMix ? "HDR PQ" : "SDR"), "Cancel", 0, totalDurMs > 0 ? 100 : 0, this);
+prog.setWindowTitle("Encodetron — BT.2020 Clip Converter");
+prog.setWindowModality(Qt::WindowModal);
+prog.setMinimumDuration(0);
+prog.show();
+QProcess conv;
+QEventLoop loop;
+bool canceled = false;
+QObject::connect(&prog, &QProgressDialog::canceled, &loop, [&]() { canceled = true; conv.kill(); loop.quit(); });
+QObject::connect(&conv, &QProcess::readyReadStandardError, &loop, [&]() {
+const QString errChunk = QString::fromUtf8(conv.readAllStandardError());
+if (totalDurMs > 0) {
+const int ti = errChunk.lastIndexOf("time=");
+if (ti >= 0) {
+const QStringList parts = errChunk.mid(ti + 5, 11).split(':');
+if (parts.size() == 3) {
+const double secs = parts[0].toDouble() * 3600.0 + parts[1].toDouble() * 60.0 + parts[2].toDouble();
+prog.setValue(qBound(1, (int)((secs * 1000.0 * 100.0) / (double)totalDurMs), 99));
+}
+}
+}
+});
+QObject::connect(&conv, QOverload<int, QProcess::ExitStatus>::of(&QProcess::finished), &loop, &QEventLoop::quit);
+conv.start(findEncodetronTool("ffmpeg"), args);
+loop.exec();
+prog.close();
+if (!canceled && conv.exitStatus() == QProcess::NormalExit && conv.exitCode() == 0 && QFileInfo::exists(dstPath)) {
+encodetronStudioLog(QString("Converted %1 -> %2").arg(srcPath, dstPath));
+return dstPath;
+}
+if (canceled && QFileInfo::exists(dstPath)) QFile::remove(dstPath);
+encodetronStudioLog(QString("Conversion fallback/canceled for %1").arg(srcPath));
+return srcPath;
+};
+for (const QString &rawF : files) {
+const QString f = ensureStudioBt2020Clip(rawF);
+MediaAsset a{f, QFileInfo(rawF).fileName(), probeDurationMs(f), isAudioOnlyPath(f), isImagePath(f)};
 assets.append(a);
 int idx = (int)assets.size() - 1;
 assetCombo->addItem(QString("[%1] %2").arg(idx + 1).arg(a.name), idx);
@@ -4319,8 +4409,8 @@ args << "-loop" << "1" << "-i" << pngPath;
 double stTl = tc.timelinePosMs / 1000.0;
 double enTl = stTl + std::max(0.1, (tc.endMs - tc.startMs) / 1000.0);
 QString nx = QString("[vtxt_%1]").arg(ti);
-fc << QString("%1[%2:v]format=rgba,overlay=0:0:format=auto:enable='between(t,%3,%4)':shortest=1%5")
-.arg(curVideoOut).arg(inIdx).arg(stTl, 0, 'f', 3).arg(enTl, 0, 'f', 3).arg(nx);
+fc << QString("[%2:v]format=rgba[vtxtin_%6];%1[vtxtin_%6]overlay=0:0:format=auto:enable='between(t,%3,%4)':shortest=1%5")
+.arg(curVideoOut).arg(inIdx).arg(stTl, 0, 'f', 3).arg(enTl, 0, 'f', 3).arg(nx).arg(ti);
 curVideoOut = nx;
 }
 if (vCodecCombo && vCodecCombo->currentData().toString().endsWith("_vulkan")) {
@@ -4480,7 +4570,7 @@ progressBar->setValue((int)std::clamp((us * 100) / expectedExportUs, (int64_t)0,
 }
 }
 });
-connect(exportProc, &QProcess::finished, this, [this, finalUsbTarget, renderOutPath](int exitCode, QProcess::ExitStatus status) {
+connect(exportProc, &QProcess::finished, this, [this, finalUsbTarget, renderOutPath, fc](int exitCode, QProcess::ExitStatus status) {
 QString errText; { QFile lf("/tmp/encodetron_export.log"); if (lf.open(QIODevice::ReadOnly)) errText = QString::fromUtf8(lf.readAll()).trimmed(); } if (errText.isEmpty() && exportProc) errText = exportProc->errorString();
 if (exportProc) {
 exportProc->deleteLater();
@@ -4509,7 +4599,7 @@ if (!finalUsbTarget.isEmpty() && QFileInfo::exists(renderOutPath)) {
 }
 } else {
 progressBar->setValue(0);
-statusLabel->setText(exportAborted ? "Export aborted." : QString("Export error: %1").arg(errText));
+statusLabel->setText(exportAborted ? "Export aborted." : QString("Export error [FC=%1]: %2").arg(fc.join(";")).arg(errText));
 }
 exportAborted = false;
 });
@@ -5121,6 +5211,39 @@ connect(studioBtn, &QPushButton::clicked, this, [this, main, studioBtn, streamOr
                         ui->streamButton->setEnabled(true);
                         ui->broadcastButton->setEnabled(true);
                         ui->virtualCamButton->setEnabled(true);
+                        OBSBasic *basicMain = main ? main : (OBSBasic::Get() ? OBSBasic::Get() : qobject_cast<OBSBasic *>(mw));
+                        if (basicMain) {
+                                QMessageBox mixBox(mw ? static_cast<QWidget *>(mw) : static_cast<QWidget *>(this));
+                                mixBox.setWindowTitle("Video Studio — Mix-Modus (BT.2020 P416)");
+                                mixBox.setText("<b>Welchen Video-Mix möchtest du im Video Studio erstellen?</b>");
+                                mixBox.setInformativeText("Alle Clips werden automatisch in den gewählten P416 BT.2020-Arbeitsraum konvertiert.");
+                                QPushButton *sdrMixBtn = mixBox.addButton("🎬 SDR 10-Bit Mix (BT.2020 P416)", QMessageBox::AcceptRole);
+                                QPushButton *hdrMixBtn = mixBox.addButton("☀ HDR 10-Bit Mix (Rec. 2100 PQ / BT.2020 P416)", QMessageBox::ActionRole);
+                                QPushButton *expertBtn = mixBox.addButton("⚙ Expert Mode (No Conversion)", QMessageBox::ActionRole);
+                                QPushButton *cancelMixBtn = mixBox.addButton(QMessageBox::Cancel);
+                                (void)sdrMixBtn;
+                                mixBox.setDefaultButton(hdrMixBtn);
+                                mixBox.exec();
+                                if (mixBox.clickedButton() == cancelMixBtn) {
+                                        studioBtn->setChecked(false);
+                                        return;
+                                }
+                                const bool isExpertMode = (mixBox.clickedButton() == expertBtn);
+                                if (qApp)
+                                        qApp->setProperty("encodetronStudioExpertNoConvert", isExpertMode);
+                                if (!isExpertMode) {
+                                        const bool wantHdrMix = (mixBox.clickedButton() == hdrMixBtn);
+                                        config_set_string(basicMain->Config(), "Video", "ColorFormat", "P416");
+                                        config_set_string(basicMain->Config(), "Video", "RenderPrecision", "16");
+                                        config_set_string(basicMain->Config(), "Video", "ColorSpace", wantHdrMix ? "2100PQ" : "2020");
+                                        config_set_string(basicMain->Config(), "Video", "DynamicRange", wantHdrMix ? "HDR" : "SDR");
+                                        config_save_safe(basicMain->Config(), "tmp", nullptr);
+                                        basicMain->ResetVideo();
+                                        encodetronStudioLog(wantHdrMix ? "Selected HDR 10-Bit Mix (Rec. 2100 PQ / BT.2020 P416)" : "Selected SDR 10-Bit Mix (BT.2020 P416)");
+                                } else {
+                                        encodetronStudioLog("Selected Expert Mode (No Conversion)");
+                                }
+                        }
                         if (main)
                                 main->EnableOutputs(true);
                         ui->recordButton->setEnabled(true);

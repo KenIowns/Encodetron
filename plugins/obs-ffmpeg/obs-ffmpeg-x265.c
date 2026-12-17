@@ -59,7 +59,21 @@ static void hbd_video_info(void *data, struct video_scale_info *info)
 		else
 			info->format = VIDEO_FORMAT_I420;
 	} else if (voi) {
-		info->format = voi->format;
+		if (voi->format == VIDEO_FORMAT_I444)
+			info->format = VIDEO_FORMAT_P416;
+		else if (voi->format == VIDEO_FORMAT_I422)
+			info->format = VIDEO_FORMAT_P216;
+		else if (voi->format == VIDEO_FORMAT_NV12 || voi->format == VIDEO_FORMAT_I420)
+			info->format = VIDEO_FORMAT_I010;
+		else
+			if (voi->format == VIDEO_FORMAT_I444)
+                        info->format = VIDEO_FORMAT_P416;
+                else if (voi->format == VIDEO_FORMAT_I422)
+                        info->format = VIDEO_FORMAT_P216;
+                else if (voi->format == VIDEO_FORMAT_NV12 || voi->format == VIDEO_FORMAT_I420)
+                        info->format = VIDEO_FORMAT_I010;
+                else
+                        info->format = voi->format;
 	}
 }
 static bool hbd_update(struct hbd_sw_encoder *enc, obs_data_t *settings)
@@ -113,7 +127,29 @@ static bool hbd_update(struct hbd_sw_encoder *enc, obs_data_t *settings)
 		enc->ffve.context->rc_buffer_size = (int)(bufsize * 1000);
 	else if (bitrate > 0)
 		enc->ffve.context->rc_buffer_size = (keyint_sec > 0) ? (bitrate * 1000 * keyint_sec) : (bitrate * 1000);
-	int luma_qp_off = (int)obs_data_get_int(settings, "luma_qp_offset");
+	int refs_265 = (int)obs_data_get_int(settings, "refs");
+        int bf_265 = (int)obs_data_get_int(settings, "bf");
+        const char *bref_265 = obs_data_get_string(settings, "b_ref_mode");
+        int la_265 = (int)obs_data_get_int(settings, "rc_lookahead");
+        int aq_265 = (int)obs_data_get_int(settings, "aq_mode");
+        if (refs_265 < 1) refs_265 = 3;
+        if (bf_265 < 0) bf_265 = 0;
+        int bpyramid_265 = (bref_265 && astrcmpi(bref_265, "disabled") == 0) ? 0 : 1;
+        enc->ffve.context->refs = refs_265;
+        enc->ffve.context->max_b_frames = bf_265;
+        if (!enc->is_ffv1) {
+                char *cur_p = NULL;
+                av_opt_get(enc->ffve.context->priv_data, "x265-params", 0, (uint8_t **)&cur_p);
+                struct dstr xp = {0};
+                if (cur_p && *cur_p)
+                        dstr_printf(&xp, "%s:ref=%d:bframes=%d:b-pyramid=%d:rc-lookahead=%d:aq-mode=%d", cur_p, refs_265, bf_265, bpyramid_265, la_265, aq_265);
+                else
+                        dstr_printf(&xp, "ref=%d:bframes=%d:b-pyramid=%d:rc-lookahead=%d:aq-mode=%d", refs_265, bf_265, bpyramid_265, la_265, aq_265);
+                av_opt_set(enc->ffve.context->priv_data, "x265-params", xp.array, 0);
+                dstr_free(&xp);
+                av_free(cur_p);
+        }
+        int luma_qp_off = (int)obs_data_get_int(settings, "luma_qp_offset");
 	int chroma_qp_off = (int)obs_data_get_int(settings, "chroma_qp_offset");
 	if (luma_qp_off != 0) {
 		int cur_crf = (int)obs_data_get_int(settings, "crf") + luma_qp_off;

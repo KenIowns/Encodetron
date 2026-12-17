@@ -1045,6 +1045,27 @@ static bool update_settings(struct obs_x264 *obsx264, obs_data_t *settings, bool
 	char *preset = bstrdup(obs_data_get_string(settings, "preset"));
 	char *profile = bstrdup(obs_data_get_string(settings, "profile"));
 	char *tune = bstrdup(obs_data_get_string(settings, "tune"));
+	struct obs_options options = obs_parse_options(obs_data_get_string(settings, "x264opts"));
+	bool repeat_headers = obs_data_get_bool(settings, "repeat_headers");
+
+	bool success = true;
+
+	if (!update)
+		blog(LOG_INFO, "---------------------------------");
+
+	if (!obsx264->context) {
+		//override_base_params(obsx264, &options, &preset, &profile, &tune);
+
+		if (preset && *preset)
+			info("preset: %s", preset);
+		if (profile && *profile)
+			info("profile: %s", profile);
+		if (tune && *tune)
+			info("tune: %s", tune);
+
+		success = reset_x264_params(obsx264, preset, tune);
+	}
+	if (success) {
 	int enc_refs = (int)obs_data_get_int(settings, "refs");
 	int enc_bf = (int)obs_data_get_int(settings, "bf");
 	const char *enc_bref = obs_data_get_string(settings, "b_ref_mode");
@@ -1069,25 +1090,6 @@ static bool update_settings(struct obs_x264 *obsx264, obs_data_t *settings, bool
 	int enc_aq = (int)obs_data_get_int(settings, "aq_mode");
 	if (enc_aq >= 0 && enc_aq <= 4)
 		obsx264->params.rc.i_aq_mode = enc_aq;
-	struct obs_options options = obs_parse_options(obs_data_get_string(settings, "x264opts"));
-	bool repeat_headers = obs_data_get_bool(settings, "repeat_headers");
-
-	bool success = true;
-
-	if (!update)
-		blog(LOG_INFO, "---------------------------------");
-
-	if (!obsx264->context) {
-		//override_base_params(obsx264, &options, &preset, &profile, &tune);
-
-		if (preset && *preset)
-			info("preset: %s", preset);
-		if (profile && *profile)
-			info("profile: %s", profile);
-		if (tune && *tune)
-			info("tune: %s", tune);
-
-		success = reset_x264_params(obsx264, preset, tune);
 	}
 
 	if (repeat_headers) {

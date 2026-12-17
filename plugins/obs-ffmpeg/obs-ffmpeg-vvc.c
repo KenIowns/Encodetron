@@ -156,7 +156,10 @@ static void *vvenc_create(obs_data_t *settings, obs_encoder_t *encoder)
 	info.range = voi->range;
 
 	enc->ffve.context->thread_count = 0;
-	enc->ffve.context->refs = -1;
+	const char *bref_vv = obs_data_get_string(settings, "b_ref_mode");
+        enc->ffve.context->refs = refs_vv;
+        if (bref_vv && astrcmpi(bref_vv, "disabled") == 0)
+                av_opt_set(enc->ffve.context->priv_data, "vvenc-params", "MaxBFrames=0", 0);
 	enc->ffve.context->max_b_frames = bf_vv;
 
 	if (preset && *preset)
@@ -164,6 +167,18 @@ static void *vvenc_create(obs_data_t *settings, obs_encoder_t *encoder)
 
 	av_opt_set_int(enc->ffve.context->priv_data, "period", keyint_sec, 0);
 	av_opt_set_int(enc->ffve.context->priv_data, "qpa", aq_vv > 0 ? 1 : 0, 0);
+        {
+                char *cur_vp = NULL;
+                av_opt_get(enc->ffve.context->priv_data, "vvenc-params", 0, (uint8_t **)&cur_vp);
+                struct dstr vp_all = {0};
+                if (cur_vp && *cur_vp)
+                        dstr_printf(&vp_all, "%s:LookAhead=%d:NumRefPics=%d", cur_vp, la_vvenc, refs_vv);
+                else
+                        dstr_printf(&vp_all, "LookAhead=%d:NumRefPics=%d", la_vvenc, refs_vv);
+                av_opt_set(enc->ffve.context->priv_data, "vvenc-params", vp_all.array, 0);
+                dstr_free(&vp_all);
+                av_free(cur_vp);
+        }
 
 	const char *eff_tier = "main";
 	if (tier && strcmp(tier, "high") == 0) {

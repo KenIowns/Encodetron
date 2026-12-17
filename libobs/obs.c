@@ -2211,7 +2211,7 @@ static void obs_render_canvas_texture_internal(obs_canvas_t *canvas, enum gs_ble
 	if (source_space == GS_CS_709_EXTENDED) {
 		tech_name = "DrawSrgbCompressMultiply";
 		multiplier = 11.6f;
-	} else if (source_space == GS_CS_SRGB_16F) {
+	} else if (source_space == GS_CS_SRGB_16F || source_space == GS_CS_SRGB) {
 		tech_name = "DrawSrgbCompress";
 	}
 	const bool previous = gs_framebuffer_srgb_enabled();
