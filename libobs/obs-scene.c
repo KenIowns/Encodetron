@@ -913,7 +913,15 @@ static inline void render_item(struct obs_scene_item *item)
 	obs_source_t *const source = item->source;
 	const enum gs_color_space current_space = gs_get_color_space();
 	const enum gs_color_space source_space = obs_source_get_color_space(source, 1, &current_space);
-	const enum gs_color_format format = gs_get_format_from_space(source_space);
+	enum gs_color_format format = gs_get_format_from_space(source_space);
+	struct obs_video_info ovi;
+	uint32_t prec = obs_get_video_info(&ovi) ? ovi.render_precision : 16;
+	if (prec == 32) {
+		format = GS_RGBA32F;
+	} else if (prec == 16 || prec == 0) {
+		if (format != GS_RGBA32F)
+			format = GS_RGBA16F;
+	}
 
 	if (item->item_render && (!use_texrender || (gs_texrender_get_format(item->item_render) != format))) {
 		gs_texrender_destroy(item->item_render);
@@ -1066,6 +1074,31 @@ static inline bool scene_size_changed(obs_scene_t *scene)
 	return true;
 }
 
+static inline bool item_outside_canvas(const struct obs_scene_item *item, float canvas_w, float canvas_h)
+{
+	if (canvas_w <= 0.0f || canvas_h <= 0.0f)
+		return false;
+	struct vec3 corners[4] = {
+		{{0.0f, 0.0f, 0.0f}},
+		{{1.0f, 0.0f, 0.0f}},
+		{{0.0f, 1.0f, 0.0f}},
+		{{1.0f, 1.0f, 0.0f}},
+	};
+	float min_x = 1e30f, min_y = 1e30f;
+	float max_x = -1e30f, max_y = -1e30f;
+	for (int i = 0; i < 4; ++i) {
+		struct vec3 p;
+		vec3_transform(&p, &corners[i], &item->box_transform);
+		if (p.x < min_x) min_x = p.x;
+		if (p.x > max_x) max_x = p.x;
+		if (p.y < min_y) min_y = p.y;
+		if (p.y > max_y) max_y = p.y;
+	}
+	if ((max_x - min_x) < 0.001f || (max_y - min_y) < 0.001f)
+		return true;
+	return (max_x < 0.0f || min_x > canvas_w || max_y < 0.0f || min_y > canvas_h);
+}
+
 static void scene_video_render(void *data, gs_effect_t *effect)
 {
 	obs_scene_item_ptr_array_t remove_items;
@@ -1084,10 +1117,21 @@ static void scene_video_render(void *data, gs_effect_t *effect)
 	gs_blend_state_push();
 	gs_reset_blend_state();
 
+	float canvas_w = scene->is_group ? 0.0f : (float)scene_getwidth(scene);
+	float canvas_h = scene->is_group ? 0.0f : (float)scene_getheight(scene);
+
 	item = scene->first_item;
 	while (item) {
-		if (item->user_visible || transition_active(item->hide_transition))
+		bool visible = item->user_visible || transition_active(item->hide_transition);
+		if (visible && !scene->is_group && item_outside_canvas(item, canvas_w, canvas_h))
+			visible = false;
+
+		if (visible) {
 			render_item(item);
+		} else if (item->item_render) {
+			gs_texrender_destroy(item->item_render);
+			item->item_render = NULL;
+		}
 
 		item = item->next;
 	}
