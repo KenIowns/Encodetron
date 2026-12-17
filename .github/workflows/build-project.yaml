@@ -60,7 +60,7 @@ jobs:
   macos-build:
     name: macOS 🍏
     timeout-minutes: 45
-    runs-on: macos-26
+    runs-on: macos-15
     needs: check-event
     strategy:
       fail-fast: false
@@ -83,7 +83,7 @@ jobs:
           if (( ${+RUNNER_DEBUG} )) setopt XTRACE
 
           print '::group::Enable Xcode 26.5'
-          sudo xcode-select --switch /Applications/Xcode_26.5.app/Contents/Developer
+          if [[ -d /Applications/Xcode_26.5.app/Contents/Developer ]] sudo xcode-select --switch /Applications/Xcode_26.5.app/Contents/Developer
           print '::endgroup::'
 
           print '::group::Clean Homebrew Environment'
