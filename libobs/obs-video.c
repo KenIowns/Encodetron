@@ -392,7 +392,7 @@ static void render_convert_texture(struct obs_core_video_mix *video, gs_texture_
 	if (convert_textures[0]) {
 		const float hdr_nominal_peak_level = obs->video.hdr_nominal_peak_level;
 		const float lin_flag = (video->render_space != GS_CS_SRGB) ? 1.0f : 0.0f;
-		const float multiplier = (video->ovi.colorspace != VIDEO_CS_2100_PQ && video->ovi.colorspace != VIDEO_CS_2100_HLG) ? 1.0f : ((obs_get_video_sdr_white_level() * 1.35f) / 10000.f);
+		const float multiplier = (video->ovi.colorspace != VIDEO_CS_2100_PQ && video->ovi.colorspace != VIDEO_CS_2100_HLG) ? 1.0f : ((obs_get_video_sdr_white_level() * 11.6f) / 10000.f);
 		gs_effect_set_texture(image, texture);
 		gs_effect_set_vec4(color_vec0, &vec0);
 		gs_effect_set_float(sdr_white_nits_over_maximum, multiplier);

@@ -771,6 +771,16 @@ static void update_params(struct obs_x264 *obsx264, obs_data_t *settings, const 
 		transfer = "bt2020-12";
 		colmatrix = "bt2020nc";
 		break;
+	case VIDEO_CS_2100_PQ:
+		colorprim = "bt2020";
+		transfer = "smpte2084";
+		colmatrix = "bt2020nc";
+		break;
+	case VIDEO_CS_2100_HLG:
+		colorprim = "bt2020";
+		transfer = "arib-std-b67";
+		colmatrix = "bt2020nc";
+		break;
 	default:
 		break;
 	}
@@ -782,7 +792,7 @@ static void update_params(struct obs_x264 *obsx264, obs_data_t *settings, const 
 	if (tune && astrcmpi(tune, "hdr") == 0) {
 		colorprim = "bt2020";
 		transfer = "smpte2084";
-		colmatrix = "smpte2084";
+		colmatrix = "bt2020nc";
 	}
 
 	obsx264->params.vui.i_colorprim = get_x264_cs_val(colorprim, x264_colorprim_names);

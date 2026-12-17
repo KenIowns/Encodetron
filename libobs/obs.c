@@ -2210,7 +2210,7 @@ static void obs_render_canvas_texture_internal(obs_canvas_t *canvas, enum gs_ble
 	float multiplier = 1.f;
 	if (source_space == GS_CS_709_EXTENDED) {
 		tech_name = "DrawSrgbCompressMultiply";
-		multiplier = 4.2f;
+		multiplier = 11.6f;
 	} else if (source_space == GS_CS_SRGB_16F) {
 		tech_name = "DrawSrgbCompress";
 	}

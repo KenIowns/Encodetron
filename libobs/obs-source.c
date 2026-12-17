@@ -2751,8 +2751,7 @@ static void source_render(obs_source_t *source, gs_effect_t *effect)
 	case GS_CS_SRGB_16F:
 		switch (current_space) {
 		case GS_CS_709_EXTENDED:
-                        if (source_space == GS_CS_SRGB)
-                                convert_tech = "DrawSrgbDecompress";
+                        convert_tech = "Draw";
                         break;
 		case GS_CS_709_SCRGB:
 			convert_tech = "DrawMultiply";
