@@ -400,27 +400,10 @@ static bool obs_init_textures(struct obs_core_video_mix *video)
 	}
 
 	enum gs_color_space space = GS_CS_SRGB;
-	switch (info->colorspace) {
-	case VIDEO_CS_2020:
-		space = GS_CS_SRGB;
-		break;
-	case VIDEO_CS_2100_PQ:
-	case VIDEO_CS_2100_HLG:
+	if (info->colorspace == VIDEO_CS_2100_PQ || info->colorspace == VIDEO_CS_2100_HLG) {
 		space = GS_CS_709_EXTENDED;
-		break;
-	default:
-		switch (info->format) {
-		case VIDEO_FORMAT_I010:
-		case VIDEO_FORMAT_P010:
-		case VIDEO_FORMAT_P216:
-		case VIDEO_FORMAT_P416:
-			space = GS_CS_SRGB_16F;
-			break;
-		default:
-			space = GS_CS_SRGB;
-			break;
-		}
-		break;
+	} else {
+		space = (format == GS_RGBA) ? GS_CS_SRGB : GS_CS_SRGB_16F;
 	}
 
 	video->render_texture =
@@ -2223,34 +2206,16 @@ static void obs_render_canvas_texture_internal(obs_canvas_t *canvas, enum gs_ble
 
 	tex = video->render_texture;
 	const enum gs_color_space source_space = video->render_space;
-	const enum gs_color_space current_space = gs_get_color_space();
-	const bool is_float_srgb = (gs_texture_get_color_format(tex) != GS_RGBA) && (source_space == GS_CS_SRGB);
-	const char *tech_name = is_float_srgb ? "DrawSrgbDecompress" : "Draw";
+	const char *tech_name = "Draw";
 	float multiplier = 1.f;
-	switch (current_space) {
-	case GS_CS_SRGB:
-	case GS_CS_SRGB_16F:
-		if (source_space == GS_CS_709_EXTENDED || source_space == GS_CS_709_SCRGB) {
-                        tech_name = "DrawSrgbCompressMultiply";
-                        multiplier = 3.0f;
-                }
-                else if (source_space == GS_CS_SRGB_16F)
-                        tech_name = "DrawSrgbCompress";
-                else if (source_space == GS_CS_SRGB_16F)
-                        tech_name = "DrawSrgbCompress";
-		break;
-	case GS_CS_709_SCRGB:
-		tech_name = is_float_srgb ? "DrawSrgbDecompressMultiply" : "DrawMultiply";
-		multiplier = obs_get_video_sdr_white_level() / 80.f;
-		break;
-	case GS_CS_709_EXTENDED:
-		if (is_float_srgb)
-			tech_name = "DrawSrgbDecompress";
-		break;
+	if (source_space == GS_CS_709_EXTENDED) {
+		tech_name = "DrawSrgbCompressMultiply";
+		multiplier = 4.2f;
+	} else if (source_space == GS_CS_SRGB_16F) {
+		tech_name = "DrawSrgbCompress";
 	}
-
 	const bool previous = gs_framebuffer_srgb_enabled();
-	gs_enable_framebuffer_srgb(true);
+        gs_enable_framebuffer_srgb(false);
 	effect = obs_get_base_effect(OBS_EFFECT_DEFAULT);
 	param = gs_effect_get_param_by_name(effect, "image");
 	gs_effect_set_texture_srgb(param, tex);

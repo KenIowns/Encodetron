@@ -613,7 +613,7 @@ float4 PSYUY2_PQ_Reverse(FragTexTex frag_in) : TARGET
 	float3 yuv = float3(y, cbcr);
 	float3 pq = YUV_to_RGB(yuv);
 	float3 hdr2020 = st2084_to_linear(pq) * maximum_over_sdr_white_nits;
-	float3 rgb = rec2020_to_rec709(hdr2020);
+	float3 rgb = hdr2020;
 	return float4(rgb, 1.);
 }
 
@@ -626,7 +626,7 @@ float4 PSYUY2_HLG_Reverse(FragTexTex frag_in) : TARGET
 	float3 yuv = float3(y, cbcr);
 	float3 hlg = YUV_to_RGB(yuv);
 	float3 hdr2020 = hlg_to_linear(hlg, hlg_exponent) * maximum_over_sdr_white_nits;
-	float3 rgb = rec2020_to_rec709(hdr2020);
+	float3 rgb = hdr2020;
 	return float4(rgb, 1.);
 }
 
@@ -659,7 +659,7 @@ float4 PSPlanar420_PQ_Reverse(VertTexPos frag_in) : TARGET
 	float3 yuv = float3(y, cb, cr);
 	float3 pq = YUV_to_RGB(yuv);
 	float3 hdr2020 = st2084_to_linear(pq) * maximum_over_sdr_white_nits;
-	float3 rgb = rec2020_to_rec709(hdr2020);
+	float3 rgb = hdr2020;
 	return float4(rgb, 1.);
 }
 
@@ -671,7 +671,7 @@ float4 PSPlanar420_HLG_Reverse(VertTexPos frag_in) : TARGET
 	float3 yuv = float3(y, cb, cr);
 	float3 hlg = YUV_to_RGB(yuv);
 	float3 hdr2020 = hlg_to_linear(hlg, hlg_exponent) * maximum_over_sdr_white_nits;
-	float3 rgb = rec2020_to_rec709(hdr2020);
+	float3 rgb = hdr2020;
 	return float4(rgb, 1.);
 }
 
@@ -705,7 +705,6 @@ float4 PSPlanar422_10LE_Reverse(VertTexPos frag_in) : TARGET
 	float3 yuv = float3(y, cb, cr);
 	yuv *= 65535. / 1023.;
 	float3 rgb = YUV_to_RGB(yuv);
-	rgb = srgb_nonlinear_to_linear(rgb);
 	return float4(rgb, 1.);
 }
 
@@ -718,7 +717,7 @@ float4 PSPlanar422_10LE_PQ_Reverse(VertTexPos frag_in) : TARGET
 	yuv *= 65535. / 1023.;
 	float3 pq = YUV_to_RGB(yuv);
 	float3 hdr2020 = st2084_to_linear(pq) * maximum_over_sdr_white_nits;
-	float3 rgb = rec2020_to_rec709(hdr2020);
+	float3 rgb = hdr2020;
 	return float4(rgb, 1.);
 }
 
@@ -731,7 +730,7 @@ float4 PSPlanar422_10LE_HLG_Reverse(VertTexPos frag_in) : TARGET
 	yuv *= 65535. / 1023.;
 	float3 hlg = YUV_to_RGB(yuv);
 	float3 hdr2020 = hlg_to_linear(hlg, hlg_exponent) * maximum_over_sdr_white_nits;
-	float3 rgb = rec2020_to_rec709(hdr2020);
+	float3 rgb = hdr2020;
 	return float4(rgb, 1.);
 }
 
@@ -767,9 +766,6 @@ float4 PSPlanar444_12LE_Reverse(FragPos frag_in) : TARGET
 	float3 yuv = float3(y, cb, cr);
 	yuv *= 65535. / 4095.;
 	float3 rgb = YUV_to_RGB(yuv);
-	rgb = srgb_nonlinear_to_linear(rgb);
-	if (is_bt2020 != 0)
-		rgb = rec2020_to_rec709(rgb);
 	return float4(rgb, 1.);
 }
 
@@ -783,7 +779,7 @@ float4 PSPlanar444_12LE_PQ_Reverse(FragPos frag_in) : TARGET
 	yuv *= 65535. / 4095;
 	float3 pq = YUV_to_RGB(yuv);
 	float3 hdr2020 = st2084_to_linear(pq) * maximum_over_sdr_white_nits;
-	float3 rgb = rec2020_to_rec709(hdr2020);
+	float3 rgb = hdr2020;
 	return float4(rgb, 1.);
 }
 
@@ -797,7 +793,7 @@ float4 PSPlanar444_12LE_HLG_Reverse(FragPos frag_in) : TARGET
 	yuv *= 65535. / 4095;
 	float3 hlg = YUV_to_RGB(yuv);
 	float3 hdr2020 = hlg_to_linear(hlg, hlg_exponent) * maximum_over_sdr_white_nits;
-	float3 rgb = rec2020_to_rec709(hdr2020);
+	float3 rgb = hdr2020;
 	return float4(rgb, 1.);
 }
 
@@ -823,9 +819,6 @@ float4 PSPlanar444A_12LE_Reverse(FragPos frag_in) : TARGET
 	float3 yuv = float3(y, cb, cr);
 	yuv *= 65535. / 4095.;
 	float3 rgb = YUV_to_RGB(yuv);
-	rgb = srgb_nonlinear_to_linear(rgb);
-	if (is_bt2020 != 0)
-		rgb = rec2020_to_rec709(rgb);
 	return float4(rgb, alpha);
 }
 
@@ -852,7 +845,7 @@ float4 PSNV12_PQ_Reverse(VertTexPos frag_in) : TARGET
 	float3 yuv = float3(y, cbcr);
 	float3 pq = YUV_to_RGB(yuv);
 	float3 hdr2020 = st2084_to_linear(pq) * maximum_over_sdr_white_nits;
-	float3 rgb = rec2020_to_rec709(hdr2020);
+	float3 rgb = hdr2020;
 	return float4(rgb, 1.);
 }
 
@@ -863,7 +856,7 @@ float4 PSNV12_HLG_Reverse(VertTexPos frag_in) : TARGET
 	float3 yuv = float3(y, cbcr);
 	float3 hlg = YUV_to_RGB(yuv);
 	float3 hdr2020 = hlg_to_linear(hlg, hlg_exponent) * maximum_over_sdr_white_nits;
-	float3 rgb = rec2020_to_rec709(hdr2020);
+	float3 rgb = hdr2020;
 	return float4(rgb, 1.);
 }
 
@@ -875,9 +868,6 @@ float4 PSI010_SRGB_Reverse(VertTexPos frag_in) : TARGET
 	float cr = image2.Sample(def_sampler, frag_in.uv).x * ratio;
 	float3 yuv = float3(y, cb, cr);
 	float3 rgb = YUV_to_RGB(yuv);
-	rgb = srgb_nonlinear_to_linear(rgb);
-	if (is_bt2020 != 0)
-		rgb = rec2020_to_rec709(rgb);
 	return float4(rgb, 1.);
 }
 
@@ -890,7 +880,7 @@ float4 PSI010_PQ_2020_709_Reverse(VertTexPos frag_in) : TARGET
 	float3 yuv = float3(y, cb, cr);
 	float3 pq = YUV_to_RGB(yuv);
 	float3 hdr2020 = st2084_to_linear(pq) * maximum_over_sdr_white_nits;
-	float3 rgb = rec2020_to_rec709(hdr2020);
+	float3 rgb = hdr2020;
 	return float4(rgb, 1.);
 }
 
@@ -903,7 +893,7 @@ float4 PSI010_HLG_2020_709_Reverse(VertTexPos frag_in) : TARGET
 	float3 yuv = float3(y, cb, cr);
 	float3 hlg = YUV_to_RGB(yuv);
 	float3 hdr2020 = hlg_to_linear(hlg, hlg_exponent) * maximum_over_sdr_white_nits;
-	float3 rgb = rec2020_to_rec709(hdr2020);
+	float3 rgb = hdr2020;
 	return float4(rgb, 1.);
 }
 
@@ -915,9 +905,6 @@ float4 PSP010_SRGB_Reverse(VertTexPos frag_in) : TARGET
 	float3 yuv_1023 = floor(yuv_65535 * 0.015625);
 	float3 yuv = yuv_1023 / 1023.;
 	float3 rgb = YUV_to_RGB(yuv);
-	rgb = srgb_nonlinear_to_linear(rgb);
-	if (is_bt2020 != 0)
-		rgb = rec2020_to_rec709(rgb);
 	return float4(rgb, 1.);
 }
 
@@ -927,9 +914,6 @@ float4 PSP416_SRGB_Reverse(VertTexPos frag_in) : TARGET
 	float2 cbcr = image1.Load(int3(frag_in.pos.xy, 0)).xy;
 	float3 yuv = float3(y, cbcr);
 	float3 rgb = YUV_to_RGB(yuv);
-	rgb = srgb_nonlinear_to_linear(rgb);
-	if (is_bt2020 != 0)
-		rgb = rec2020_to_rec709(rgb);
 	return float4(rgb, 1.);
 }
 
@@ -940,7 +924,7 @@ float4 PSP416_PQ_2020_709_Reverse(VertTexPos frag_in) : TARGET
 	float3 yuv = float3(y, cbcr);
 	float3 pq = YUV_to_RGB(yuv);
 	float3 hdr2020 = st2084_to_linear(pq) * maximum_over_sdr_white_nits;
-	float3 rgb = rec2020_to_rec709(hdr2020);
+	float3 rgb = hdr2020;
 	return float4(rgb, 1.);
 }
 
@@ -951,7 +935,7 @@ float4 PSP416_HLG_2020_709_Reverse(VertTexPos frag_in) : TARGET
 	float3 yuv = float3(y, cbcr);
 	float3 hlg = YUV_to_RGB(yuv);
 	float3 hdr2020 = hlg_to_linear(hlg, hlg_exponent) * maximum_over_sdr_white_nits;
-	float3 rgb = rec2020_to_rec709(hdr2020);
+	float3 rgb = hdr2020;
 	return float4(rgb, 1.);
 }
 
@@ -964,7 +948,7 @@ float4 PSP010_PQ_2020_709_Reverse(VertTexPos frag_in) : TARGET
 	float3 yuv = yuv_1023 / 1023.;
 	float3 pq = YUV_to_RGB(yuv);
 	float3 hdr2020 = st2084_to_linear(pq) * maximum_over_sdr_white_nits;
-	float3 rgb = rec2020_to_rec709(hdr2020);
+	float3 rgb = hdr2020;
 	return float4(rgb, 1.);
 }
 
@@ -977,7 +961,7 @@ float4 PSP010_HLG_2020_709_Reverse(VertTexPos frag_in) : TARGET
 	float3 yuv = yuv_1023 / 1023.;
 	float3 hlg = YUV_to_RGB(yuv);
 	float3 hdr2020 = hlg_to_linear(hlg, hlg_exponent) * maximum_over_sdr_white_nits;
-	float3 rgb = rec2020_to_rec709(hdr2020);
+	float3 rgb = hdr2020;
 	return float4(rgb, 1.);
 }
 
@@ -1047,7 +1031,6 @@ float3 compute_v210_reverse(float2 pos)
 float4 PSV210_SRGB_Reverse(FragPos frag_in) : TARGET
 {
 	float3 rgb = compute_v210_reverse(frag_in.pos.xy);
-	rgb = srgb_nonlinear_to_linear(rgb);
 	return float4(rgb, 1.);
 }
 
@@ -1055,7 +1038,7 @@ float4 PSV210_PQ_2020_709_Reverse(FragPos frag_in) : TARGET
 {
 	float3 pq = compute_v210_reverse(frag_in.pos.xy);
 	float3 hdr2020 = st2084_to_linear(pq) * maximum_over_sdr_white_nits;
-	float3 rgb = rec2020_to_rec709(hdr2020);
+	float3 rgb = hdr2020;
 	return float4(rgb, 1.);
 }
 
@@ -1063,7 +1046,7 @@ float4 PSV210_HLG_2020_709_Reverse(FragPos frag_in) : TARGET
 {
 	float3 hlg = compute_v210_reverse(frag_in.pos.xy);
 	float3 hdr2020 = hlg_to_linear(hlg, hlg_exponent) * maximum_over_sdr_white_nits;
-	float3 rgb = rec2020_to_rec709(hdr2020);
+	float3 rgb = hdr2020;
 	return float4(rgb, 1.);
 }
 
@@ -1133,7 +1116,6 @@ float3 compute_r10l_reverse(float2 pos, bool limited)
 float4 PSR10L_SRGB_Full_Reverse(FragPos frag_in) : TARGET
 {
 	float3 rgb = compute_r10l_reverse(frag_in.pos.xy, false);
-	rgb = srgb_nonlinear_to_linear(rgb);
 	return float4(rgb, 1.);
 }
 
@@ -1141,7 +1123,7 @@ float4 PSR10L_PQ_2020_709_Full_Reverse(FragPos frag_in) : TARGET
 {
 	float3 pq = compute_r10l_reverse(frag_in.pos.xy, false);
 	float3 hdr2020 = st2084_to_linear(pq) * maximum_over_sdr_white_nits;
-	float3 rgb = rec2020_to_rec709(hdr2020);
+	float3 rgb = hdr2020;
 	return float4(rgb, 1.);
 }
 
@@ -1149,14 +1131,13 @@ float4 PSR10L_HLG_2020_709_Full_Reverse(FragPos frag_in) : TARGET
 {
 	float3 hlg = compute_r10l_reverse(frag_in.pos.xy, false);
 	float3 hdr2020 = hlg_to_linear(hlg, hlg_exponent) * maximum_over_sdr_white_nits;
-	float3 rgb = rec2020_to_rec709(hdr2020);
+	float3 rgb = hdr2020;
 	return float4(rgb, 1.);
 }
 
 float4 PSR10L_SRGB_Limited_Reverse(FragPos frag_in) : TARGET
 {
 	float3 rgb = compute_r10l_reverse(frag_in.pos.xy, true);
-	rgb = srgb_nonlinear_to_linear(rgb);
 	return float4(rgb, 1.);
 }
 
@@ -1164,7 +1145,7 @@ float4 PSR10L_PQ_2020_709_Limited_Reverse(FragPos frag_in) : TARGET
 {
 	float3 pq = compute_r10l_reverse(frag_in.pos.xy, true);
 	float3 hdr2020 = st2084_to_linear(pq) * maximum_over_sdr_white_nits;
-	float3 rgb = rec2020_to_rec709(hdr2020);
+	float3 rgb = hdr2020;
 	return float4(rgb, 1.);
 }
 
@@ -1172,7 +1153,7 @@ float4 PSR10L_HLG_2020_709_Limited_Reverse(FragPos frag_in) : TARGET
 {
 	float3 hlg = compute_r10l_reverse(frag_in.pos.xy, true);
 	float3 hdr2020 = hlg_to_linear(hlg, hlg_exponent) * maximum_over_sdr_white_nits;
-	float3 rgb = rec2020_to_rec709(hdr2020);
+	float3 rgb = hdr2020;
 	return float4(rgb, 1.);
 }
 

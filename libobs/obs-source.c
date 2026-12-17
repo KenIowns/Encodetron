@@ -2630,69 +2630,11 @@ static inline void obs_source_render_async_video(obs_source_t *source)
 		gs_timer_t *timer = NULL;
 		const uint64_t start = source_profiler_source_render_begin(&timer);
 
-		const enum gs_color_space source_space = convert_video_space(source->async_format, source->async_trc);
-
 		gs_effect_t *const effect = obs_get_base_effect(OBS_EFFECT_DEFAULT);
 		const char *tech_name = "Draw";
 		float multiplier = 1.0;
-		const enum gs_color_space current_space = gs_get_color_space();
-		bool linear_srgb = gs_get_linear_srgb();
+		bool linear_srgb = false;
 		bool nonlinear_alpha = false;
-		switch (source_space) {
-		case GS_CS_SRGB:
-			linear_srgb = linear_srgb || (current_space != GS_CS_SRGB);
-			nonlinear_alpha = linear_srgb && !source->async_linear_alpha;
-			switch (current_space) {
-			case GS_CS_SRGB:
-			case GS_CS_SRGB_16F:
-			case GS_CS_709_EXTENDED:
-				if (nonlinear_alpha)
-					tech_name = "DrawNonlinearAlpha";
-				break;
-			case GS_CS_709_SCRGB:
-				tech_name = nonlinear_alpha ? "DrawNonlinearAlphaMultiply" : "DrawMultiply";
-				multiplier = obs_get_video_sdr_white_level() / 80.0f;
-			}
-			break;
-		case GS_CS_SRGB_16F:
-			if (current_space == GS_CS_SRGB || (current_space == GS_CS_SRGB_16F && !linear_srgb)) {
-				tech_name = "DrawSrgbCompress";
-                } else if (current_space == GS_CS_709_SCRGB) {
-				tech_name = "DrawMultiply";
-				multiplier = obs_get_video_sdr_white_level() / 80.0f;
-			}
-			break;
-		case GS_CS_709_EXTENDED:
-			switch (current_space) {
-			case GS_CS_SRGB:
-			case GS_CS_SRGB_16F:
-				tech_name = "DrawTonemap";
-				linear_srgb = true;
-				break;
-			case GS_CS_709_SCRGB:
-				tech_name = "DrawMultiply";
-				multiplier = obs_get_video_sdr_white_level() / 80.0f;
-				break;
-			case GS_CS_709_EXTENDED:
-				break;
-			}
-			break;
-		case GS_CS_709_SCRGB:
-			switch (current_space) {
-			case GS_CS_SRGB:
-			case GS_CS_SRGB_16F:
-				tech_name = "DrawMultiplyTonemap";
-				multiplier = 80.0f / obs_get_video_sdr_white_level();
-				linear_srgb = true;
-				break;
-			case GS_CS_709_EXTENDED:
-				tech_name = "DrawMultiply";
-				multiplier = 80.0f / obs_get_video_sdr_white_level();
-				break;
-			case GS_CS_709_SCRGB:
-				break;
-			}
-		}
 
 		const bool previous = gs_set_linear_srgb(linear_srgb);
 
@@ -2809,8 +2751,9 @@ static void source_render(obs_source_t *source, gs_effect_t *effect)
 	case GS_CS_SRGB_16F:
 		switch (current_space) {
 		case GS_CS_709_EXTENDED:
-			convert_tech = "Draw";
-			break;
+                        if (source_space == GS_CS_SRGB)
+                                convert_tech = "DrawSrgbDecompress";
+                        break;
 		case GS_CS_709_SCRGB:
 			convert_tech = "DrawMultiply";
 			multiplier = obs_get_video_sdr_white_level() / 80.0f;
