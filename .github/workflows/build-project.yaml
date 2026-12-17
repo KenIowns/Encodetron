@@ -83,7 +83,7 @@ jobs:
           if (( ${+RUNNER_DEBUG} )) setopt XTRACE
 
           print '::group::Enable Xcode 26.5'
-          if [[ -d /Applications/Xcode_26.5.app/Contents/Developer ]] sudo xcode-select --switch /Applications/Xcode_26.5.app/Contents/Developer
+          xcodebuild -version
           print '::endgroup::'
 
           print '::group::Clean Homebrew Environment'
