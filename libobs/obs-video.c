@@ -358,18 +358,16 @@ static void render_convert_texture(struct obs_core_video_mix *video, gs_texture_
 	gs_eparam_t *hdr_lw = gs_effect_get_param_by_name(effect, "hdr_lw");
 	gs_eparam_t *dither_scale = gs_effect_get_param_by_name(effect, "dither_scale");
 	float dither = 0.0f;
-	if (video->ovi.render_precision == 32) {
+	if (video->ovi.render_precision >= 16) {
 		switch (video->ovi.output_format) {
 		case VIDEO_FORMAT_I010:
 		case VIDEO_FORMAT_P010:
 		case VIDEO_FORMAT_I210:
 		case VIDEO_FORMAT_I412:
 		case VIDEO_FORMAT_YA2L:
-			dither = 1.0f / 1023.0f;
-			break;
 		case VIDEO_FORMAT_P216:
 		case VIDEO_FORMAT_P416:
-			dither = 1.0f / 65535.0f;
+			dither = (video->ovi.render_precision == 32) ? (1.0f / 511.0f) : (1.0f / 255.0f);
 			break;
 		default:
 			dither = 1.0f / 255.0f;
