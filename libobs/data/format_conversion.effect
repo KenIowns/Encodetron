@@ -1,4 +1,4 @@
-uniform bool is_bt2020 = false;
+uniform int is_bt2020;
 /******************************************************************************
     Copyright (C) 2023 by Lain Bailey <lain@obsproject.com>
 
@@ -872,7 +872,7 @@ float4 PSI010_SRGB_Reverse(VertTexPos frag_in) : TARGET
 	float3 yuv = float3(y, cb, cr);
 	float3 rgb = YUV_to_RGB(yuv);
 	rgb = srgb_nonlinear_to_linear(rgb);
-	if (is_bt2020)
+	if (is_bt2020 != 0)
 		rgb = rec2020_to_rec709(rgb);
 	return float4(rgb, 1.);
 }
@@ -912,7 +912,7 @@ float4 PSP010_SRGB_Reverse(VertTexPos frag_in) : TARGET
 	float3 yuv = yuv_1023 / 1023.;
 	float3 rgb = YUV_to_RGB(yuv);
 	rgb = srgb_nonlinear_to_linear(rgb);
-	if (is_bt2020)
+	if (is_bt2020 != 0)
 		rgb = rec2020_to_rec709(rgb);
 	return float4(rgb, 1.);
 }
@@ -924,7 +924,7 @@ float4 PSP416_SRGB_Reverse(VertTexPos frag_in) : TARGET
 	float3 yuv = float3(y, cbcr);
 	float3 rgb = YUV_to_RGB(yuv);
 	rgb = srgb_nonlinear_to_linear(rgb);
-	if (is_bt2020)
+	if (is_bt2020 != 0)
 		rgb = rec2020_to_rec709(rgb);
 	return float4(rgb, 1.);
 }
@@ -1752,7 +1752,7 @@ technique P416_SRGB_Reverse
 {
 	pass
 	{
-		vertex_shader = VSDefault(id);
+		vertex_shader = VSPos(id);
 		pixel_shader  = PSP416_SRGB_Reverse(frag_in);
 	}
 }
@@ -1761,7 +1761,7 @@ technique P416_PQ_2020_709_Reverse
 {
 	pass
 	{
-		vertex_shader = VSDefault(id);
+		vertex_shader = VSPos(id);
 		pixel_shader  = PSP416_PQ_2020_709_Reverse(frag_in);
 	}
 }
@@ -1770,7 +1770,7 @@ technique P416_HLG_2020_709_Reverse
 {
 	pass
 	{
-		vertex_shader = VSDefault(id);
+		vertex_shader = VSPos(id);
 		pixel_shader  = PSP416_HLG_2020_709_Reverse(frag_in);
 	}
 }

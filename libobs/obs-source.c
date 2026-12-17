@@ -2462,7 +2462,7 @@ static bool update_async_texrender(struct obs_source *source, const struct obs_s
 		set_eparam(conv, "maximum_over_sdr_white_nits", maximum_nits / obs_get_video_sdr_white_level());
 		gs_eparam_t *bt2020_param = gs_effect_get_param_by_name(conv, "is_bt2020");
 		if (bt2020_param)
-			gs_effect_set_bool(bt2020_param, frame->is_bt2020);
+			gs_effect_set_int(bt2020_param, frame->is_bt2020 ? 1 : 0);
 		const float hlg_exponent = 0.2f + (0.42f * log10f(hlg_peak_level / 1000.f));
 		set_eparam(conv, "hlg_exponent", hlg_exponent);
 		set_eparam(conv, "hdr_lw", (float)frame->max_luminance);
