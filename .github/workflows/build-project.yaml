@@ -255,15 +255,15 @@ jobs:
           key: ${{ runner.os }}-${{ matrix.os }}-ccache-x86_64-${{ needs.check-event.outputs.config }}
 
   flatpak-build:
-    if: false
     name: Flatpak 📦
-    runs-on: ubuntu-26.04
+    runs-on: ubuntu-24.04
     needs: check-event
     defaults:
       run:
         shell: bash
     env:
       FLATPAK_BUILD_SHARE_PATH: flatpak_app/files/share
+      FLATPAK_USER_DIR: /github/workspace/.flatpak-user
     container:
       image: ghcr.io/flathub-infra/flatpak-github-actions:freedesktop-26.08
       options: --privileged
@@ -329,7 +329,7 @@ jobs:
           git config --global --add safe.directory "${GITHUB_WORKSPACE}"
 
           cache_key='flatpak-builder-${{ hashFiles('build-aux/com.obsproject.Studio.json') }}'
-          cache_ref='master'
+          cache_ref='main'
           read -r id key size unit created accessed <<< \
             "$(gh cache list --ref "refs/heads/${cache_ref}" --key "${cache_key}-x86_64" | head -1)"
 
