@@ -2,7 +2,7 @@ name: Build macOS Intel (x86_64) 🍏
 on:
   push:
     tags:
-      - 'v*'
+      - '*'
   workflow_dispatch:
     inputs:
       release_tag:
