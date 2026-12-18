@@ -293,7 +293,7 @@ static inline void get_colour_information(obs_encoder_t *enc, uint16_t *pri, uin
 		break;
 	case VIDEO_CS_2020:
 		*pri = 9;
-		*trc = 1;
+		*trc = 14;
 		*spc = 9;
 		break;
 	case VIDEO_CS_2100_PQ:

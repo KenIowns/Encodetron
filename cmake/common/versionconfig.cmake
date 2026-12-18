@@ -45,6 +45,7 @@ elseif(_obs_version MATCHES "[0-9]+\\.[0-9]+\\.[0-9]+-beta[0-9]+")
   string(REGEX REPLACE "[0-9]+\\.[0-9]+\\.[0-9]+-beta([0-9]+).*$" "\\1" _obs_beta ${_obs_version})
 endif()
 
+list(TRANSFORM _obs_version_canonical REPLACE "-.*$" "")
 list(LENGTH _obs_version_canonical _obs_vlen)
 while(_obs_vlen LESS 3)
   list(APPEND _obs_version_canonical 0)

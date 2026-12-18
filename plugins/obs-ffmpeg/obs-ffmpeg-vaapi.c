@@ -389,7 +389,7 @@ static bool vaapi_update(void *data, obs_data_t *settings)
 			break;
 		case VIDEO_CS_2020:
 			enc->context->color_primaries = AVCOL_PRI_BT2020;
-			enc->context->color_trc = AVCOL_TRC_BT709;
+			enc->context->color_trc = AVCOL_TRC_BT2020_10;
 			colorspace = AVCOL_SPC_BT2020_NCL;
 			break;
 		case VIDEO_CS_2100_PQ:

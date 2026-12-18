@@ -2631,10 +2631,23 @@ static inline void obs_source_render_async_video(obs_source_t *source)
 		const uint64_t start = source_profiler_source_render_begin(&timer);
 
 		gs_effect_t *const effect = obs_get_base_effect(OBS_EFFECT_DEFAULT);
+		const enum gs_color_space current_space = gs_get_color_space();
+		const bool is_hdr_clip = (source->async_trc == VIDEO_TRC_PQ || source->async_trc == VIDEO_TRC_HLG);
 		const char *tech_name = "Draw";
 		float multiplier = 1.0;
 		bool linear_srgb = false;
 		bool nonlinear_alpha = false;
+		if (is_hdr_clip) {
+			if (current_space == GS_CS_SRGB) {
+				tech_name = "DrawTonemap";
+				linear_srgb = true;
+			} else if (current_space == GS_CS_SRGB_16F) {
+				tech_name = "DrawTonemap";
+			}
+		} else {
+			if (current_space == GS_CS_709_EXTENDED || current_space == GS_CS_SRGB_16F)
+				tech_name = "DrawSrgbDecompress";
+		}
 
 		const bool previous = gs_set_linear_srgb(linear_srgb);
 
@@ -2858,13 +2871,17 @@ void obs_source_default_render(obs_source_t *source)
 	if (source->context.data) {
 		gs_effect_t *effect = obs->video.default_effect;
 		const enum gs_color_space cur_space = gs_get_color_space();
+		const enum gs_color_space sdr_pref = GS_CS_SRGB;
+		const enum gs_color_space src_space = obs_source_get_color_space(source, 1, &sdr_pref);
 		const bool is_async = (source->info.output_flags & OBS_SOURCE_ASYNC) != 0;
-		const bool need_shader_srgb = !is_async && (cur_space != GS_CS_SRGB);
+		const bool src_is_16f = (src_space == GS_CS_709_EXTENDED || src_space == GS_CS_709_SCRGB);
+		const bool need_shader_srgb = !is_async && (cur_space != GS_CS_SRGB) && !src_is_16f;
+		const bool need_hdr_to_sdr = !is_async && (cur_space == GS_CS_SRGB) && src_is_16f;
 		const bool prev_linear = gs_get_linear_srgb();
-		if (need_shader_srgb)
+		if (need_shader_srgb || need_hdr_to_sdr)
 			gs_set_linear_srgb(false);
-		gs_technique_t *tech =
-			gs_effect_get_technique(effect, need_shader_srgb ? "DrawSrgbDecompress" : "Draw");
+		gs_technique_t *tech = gs_effect_get_technique(
+			effect, need_shader_srgb ? "DrawSrgbDecompress" : (need_hdr_to_sdr ? "DrawSrgbCompress" : "Draw"));
 		size_t passes, i;
 
 		passes = gs_technique_begin(tech);
@@ -2874,7 +2891,7 @@ void obs_source_default_render(obs_source_t *source)
 			gs_technique_end_pass(tech);
 		}
 		gs_technique_end(tech);
-		if (need_shader_srgb)
+		if (need_shader_srgb || need_hdr_to_sdr)
 			gs_set_linear_srgb(prev_linear);
 	}
 }

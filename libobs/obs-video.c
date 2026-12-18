@@ -355,6 +355,7 @@ static void render_convert_texture(struct obs_core_video_mix *video, gs_texture_
 	gs_eparam_t *height_i = gs_effect_get_param_by_name(effect, "height_i");
 	gs_eparam_t *sdr_white_nits_over_maximum = gs_effect_get_param_by_name(effect, "sdr_white_nits_over_maximum");
 	gs_eparam_t *is_linear_input = gs_effect_get_param_by_name(effect, "is_linear_input");
+	gs_eparam_t *edr_mode = gs_effect_get_param_by_name(effect, "edr_mode");
 	gs_eparam_t *hdr_lw = gs_effect_get_param_by_name(effect, "hdr_lw");
 	gs_eparam_t *dither_scale = gs_effect_get_param_by_name(effect, "dither_scale");
 	float dither = 0.0f;
@@ -390,7 +391,10 @@ static void render_convert_texture(struct obs_core_video_mix *video, gs_texture_
 	if (convert_textures[0]) {
 		const float hdr_nominal_peak_level = obs->video.hdr_nominal_peak_level;
 		const float lin_flag = (video->render_space != GS_CS_SRGB) ? 1.0f : 0.0f;
+		const bool is_8bit_fmt = (video->ovi.output_format == VIDEO_FORMAT_NV12 || video->ovi.output_format == VIDEO_FORMAT_I420 || video->ovi.output_format == VIDEO_FORMAT_I444);
+		const float edr_val = !is_8bit_fmt ? 0.0f : (video->ovi.colorspace == VIDEO_CS_2100_HLG ? 2.0f : ((video->ovi.colorspace == VIDEO_CS_2100_PQ || video->ovi.colorspace == VIDEO_CS_2020) ? 1.0f : 0.0f));
 		const float multiplier = (video->ovi.colorspace != VIDEO_CS_2100_PQ && video->ovi.colorspace != VIDEO_CS_2100_HLG) ? 1.0f : ((obs_get_video_sdr_white_level() * 11.6f) / 10000.f);
+		if (edr_mode) gs_effect_set_float(edr_mode, edr_val);
 		gs_effect_set_texture(image, texture);
 		gs_effect_set_vec4(color_vec0, &vec0);
 		gs_effect_set_float(sdr_white_nits_over_maximum, multiplier);

@@ -498,7 +498,7 @@ static bool init_encoder_h264(struct nvenc_data *enc, obs_data_t *settings)
 			break;
 		case VIDEO_CS_2020:
 			vui_params->colourPrimaries = 9;
-			vui_params->transferCharacteristics = 1;
+			vui_params->transferCharacteristics = 14;
 			vui_params->colourMatrix = 9;
 			break;
 		case VIDEO_CS_2100_PQ:
@@ -662,7 +662,7 @@ static bool init_encoder_hevc(struct nvenc_data *enc, obs_data_t *settings)
 		break;
 	case VIDEO_CS_2020:
 		vui_params->colourPrimaries = 9;
-		vui_params->transferCharacteristics = 1;
+		vui_params->transferCharacteristics = 14;
 		vui_params->colourMatrix = 9;
 		break;
 	case VIDEO_CS_2100_PQ:
@@ -784,7 +784,7 @@ static bool init_encoder_av1(struct nvenc_data *enc, obs_data_t *settings)
 		break;
 	case VIDEO_CS_2020:
 		av1_config->colorPrimaries = 9;
-		av1_config->transferCharacteristics = 1;
+		av1_config->transferCharacteristics = 14;
 		av1_config->matrixCoefficients = 9;
 		break;
 	case VIDEO_CS_2100_PQ:

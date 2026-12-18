@@ -993,7 +993,7 @@ static bool try_connect(struct ffmpeg_output *output)
 		break;
 	case VIDEO_CS_2020:
 		config.color_primaries = AVCOL_PRI_BT2020;
-		config.color_trc = AVCOL_TRC_BT2020_12;
+		config.color_trc = AVCOL_TRC_BT2020_10;
 		config.colorspace = AVCOL_SPC_BT2020_NCL;
 		break;
 	case VIDEO_CS_2100_PQ:

@@ -597,7 +597,7 @@ static void update_params(struct obs_qsv *obsqsv, obs_data_t *settings)
 		break;
 	case VIDEO_CS_2020:
 		obsqsv->params.ColourPrimaries = 9;
-		obsqsv->params.TransferCharacteristics = 1;
+		obsqsv->params.TransferCharacteristics = 14;
 		obsqsv->params.MatrixCoefficients = 9;
 		obsqsv->params.ChromaSampleLocTypeTopField = 0;
 		obsqsv->params.ChromaSampleLocTypeBottomField = 0;

@@ -168,7 +168,7 @@ static void add_video_encoder_params(struct ffmpeg_muxer *stream, os_process_arg
 		break;
 	case VIDEO_CS_2020:
 		pri = AVCOL_PRI_BT2020;
-		trc = AVCOL_TRC_BT2020_12;
+		trc = AVCOL_TRC_BT2020_10;
 		spc = AVCOL_SPC_BT2020_NCL;
 		break;
 	case VIDEO_CS_2100_PQ:

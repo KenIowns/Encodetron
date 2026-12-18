@@ -377,7 +377,7 @@ static bool write_video_metadata(struct flv_output *stream, size_t idx)
 		break;
 	case VIDEO_CS_2020:
 		pri = OBSCOL_PRI_BT2020;
-		trc = OBSCOL_PRI_BT709;
+		trc = 14;
 		spc = OBSCOL_SPC_BT2020_NCL;
 		break;
 	case VIDEO_CS_2100_PQ:

@@ -3051,6 +3051,9 @@ void OBSBasicSettings::UpdateColorFormatSpaceWarning()
 		} else if (format == "I010") {
 			ui->advancedMsg2->setText(QTStr("Basic.Settings.Advanced.FormatWarning"));
 			ui->advancedMsg2->setVisible(true);
+		} else if (format == "NV12" || format == "I420" || format == "I444") {
+			ui->advancedMsg2->setText(QStringLiteral("EDR 8-Bit HDR mode active (Rec. 2100 PQ/HLG mapped into 8-Bit YUV)."));
+			ui->advancedMsg2->setVisible(true);
 		} else {
 			ui->advancedMsg2->setText(QTStr("Basic.Settings.Advanced.FormatWarning2100"));
 			ui->advancedMsg2->setVisible(true);

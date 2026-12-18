@@ -29,6 +29,7 @@ uniform float     height_x2_i;
 uniform float     maximum_over_sdr_white_nits;
 uniform float     sdr_white_nits_over_maximum;
 uniform float     is_linear_input;
+uniform float     edr_mode = 0.0;
 uniform float     hlg_exponent;
 uniform float     hdr_lw;
 uniform float dither_scale = 0.0;
@@ -36,6 +37,21 @@ uniform float dither_scale = 0.0;
 float3 encodetron_to_linear(float3 c)
 {
 	return (is_linear_input >= 0.5) ? c : srgb_nonlinear_to_linear(c);
+}
+float3 encodetron_to_srgb(float3 c)
+{
+	if (edr_mode >= 1.5) {
+		float3 lin = max(encodetron_to_linear(c), float3(0.0, 0.0, 0.0)) * sdr_white_nits_over_maximum * 1.22;
+		return linear_to_hlg(rec709_to_rec2020(lin), hdr_lw);
+	}
+	if (edr_mode >= 0.5) {
+		float3 base_lin = max(encodetron_to_linear(c), float3(0.0, 0.0, 0.0));
+		if (sdr_white_nits_over_maximum >= 0.99) {
+			return srgb_linear_to_nonlinear(rec709_to_rec2020(base_lin));
+		}
+		return linear_to_st2084(rec709_to_rec2020(base_lin * sdr_white_nits_over_maximum * 1.45));
+	}
+	return (is_linear_input >= 0.5) ? srgb_linear_to_nonlinear(max(c, float3(0.0, 0.0, 0.0))) : c;
 }
 float encodetron_tpdf_dither(float2 pos)
 {
@@ -232,7 +248,7 @@ VertTexPos VS422Left_Reverse(uint id : VERTEXID)
 
 float PS_Y(FragPos frag_in) : TARGET
 {
-	float3 rgb = image.Load(int3(frag_in.pos.xy, 0)).rgb;
+	float3 rgb = encodetron_to_srgb(image.Load(int3(frag_in.pos.xy, 0)).rgb);
 	float y = dot(color_vec0.xyz, rgb) + color_vec0.w + encodetron_tpdf_dither(frag_in.pos.xy);
 	return y;
 }
@@ -261,8 +277,7 @@ float PS_P010_HLG_Y_709_2020(FragPos frag_in) : TARGET
 
 float PS_P010_SRGB_Y(FragPos frag_in) : TARGET
 {
-	float3 rgb = image.Load(int3(frag_in.pos.xy, 0)).rgb;
-	// Encodetron: render_texture already holds sRGB-encoded values
+	float3 rgb = encodetron_to_srgb(image.Load(int3(frag_in.pos.xy, 0)).rgb);
 	float y = dot(color_vec0.xyz, rgb) + color_vec0.w;
 	y = floor(saturate(y + encodetron_tpdf_dither(frag_in.pos.xy)) * 1023. + 0.5) * (64. / 65535.);
 	return y;
@@ -288,8 +303,7 @@ float PS_P216_HLG_Y_709_2020(FragPos frag_in) : TARGET
 
 float PS_P216_SRGB_Y(FragPos frag_in) : TARGET
 {
-	float3 rgb = image.Load(int3(frag_in.pos.xy, 0)).rgb;
-	// Encodetron: render_texture already holds sRGB-encoded values
+	float3 rgb = encodetron_to_srgb(image.Load(int3(frag_in.pos.xy, 0)).rgb);
 	float y = dot(color_vec0.xyz, rgb) + color_vec0.w;
 	return y;
 }
@@ -314,8 +328,7 @@ float PS_P416_HLG_Y_709_2020(FragPos frag_in) : TARGET
 
 float PS_P416_SRGB_Y(FragPos frag_in) : TARGET
 {
-	float3 rgb = image.Load(int3(frag_in.pos.xy, 0)).rgb;
-	// Encodetron: render_texture already holds sRGB-encoded values
+	float3 rgb = encodetron_to_srgb(image.Load(int3(frag_in.pos.xy, 0)).rgb);
 	float y = dot(color_vec0.xyz, rgb) + color_vec0.w;
 	return y;
 }
@@ -340,8 +353,7 @@ float PS_I010_HLG_Y_709_2020(FragPos frag_in) : TARGET
 
 float PS_I010_SRGB_Y(FragPos frag_in) : TARGET
 {
-	float3 rgb = image.Load(int3(frag_in.pos.xy, 0)).rgb;
-	// Encodetron: render_texture already holds sRGB-encoded values
+	float3 rgb = encodetron_to_srgb(image.Load(int3(frag_in.pos.xy, 0)).rgb);
 	float y = dot(color_vec0.xyz, rgb) + color_vec0.w;
 	return y * (1023. / 65535.);
 }
@@ -350,7 +362,7 @@ float2 PS_UV_Wide(FragTexWide frag_in) : TARGET
 {
 	float3 rgb_left = image.Sample(def_sampler, frag_in.uuv.xz).rgb;
 	float3 rgb_right = image.Sample(def_sampler, frag_in.uuv.yz).rgb;
-	float3 rgb = (rgb_left + rgb_right) * 0.5;
+	float3 rgb = encodetron_to_srgb((rgb_left + rgb_right) * 0.5);
 	float u = dot(color_vec1.xyz, rgb) + color_vec1.w;
 	float v = dot(color_vec2.xyz, rgb) + color_vec2.w;
 	return float2(u, v);
@@ -392,8 +404,7 @@ float2 PS_P010_SRGB_UV_Wide(FragTexWide frag_in) : TARGET
 {
 	float3 rgb_left = image.Sample(def_sampler, frag_in.uuv.xz).rgb;
 	float3 rgb_right = image.Sample(def_sampler, frag_in.uuv.yz).rgb;
-	float3 rgb = (rgb_left + rgb_right) * 0.5;
-	// Encodetron: render_texture already holds sRGB-encoded values
+	float3 rgb = encodetron_to_srgb((rgb_left + rgb_right) * 0.5);
 	float u = dot(color_vec1.xyz, rgb) + color_vec1.w;
 	float v = dot(color_vec2.xyz, rgb) + color_vec2.w;
 	float2 uv = float2(u, v);
@@ -431,8 +442,7 @@ float2 PS_P216_SRGB_UV_Wide(FragTexWide frag_in) : TARGET
 {
 	float3 rgb_left = image.Sample(def_sampler, frag_in.uuv.xz).rgb;
 	float3 rgb_right = image.Sample(def_sampler, frag_in.uuv.yz).rgb;
-	float3 rgb = (rgb_left + rgb_right) * 0.5;
-	// Encodetron: render_texture already holds sRGB-encoded values
+	float3 rgb = encodetron_to_srgb((rgb_left + rgb_right) * 0.5);
 	float u = dot(color_vec1.xyz, rgb) + color_vec1.w;
 	float v = dot(color_vec2.xyz, rgb) + color_vec2.w;
 	float2 uv = float2(u, v);
@@ -463,8 +473,7 @@ float2 PS_P416_HLG_UV_709_2020(FragPos frag_in) : TARGET
 
 float2 PS_P416_SRGB_UV(FragPos frag_in) : TARGET
 {
-	float3 rgb = image.Load(int3(frag_in.pos.xy, 0)).rgb;
-	// Encodetron: render_texture already holds sRGB-encoded values
+	float3 rgb = encodetron_to_srgb(image.Load(int3(frag_in.pos.xy, 0)).rgb);
 	float u = dot(color_vec1.xyz, rgb) + color_vec1.w;
 	float v = dot(color_vec2.xyz, rgb) + color_vec2.w;
 	float2 uv = float2(u, v);
@@ -473,14 +482,14 @@ float2 PS_P416_SRGB_UV(FragPos frag_in) : TARGET
 
 float PS_U(FragPos frag_in) : TARGET
 {
-	float3 rgb = image.Load(int3(frag_in.pos.xy, 0)).rgb;
+	float3 rgb = encodetron_to_srgb(image.Load(int3(frag_in.pos.xy, 0)).rgb);
 	float u = dot(color_vec1.xyz, rgb) + color_vec1.w;
 	return u;
 }
 
 float PS_V(FragPos frag_in) : TARGET
 {
-	float3 rgb = image.Load(int3(frag_in.pos.xy, 0)).rgb;
+	float3 rgb = encodetron_to_srgb(image.Load(int3(frag_in.pos.xy, 0)).rgb);
 	float v = dot(color_vec2.xyz, rgb) + color_vec2.w;
 	return v;
 }
@@ -489,7 +498,7 @@ float PS_U_Wide(FragTexWide frag_in) : TARGET
 {
 	float3 rgb_left = image.Sample(def_sampler, frag_in.uuv.xz).rgb;
 	float3 rgb_right = image.Sample(def_sampler, frag_in.uuv.yz).rgb;
-	float3 rgb = (rgb_left + rgb_right) * 0.5;
+	float3 rgb = encodetron_to_srgb((rgb_left + rgb_right) * 0.5);
 	float u = dot(color_vec1.xyz, rgb) + color_vec1.w;
 	return u;
 }
@@ -498,7 +507,7 @@ float PS_V_Wide(FragTexWide frag_in) : TARGET
 {
 	float3 rgb_left = image.Sample(def_sampler, frag_in.uuv.xz).rgb;
 	float3 rgb_right = image.Sample(def_sampler, frag_in.uuv.yz).rgb;
-	float3 rgb = (rgb_left + rgb_right) * 0.5;
+	float3 rgb = encodetron_to_srgb((rgb_left + rgb_right) * 0.5);
 	float v = dot(color_vec2.xyz, rgb) + color_vec2.w;
 	return v;
 }
@@ -533,8 +542,7 @@ float PS_I010_SRGB_U_Wide(FragTexWide frag_in) : TARGET
 {
 	float3 rgb_left = image.Sample(def_sampler, frag_in.uuv.xz).rgb;
 	float3 rgb_right = image.Sample(def_sampler, frag_in.uuv.yz).rgb;
-	float3 rgb = (rgb_left + rgb_right) * 0.5;
-	// Encodetron: render_texture already holds sRGB-encoded values
+	float3 rgb = encodetron_to_srgb((rgb_left + rgb_right) * 0.5);
 	float u = dot(color_vec1.xyz, rgb) + color_vec1.w;
 	return u * (1023. / 65535.);
 }
@@ -569,8 +577,7 @@ float PS_I010_SRGB_V_Wide(FragTexWide frag_in) : TARGET
 {
 	float3 rgb_left = image.Sample(def_sampler, frag_in.uuv.xz).rgb;
 	float3 rgb_right = image.Sample(def_sampler, frag_in.uuv.yz).rgb;
-	float3 rgb = (rgb_left + rgb_right) * 0.5;
-	// Encodetron: render_texture already holds sRGB-encoded values
+	float3 rgb = encodetron_to_srgb((rgb_left + rgb_right) * 0.5);
 	float v = dot(color_vec2.xyz, rgb) + color_vec2.w;
 	return v * (1023. / 65535.);
 }

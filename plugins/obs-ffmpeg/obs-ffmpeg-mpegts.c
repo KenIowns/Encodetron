@@ -917,7 +917,7 @@ static bool setup_video_settings(struct ffmpeg_output *stream, struct ffmpeg_cfg
 		break;
 	case VIDEO_CS_2020:
 		config->color_primaries = AVCOL_PRI_BT2020;
-		config->color_trc = AVCOL_TRC_BT709;
+		config->color_trc = AVCOL_TRC_BT2020_10;
 		config->colorspace = AVCOL_SPC_BT2020_NCL;
 		break;
 	case VIDEO_CS_2100_PQ:

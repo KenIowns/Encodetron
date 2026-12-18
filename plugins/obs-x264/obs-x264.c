@@ -772,7 +772,7 @@ static void update_params(struct obs_x264 *obsx264, obs_data_t *settings, const 
 		break;
 	case VIDEO_CS_2020:
 		colorprim = "bt2020";
-		transfer = "bt2020-12";
+		transfer = "bt2020-10";
 		colmatrix = "bt2020nc";
 		break;
 	case VIDEO_CS_2100_PQ:
