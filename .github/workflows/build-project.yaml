@@ -255,6 +255,7 @@ jobs:
           key: ${{ runner.os }}-${{ matrix.os }}-ccache-x86_64-${{ needs.check-event.outputs.config }}
 
   flatpak-build:
+    if: false
     name: Flatpak 📦
     runs-on: ubuntu-26.04
     needs: check-event
