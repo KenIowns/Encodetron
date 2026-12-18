@@ -2708,14 +2708,14 @@ void OBSBasicSettings::LoadOutputSettings()
 {
 	loading = true;
 
-	ResetEncoders();
-
 	config_set_string(main->Config(), "Output", "Mode", "Advanced");
 	const char *advModeStr = config_get_string(main->Config(), "Output", "AdvMode");
-	int advModeIdx = (advModeStr && astrcmpi(advModeStr, "NewAdvanced") == 0) ? 1 : 0;
+	int advModeIdx = (advModeStr && astrcmpi(advModeStr, "OldAdvanced") == 0) ? 0 : 1;
+	g_encodetronNewAdvancedMode = (advModeIdx == 1);
 	ui->outputMode->setCurrentIndex(advModeIdx);
 	ui->outputModePages->setCurrentIndex(1);
 	ApplyEncodetronAdvModeUi(this, ui.get(), advModeIdx);
+	ResetEncoders();
 
 	LoadSimpleOutputSettings();
 	LoadAdvOutputStreamingSettings();
@@ -2734,6 +2734,7 @@ void OBSBasicSettings::LoadOutputSettings()
 	}
 	LoadAdvOutputFFmpegSettings();
 	LoadAdvOutputAudioSettings();
+	ApplyEncodetronAdvModeUi(this, ui.get(), ui->outputMode->currentIndex());
 
 	if (obs_video_active()) {
 		ui->outputMode->setEnabled(false);
