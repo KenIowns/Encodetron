@@ -941,6 +941,8 @@ private slots:
 	void on_actionRemoveProfile_triggered(bool skipConfirmation = false);
 	void on_actionImportProfile_triggered();
 	void on_actionExportProfile_triggered();
+	void on_actionExportAllProfiles_triggered();
+	void on_actionRestoreAllProfiles_triggered();
 
 public slots:
 	bool CreateNewProfile(const QString &name);
@@ -1133,6 +1135,9 @@ private slots:
 	void on_actionRemoveSceneCollection_triggered(bool skipConfirmation = false);
 	void on_actionImportSceneCollection_triggered();
 	void on_actionExportSceneCollection_triggered();
+	void on_actionExportAllSceneCollections_triggered();
+	void on_actionRestoreAllSceneCollections_triggered();
+	void on_actionOpenSceneCollectionFolder_triggered();
 	void on_actionRemigrateSceneCollection_triggered();
 
 public:

@@ -352,7 +352,7 @@ OBSBasic::OBSBasic(QWidget *parent) : OBSMainWindow(parent), undo_s(ui), ui(new 
 	installEventFilter(shortcutFilter);
 
 	stringstream name;
-	name << "OBS " << App()->GetVersionString();
+	name << "Encodetron " << App()->GetVersionString();
 	blog(LOG_INFO, "%s", name.str().c_str());
 	blog(LOG_INFO, "---------------------------------");
 
@@ -2016,7 +2016,7 @@ void OBSBasic::UpdateTitleBar()
 
         name << "Encodetron";
         if (previewProgramMode) {
-                name << " aka OBS Studio Custom";
+                name << " aka Encodetron Custom";
         }
 	if (App()->IsPortableMode()) {
 		name << " - " << Str("TitleBar.PortableMode");

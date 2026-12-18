@@ -879,6 +879,10 @@
     <addaction name="actionRemoveProfile"/>
     <addaction name="actionImportProfile"/>
     <addaction name="actionExportProfile"/>
+    <addaction name="actionExportAllProfiles"/>
+    <addaction name="actionRestoreAllProfiles"/>
+    <addaction name="separator"/>
+    <addaction name="actionShowProfileFolder"/>
     <addaction name="separator"/>
    </widget>
    <widget class="QMenu" name="sceneCollectionMenu">
@@ -891,6 +895,10 @@
     <addaction name="actionRemoveSceneCollection"/>
     <addaction name="actionImportSceneCollection"/>
     <addaction name="actionExportSceneCollection"/>
+    <addaction name="actionExportAllSceneCollections"/>
+    <addaction name="actionRestoreAllSceneCollections"/>
+    <addaction name="separator"/>
+    <addaction name="actionOpenSceneCollectionFolder"/>
     <addaction name="separator"/>
     <addaction name="actionShowMissingFiles"/>
     <addaction name="actionRemigrateSceneCollection"/>
@@ -1908,6 +1916,21 @@
     <string>Basic.MainMenu.Export</string>
    </property>
   </action>
+  <action name="actionExportAllSceneCollections">
+   <property name="text">
+    <string>Export All Scene Collections...</string>
+   </property>
+  </action>
+  <action name="actionRestoreAllSceneCollections">
+   <property name="text">
+    <string>Restore All Scene Collections...</string>
+   </property>
+  </action>
+  <action name="actionOpenSceneCollectionFolder">
+   <property name="text">
+    <string>Open Scene Collection Folder</string>
+   </property>
+  </action>
   <action name="actionShowMissingFiles">
    <property name="text">
     <string>Basic.MainMenu.File.ShowMissingFiles</string>
@@ -1946,6 +1969,16 @@
   <action name="actionExportProfile">
    <property name="text">
     <string>Basic.MainMenu.Export</string>
+   </property>
+  </action>
+  <action name="actionExportAllProfiles">
+   <property name="text">
+    <string>Export All Profiles...</string>
+   </property>
+  </action>
+  <action name="actionRestoreAllProfiles">
+   <property name="text">
+    <string>Restore All Profiles...</string>
    </property>
   </action>
   <action name="actionShowSettingsFolder">

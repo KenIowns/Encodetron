@@ -444,11 +444,11 @@ static QString readCurrentObsLogText()
 {
 	char obsLogDir[512];
 	if (GetAppConfigPath(obsLogDir, sizeof(obsLogDir), "obs-studio/logs") <= 0)
-		return "Could not locate OBS logs directory.";
+		return "Could not locate Encodetron logs directory.";
 	QDir d(QString::fromUtf8(obsLogDir));
 	const QStringList logs = d.entryList(QStringList() << "*.txt" << "*.log", QDir::Files, QDir::Time);
 	if (logs.isEmpty())
-		return "No OBS log files found in: " + d.absolutePath();
+		return "No Encodetron log files found in: " + d.absolutePath();
 	QFile lf(d.filePath(logs.first()));
 	if (!lf.open(QIODevice::ReadOnly | QIODevice::Text))
 		return "Failed to open log file: " + d.filePath(logs.first());
@@ -459,7 +459,7 @@ static void openEncodetronObsLogViewerDialog(QWidget *parent)
 {
 	auto *dlg = new QDialog(parent);
 	dlg->setAttribute(Qt::WA_DeleteOnClose);
-	dlg->setWindowTitle("OBS Log Viewer");
+	dlg->setWindowTitle("Encodetron Log Viewer");
 	dlg->resize(920, 560);
 	auto *lay = new QVBoxLayout(dlg);
 	auto *edit = new QPlainTextEdit(dlg);
@@ -470,7 +470,7 @@ static void openEncodetronObsLogViewerDialog(QWidget *parent)
 
 	auto *btnRow = new QHBoxLayout();
 	auto *refreshBtn = new QPushButton("Refresh", dlg);
-	auto *openFolderBtn = new QPushButton("Open OBS Logs Folder", dlg);
+	auto *openFolderBtn = new QPushButton("Open Encodetron Logs Folder", dlg);
 	auto *copyBtn = new QPushButton("Copy Logs", dlg);
 	auto *closeBtn = new QPushButton("Close", dlg);
 	btnRow->addWidget(refreshBtn);
@@ -519,7 +519,7 @@ static void openEncodetronVideoStudioLogsDialog(QWidget *parent)
 						matched << l;
 				}
 				if (!matched.isEmpty()) {
-					content += "\n--- Current OBS Session Video Studio Entries ---\n" + matched.join("\n") + "\n";
+					content += "\n--- Current Encodetron Session Video Studio Entries ---\n" + matched.join("\n") + "\n";
 				}
 			}
 		}
@@ -624,7 +624,7 @@ mediaRow->addWidget(loadProjBtn);
 mediaRow->addWidget(new QLabel("Active Clip:", this));
 mediaRow->addWidget(assetCombo, 1);
 auto *fileFiltersBtn = new QPushButton("🎛 File Filters", this);
-fileFiltersBtn->setToolTip("Open native OBS Studio Filters for the selected Media File (applies to all clips using this file)");
+fileFiltersBtn->setToolTip("Open native Encodetron Filters for the selected Media File (applies to all clips using this file)");
 connect(fileFiltersBtn, &QPushButton::clicked, this, [this]() { openActiveAssetFilters(); });
 mediaRow->addWidget(remMediaBtn);
 mediaRow->addWidget(fileFiltersBtn);
@@ -1369,7 +1369,7 @@ rangeLabel->setMaximumWidth(115);
 colorToggleBtn->setText("🎨3D"); colorToggleBtn->setToolTip("Color Grading, 3D Text, 3D Tilt, Keyframes & Scopes");
 rippleDelBtn->setText("⌫"); rippleDelBtn->setToolTip("Ripple Delete Clip (Shift+Del)");
 auto *filtersBtn = new QPushButton("🎛", this);
-filtersBtn->setToolTip("Open all native OBS Studio Video & Audio Filters for the selected Clip/Source");
+filtersBtn->setToolTip("Open all native Encodetron Video & Audio Filters for the selected Clip/Source");
 connect(filtersBtn, &QPushButton::clicked, this, [this]() { openStudioTrackFilters(); });
 
 auto *trkZoomInBtn = new QPushButton("↕+", this);
@@ -5022,7 +5022,7 @@ connect(studioBtn, &QPushButton::clicked, this, [this, main, studioBtn, streamOr
                 auto *barRecBtn = new QPushButton("⏺ Record in Broadcast Studio Mode", studioBar);
                 barRecBtn->setMaximumHeight(24);
                 barRecBtn->setStyleSheet("font-weight: bold;");
-                barRecBtn->setToolTip("Switch to OBS Studio Recording view (Streaming locked) and auto-import clip when recording stops");
+                barRecBtn->setToolTip("Switch to Encodetron Recording view (Streaming locked) and auto-import clip when recording stops");
 
                 connect(barRecBtn, &QPushButton::clicked, this, [this, studioBtn]() {
                         /* Ensure configured recording directory exists & is writable; fallback to ~/Videos */
@@ -5398,7 +5398,7 @@ obs_frontend_add_event_callback(
 				QMessageBox msg(mw ? static_cast<QWidget *>(mw) : static_cast<QWidget *>(self));
 				msg.setWindowTitle("Encodetron — Startup Mode");
 				msg.setText("<b>Choose startup mode:</b>");
-				msg.setInformativeText("Start in Broadcast Mode (OBS) or Video Editor Mode (Video Studio)?");
+				msg.setInformativeText("Start in Broadcast Mode (Encodetron) or Video Editor Mode (Video Studio)?");
 				QPushButton *bcastBtn = msg.addButton("📡 Broadcast Mode", QMessageBox::AcceptRole);
 				QPushButton *editBtn = msg.addButton("🎬 Video Editor Mode", QMessageBox::ActionRole);
 				msg.setDefaultButton(bcastBtn);
@@ -5452,7 +5452,7 @@ QTimer::singleShot(0, this, [this]() {
 		}
 		if (!exists) {
 			logMenu->addSeparator();
-			QAction *obsAct = logMenu->addAction("OBS Log Viewer");
+			QAction *obsAct = logMenu->addAction("Encodetron Log Viewer");
 			obsAct->setObjectName("actionObsLogViewer");
 			connect(obsAct, &QAction::triggered, mw, [mw]() { openEncodetronObsLogViewerDialog(mw); });
 			QAction *act = logMenu->addAction("Video Studio Logs");
@@ -5479,7 +5479,7 @@ QTimer::singleShot(0, this, [this]() {
 				exists = true;
 		}
 		if (!exists) {
-			QAction *obsToolsAct = toolsLogsMenu->addAction("OBS Log Viewer");
+			QAction *obsToolsAct = toolsLogsMenu->addAction("Encodetron Log Viewer");
 			obsToolsAct->setObjectName("actionToolsObsLogViewer");
 			connect(obsToolsAct, &QAction::triggered, mw, [mw]() { openEncodetronObsLogViewerDialog(mw); });
 			QAction *act = toolsLogsMenu->addAction("Video Studio Logs");

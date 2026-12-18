@@ -1,3 +1,5 @@
+#include <QDesktopServices>
+#include <QUrl>
 /******************************************************************************
     Copyright (C) 2023 by Lain Bailey <lain@obsproject.com>
 
@@ -1702,4 +1704,83 @@ void OBSBasic::on_actionShowMissingFiles_triggered()
 
 	obs_enum_all_sources(cb_sources, files);
 	ShowMissingFilesDialog(files);
+}
+
+void OBSBasic::on_actionExportAllSceneCollections_triggered()
+{
+	SaveProjectNow();
+
+	const QString home = QDir::homePath();
+	const QString destinationDirectory =
+		SelectDirectory(this, QStringLiteral("Export All Scene Collections"), home);
+	if (destinationDirectory.isEmpty() || destinationDirectory.isNull())
+		return;
+
+	std::filesystem::copy_options copyOptions = std::filesystem::copy_options::overwrite_existing;
+	int exportedCount = 0;
+
+	for (const auto &[colName, collection] : collections) {
+		(void)colName;
+		const std::filesystem::path sourceFile = collection.getFilePath();
+		if (!std::filesystem::exists(sourceFile))
+			continue;
+
+		const std::filesystem::path destinationFile =
+			std::filesystem::u8path(destinationDirectory.toStdString()) /
+			std::filesystem::u8path(collection.getFileName());
+		try {
+			std::filesystem::copy(sourceFile, destinationFile, copyOptions);
+			exportedCount++;
+		} catch (const std::filesystem::filesystem_error &error) {
+			blog(LOG_WARNING, "Failed to copy scene collection '%s'\n%s",
+			     collection.getName().c_str(), error.what());
+		}
+	}
+
+	QMessageBox::information(this, QStringLiteral("Export All Scene Collections"),
+				 QStringLiteral("Exported %1 scene collection(s) to:\n%2")
+					 .arg(exportedCount)
+					 .arg(destinationDirectory));
+}
+
+void OBSBasic::on_actionOpenSceneCollectionFolder_triggered()
+{
+	const SceneCollection &currentCollection = GetCurrentSceneCollection();
+	const std::filesystem::path folderPath = currentCollection.getFilePath().parent_path();
+	QDesktopServices::openUrl(QUrl::fromLocalFile(QString::fromStdString(folderPath.u8string())));
+}
+
+void OBSBasic::on_actionRestoreAllSceneCollections_triggered()
+{
+	const QString home = QDir::homePath();
+	const QString sourceDirectory =
+		SelectDirectory(this, QStringLiteral("Restore All Scene Collections"), home);
+	if (sourceDirectory.isEmpty() || sourceDirectory.isNull())
+		return;
+
+	const std::filesystem::path backupRoot = std::filesystem::u8path(sourceDirectory.toStdString());
+	const std::filesystem::path collectionsRoot = GetCurrentSceneCollection().getFilePath().parent_path();
+	std::filesystem::create_directories(collectionsRoot);
+	std::filesystem::copy_options copyOptions = std::filesystem::copy_options::overwrite_existing;
+	int restoredCount = 0;
+
+	for (const auto &entry : std::filesystem::directory_iterator(backupRoot)) {
+		if (!entry.is_regular_file())
+			continue;
+		if (entry.path().extension() != ".json")
+			continue;
+		try {
+			std::filesystem::copy(entry.path(), collectionsRoot / entry.path().filename(), copyOptions);
+			restoredCount++;
+		} catch (const std::filesystem::filesystem_error &error) {
+			blog(LOG_WARNING, "Failed to restore scene collection '%s':\n%s",
+			     entry.path().filename().u8string().c_str(), error.what());
+		}
+	}
+
+	RefreshSceneCollections(true);
+	QMessageBox::information(this, QStringLiteral("Restore All Scene Collections"),
+				 QStringLiteral("Restored %1 scene collection(s) from:\n%2")
+					 .arg(restoredCount)
+					 .arg(sourceDirectory));
 }

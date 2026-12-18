@@ -15,14 +15,14 @@
 static const QString serverResponseHeader = QStringLiteral("HTTP/1.0 200 OK\n"
 							   "Connection: close\n"
 							   "Content-Type: text/html; charset=UTF-8\n"
-							   "Server: OBS Studio\n"
+							   "Server: Encodetron\n"
 							   "\n"
-							   "<html><head><title>OBS Studio"
+							   "<html><head><title>Encodetron"
 							   "</title></head>");
 
 static const QString responseTemplate = "<center>"
 					"<img src=\"" LOGO_URL
-					"\" alt=\"OBS\" class=\"center\"  height=\"60\" width=\"60\">"
+					"\" alt=\"Encodetron\" class=\"center\"  height=\"60\" width=\"60\">"
 					"</center>"
 					"<center><p style=\"font-family:verdana; font-size:13pt\">%1</p></center>";
 

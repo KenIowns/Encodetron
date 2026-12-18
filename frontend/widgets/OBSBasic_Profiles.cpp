@@ -1121,3 +1121,94 @@ void OBSBasic::CheckForMissingEncoders()
 		QTStr("EncoderMissing.Text").arg(encoderList.join("\n")).arg(kbURL.arg(crumb));
 	OBSMessageBox::warning(nullptr, QTStr("EncoderMissing.Title"), encoderMissingMessage, true);
 }
+
+void OBSBasic::on_actionExportAllProfiles_triggered()
+{
+	const QString home = QDir::homePath();
+	const QString destinationDirectory = SelectDirectory(this, QStringLiteral("Export All Profiles"), home);
+	if (destinationDirectory.isEmpty() || destinationDirectory.isNull())
+		return;
+
+	const std::array<std::string, 4> profileFiles{"basic.ini", "service.json", "streamEncoder.json",
+						      "recordEncoder.json"};
+	std::filesystem::copy_options copyOptions = std::filesystem::copy_options::overwrite_existing;
+	int exportedCount = 0;
+
+	for (const auto &[profileName, profile] : profiles) {
+		(void)profileName;
+		const std::filesystem::path sourcePath = profile.path;
+		const std::filesystem::path destinationPath =
+			std::filesystem::u8path(destinationDirectory.toStdString()) /
+			std::filesystem::u8path(profile.directoryName);
+
+		if (!std::filesystem::exists(destinationPath)) {
+			std::filesystem::create_directories(destinationPath);
+		}
+
+		for (const auto &file : profileFiles) {
+			const std::filesystem::path sourceFile = sourcePath / std::filesystem::u8path(file);
+			if (!std::filesystem::exists(sourceFile))
+				continue;
+
+			const std::filesystem::path destinationFile =
+				destinationPath / std::filesystem::u8path(file);
+			try {
+				std::filesystem::copy(sourceFile, destinationFile, copyOptions);
+			} catch (const std::filesystem::filesystem_error &error) {
+				blog(LOG_WARNING, "Failed to copy export file '%s' for profile '%s'\n%s",
+				     file.c_str(), profile.name.c_str(), error.what());
+			}
+		}
+		exportedCount++;
+	}
+
+	QMessageBox::information(this, QStringLiteral("Export All Profiles"),
+				 QStringLiteral("Exported %1 profile(s) to:\n%2")
+					 .arg(exportedCount)
+					 .arg(destinationDirectory));
+}
+
+void OBSBasic::on_actionRestoreAllProfiles_triggered()
+{
+	const QString home = QDir::homePath();
+	const QString sourceDirectory = SelectDirectory(this, QStringLiteral("Restore All Profiles"), home);
+	if (sourceDirectory.isEmpty() || sourceDirectory.isNull())
+		return;
+
+	const std::filesystem::path backupRoot = std::filesystem::u8path(sourceDirectory.toStdString());
+	const std::filesystem::path profilesRoot = GetCurrentProfile().path.parent_path();
+	const std::array<std::string, 4> profileFiles{"basic.ini", "service.json", "streamEncoder.json",
+						      "recordEncoder.json"};
+	std::filesystem::copy_options copyOptions = std::filesystem::copy_options::overwrite_existing;
+	int restoredCount = 0;
+
+	for (const auto &entry : std::filesystem::directory_iterator(backupRoot)) {
+		if (!entry.is_directory())
+			continue;
+		const std::filesystem::path srcProfileDir = entry.path();
+		if (!std::filesystem::exists(srcProfileDir / "basic.ini"))
+			continue;
+
+		const std::filesystem::path dstProfileDir = profilesRoot / srcProfileDir.filename();
+		std::filesystem::create_directories(dstProfileDir);
+
+		for (const auto &file : profileFiles) {
+			const std::filesystem::path srcFile = srcProfileDir / std::filesystem::u8path(file);
+			if (!std::filesystem::exists(srcFile))
+				continue;
+			try {
+				std::filesystem::copy(srcFile, dstProfileDir / std::filesystem::u8path(file), copyOptions);
+			} catch (const std::filesystem::filesystem_error &error) {
+				blog(LOG_WARNING, "Failed to restore profile file '%s':\n%s", file.c_str(),
+				     error.what());
+			}
+		}
+		restoredCount++;
+	}
+
+	RefreshProfiles(true);
+	QMessageBox::information(this, QStringLiteral("Restore All Profiles"),
+				 QStringLiteral("Restored %1 profile(s) from:\n%2")
+					 .arg(restoredCount)
+					 .arg(sourceDirectory));
+}
