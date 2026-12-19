@@ -1498,13 +1498,14 @@ static void obs_x264_video_info(void *data, struct video_scale_info *info)
 	int want_csp = obsx264->params.i_csp;
 	if (pref_format == VIDEO_FORMAT_NV12)
 		want_csp = X264_CSP_NV12;
-	else if (pref_format == VIDEO_FORMAT_P010 || pref_format == VIDEO_FORMAT_I010)
+	else if (pref_format == VIDEO_FORMAT_I420 || pref_format == VIDEO_FORMAT_P010 || pref_format == VIDEO_FORMAT_I010 ||
+		 pref_format == VIDEO_FORMAT_P016 || pref_format == VIDEO_FORMAT_I016)
 		want_csp = X264_CSP_I420;
-	else if (pref_format == VIDEO_FORMAT_I420 || pref_format == VIDEO_FORMAT_I010)
-		want_csp = X264_CSP_I420;
-	else if (pref_format == VIDEO_FORMAT_I422 || pref_format == VIDEO_FORMAT_P216)
+	else if (pref_format == VIDEO_FORMAT_I422 || pref_format == VIDEO_FORMAT_P210 || pref_format == VIDEO_FORMAT_I210 ||
+		 pref_format == VIDEO_FORMAT_P216 || pref_format == VIDEO_FORMAT_I216)
 		want_csp = X264_CSP_I422;
-	else if (pref_format == VIDEO_FORMAT_I444 || pref_format == VIDEO_FORMAT_P416)
+	else if (pref_format == VIDEO_FORMAT_I444 || pref_format == VIDEO_FORMAT_P410 || pref_format == VIDEO_FORMAT_I412 ||
+		 pref_format == VIDEO_FORMAT_P416 || pref_format == VIDEO_FORMAT_I416)
 		want_csp = X264_CSP_I444;
 
 	if (obsx264->params.i_bitdepth != want_bd || obsx264->params.i_csp != want_csp) {

@@ -52,7 +52,7 @@ static void hbd_video_info(void *data, struct video_scale_info *info)
 		bd = 10;
 
 	if (bd == 8) {
-		if (voi && (voi->format == VIDEO_FORMAT_P416 || voi->format == VIDEO_FORMAT_I444))
+		if (voi && (voi->format == VIDEO_FORMAT_P416 || voi->format == VIDEO_FORMAT_I416 || voi->format == VIDEO_FORMAT_P410 || voi->format == VIDEO_FORMAT_I412 || voi->format == VIDEO_FORMAT_I444))
 			info->format = VIDEO_FORMAT_I444;
 		else if (voi && (voi->format == VIDEO_FORMAT_P216 || voi->format == VIDEO_FORMAT_P210 || voi->format == VIDEO_FORMAT_I216 || voi->format == VIDEO_FORMAT_I422))
 			info->format = VIDEO_FORMAT_I422;
