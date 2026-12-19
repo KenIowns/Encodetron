@@ -770,7 +770,11 @@ static void set_gpu_converted_data(struct video_frame *output, const struct vide
 	case VIDEO_FORMAT_UYVY:
 	case VIDEO_FORMAT_RGBA:
 	case VIDEO_FORMAT_BGRA:
-	case VIDEO_FORMAT_BGRX:
+	case VIDEO_FORMAT_BGRX: {
+		set_gpu_converted_plane(info->width * 4, info->height, input->linesize[0], output->linesize[0],
+					input->data[0], output->data[0]);
+		break;
+	}
 	case VIDEO_FORMAT_Y800:
 	case VIDEO_FORMAT_BGR3:
 	case VIDEO_FORMAT_I412:

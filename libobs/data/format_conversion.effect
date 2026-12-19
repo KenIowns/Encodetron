@@ -1894,3 +1894,35 @@ technique R10L_HLG_2020_709_Limited_Reverse
 		pixel_shader  = PSR10L_HLG_2020_709_Limited_Reverse(frag_in);
 	}
 }
+
+float4 PS_BGRA(FragPos frag_in) : TARGET
+{
+	float4 rgba = image.Load(int3(frag_in.pos.xy, 0));
+	rgba.rgb = encodetron_to_srgb(rgba.rgb);
+	return float4(rgba.bgr, rgba.a);
+}
+
+float4 PS_RGBA(FragPos frag_in) : TARGET
+{
+	float4 rgba = image.Load(int3(frag_in.pos.xy, 0));
+	rgba.rgb = encodetron_to_srgb(rgba.rgb);
+	return rgba;
+}
+
+technique BGRA_8Bit
+{
+	pass
+	{
+		vertex_shader = VSPos(id);
+		pixel_shader  = PS_BGRA(frag_in);
+	}
+}
+
+technique RGBA_8Bit
+{
+	pass
+	{
+		vertex_shader = VSPos(id);
+		pixel_shader  = PS_RGBA(frag_in);
+	}
+}

@@ -74,6 +74,15 @@ static inline void calc_gpu_conversion_sizes(struct obs_core_video_mix *video)
 		video->conversion_techs[1] = "Planar_U";
 		video->conversion_techs[2] = "Planar_V";
 		break;
+	case VIDEO_FORMAT_BGRA:
+	case VIDEO_FORMAT_BGRX:
+		video->conversion_needed = true;
+		video->conversion_techs[0] = "BGRA_8Bit";
+		break;
+	case VIDEO_FORMAT_RGBA:
+		video->conversion_needed = true;
+		video->conversion_techs[0] = "RGBA_8Bit";
+		break;
 	case VIDEO_FORMAT_I010:
 		video->conversion_needed = true;
 		video->conversion_width_i = 1.f / (float)info->width;
@@ -253,6 +262,14 @@ static bool obs_init_gpu_conversion(struct obs_core_video_mix *video)
 		if (!video->convert_textures[0] || !video->convert_textures[1])
 			success = false;
 		break;
+	case VIDEO_FORMAT_BGRA:
+	case VIDEO_FORMAT_BGRX:
+	case VIDEO_FORMAT_RGBA:
+		video->convert_textures[0] =
+			gs_texture_create(info->width, info->height, GS_RGBA, 1, NULL, GS_RENDER_TARGET);
+		if (!video->convert_textures[0])
+			success = false;
+		break;
 	default:
 		break;
 	}
@@ -340,6 +357,13 @@ static bool obs_init_gpu_copy_surfaces(struct obs_core_video_mix *video, size_t 
 			return false;
 		video->copy_surfaces[i][1] = gs_stagesurface_create(info->width, info->height, GS_RG16);
 		if (!video->copy_surfaces[i][1])
+			return false;
+		break;
+	case VIDEO_FORMAT_BGRA:
+	case VIDEO_FORMAT_BGRX:
+	case VIDEO_FORMAT_RGBA:
+		video->copy_surfaces[i][0] = gs_stagesurface_create(info->width, info->height, GS_RGBA);
+		if (!video->copy_surfaces[i][0])
 			return false;
 		break;
 	default:
@@ -2218,7 +2242,7 @@ static void obs_render_canvas_texture_internal(obs_canvas_t *canvas, enum gs_ble
         gs_enable_framebuffer_srgb(false);
 	effect = obs_get_base_effect(OBS_EFFECT_DEFAULT);
 	param = gs_effect_get_param_by_name(effect, "image");
-	gs_effect_set_texture_srgb(param, tex);
+	gs_effect_set_texture(param, tex);
 	param = gs_effect_get_param_by_name(effect, "multiplier");
 	gs_effect_set_float(param, multiplier);
 
