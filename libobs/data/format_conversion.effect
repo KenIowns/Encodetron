@@ -256,8 +256,6 @@ float PS_Y(FragPos frag_in) : TARGET
 float PS_P010_PQ_Y_709_2020(FragPos frag_in) : TARGET
 {
 	float3 rgb = encodetron_to_linear(image.Load(int3(frag_in.pos.xy, 0)).rgb) * sdr_white_nits_over_maximum;
-	float hdr_luma = dot(rgb, float3(0.2126, 0.7152, 0.0722));
-	rgb = max(lerp(float3(hdr_luma, hdr_luma, hdr_luma), rgb, 1.28), float3(0.0, 0.0, 0.0));
 	rgb = rec709_to_rec2020(rgb);
 	rgb = (sdr_white_nits_over_maximum >= 0.99) ? srgb_linear_to_nonlinear(rgb) : linear_to_st2084(max(rgb, float3(0.0, 0.0, 0.0)));
 	float y = dot(color_vec0.xyz, rgb) + color_vec0.w;

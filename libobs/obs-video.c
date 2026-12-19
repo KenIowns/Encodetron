@@ -716,26 +716,44 @@ static void set_gpu_converted_data(struct video_frame *output, const struct vide
 
 		break;
 	}
-	case VIDEO_FORMAT_I210:
-	case VIDEO_FORMAT_I412:
 	case VIDEO_FORMAT_I016:
-	case VIDEO_FORMAT_I216:
-	case VIDEO_FORMAT_I416:
 	case VIDEO_FORMAT_I010: {
+		const uint32_t width = info->width;
+		const uint32_t height = info->height;
+		const uint32_t height_d2 = height / 2;
+
+		set_gpu_converted_plane(width * 2, height, input->linesize[0], output->linesize[0], input->data[0],
+					output->data[0]);
+		set_gpu_converted_plane(width, height_d2, input->linesize[1], output->linesize[1], input->data[1],
+					output->data[1]);
+		set_gpu_converted_plane(width, height_d2, input->linesize[2], output->linesize[2], input->data[2],
+					output->data[2]);
+		break;
+	}
+	case VIDEO_FORMAT_I210:
+	case VIDEO_FORMAT_I216: {
 		const uint32_t width = info->width;
 		const uint32_t height = info->height;
 
 		set_gpu_converted_plane(width * 2, height, input->linesize[0], output->linesize[0], input->data[0],
 					output->data[0]);
-
-		const uint32_t height_d2 = height / 2;
-
-		set_gpu_converted_plane(width, height_d2, input->linesize[1], output->linesize[1], input->data[1],
+		set_gpu_converted_plane(width, height, input->linesize[1], output->linesize[1], input->data[1],
 					output->data[1]);
-
-		set_gpu_converted_plane(width, height_d2, input->linesize[2], output->linesize[2], input->data[2],
+		set_gpu_converted_plane(width, height, input->linesize[2], output->linesize[2], input->data[2],
 					output->data[2]);
+		break;
+	}
+	case VIDEO_FORMAT_I412:
+	case VIDEO_FORMAT_I416: {
+		const uint32_t width_x2 = info->width * 2;
+		const uint32_t height = info->height;
 
+		set_gpu_converted_plane(width_x2, height, input->linesize[0], output->linesize[0], input->data[0],
+					output->data[0]);
+		set_gpu_converted_plane(width_x2, height, input->linesize[1], output->linesize[1], input->data[1],
+					output->data[1]);
+		set_gpu_converted_plane(width_x2, height, input->linesize[2], output->linesize[2], input->data[2],
+					output->data[2]);
 		break;
 	}
 	case VIDEO_FORMAT_P010: {

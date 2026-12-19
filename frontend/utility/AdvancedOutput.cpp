@@ -298,15 +298,11 @@ static inline void ApplyEncoderBitDepth(obs_encoder_t *encoder, int bitDepth, in
 		video_t *video = obs_get_video();
 		enum video_format fmt = video ? video_output_get_format(video) : VIDEO_FORMAT_NONE;
 		enum video_format target = VIDEO_FORMAT_NONE;
-		if (fmt == VIDEO_FORMAT_P010 || fmt == VIDEO_FORMAT_I010)
+		if (fmt == VIDEO_FORMAT_P010 || fmt == VIDEO_FORMAT_I010 || fmt == VIDEO_FORMAT_P016 || fmt == VIDEO_FORMAT_I016)
 			target = VIDEO_FORMAT_NV12;
-		else if (fmt == VIDEO_FORMAT_I210 || fmt == VIDEO_FORMAT_P210 || fmt == VIDEO_FORMAT_P410)
-		bitDepth = 10;
-	else if (fmt == VIDEO_FORMAT_I412)
-		bitDepth = 12;
-	else if (fmt == VIDEO_FORMAT_P016 || fmt == VIDEO_FORMAT_I016 || fmt == VIDEO_FORMAT_P216 || fmt == VIDEO_FORMAT_I216 || fmt == VIDEO_FORMAT_I416)
+		else if (fmt == VIDEO_FORMAT_P210 || fmt == VIDEO_FORMAT_I210 || fmt == VIDEO_FORMAT_P216 || fmt == VIDEO_FORMAT_I216)
 			target = VIDEO_FORMAT_I422;
-		else if (fmt == VIDEO_FORMAT_P416)
+		else if (fmt == VIDEO_FORMAT_P410 || fmt == VIDEO_FORMAT_I412 || fmt == VIDEO_FORMAT_P416 || fmt == VIDEO_FORMAT_I416)
 			target = VIDEO_FORMAT_I444;
 		obs_encoder_set_preferred_video_format(encoder, target);
 		if (target != VIDEO_FORMAT_NONE && rescaleFilter == OBS_SCALE_DISABLE)

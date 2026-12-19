@@ -772,7 +772,7 @@ static void update_params(struct obs_x264 *obsx264, obs_data_t *settings, const 
 		break;
 	case VIDEO_CS_2020:
 		colorprim = "bt2020";
-		transfer = "bt2020-10";
+		transfer = "bt2020-12";
 		colmatrix = "bt2020nc";
 		break;
 	case VIDEO_CS_2100_PQ:
@@ -858,7 +858,13 @@ static void update_params(struct obs_x264 *obsx264, obs_data_t *settings, const 
 	} else if (fmt == VIDEO_FORMAT_P216) {
 		obsx264->params.i_csp = X264_CSP_I422;
 		obsx264->params.i_bitdepth = 10;
-	} else if (fmt == VIDEO_FORMAT_P416) {
+	} else if (fmt == VIDEO_FORMAT_P016 || fmt == VIDEO_FORMAT_I016) {
+		obsx264->params.i_csp = X264_CSP_I420;
+		obsx264->params.i_bitdepth = 10;
+	} else if (fmt == VIDEO_FORMAT_P210 || fmt == VIDEO_FORMAT_I210 || fmt == VIDEO_FORMAT_I216 || fmt == VIDEO_FORMAT_P216) {
+		obsx264->params.i_csp = X264_CSP_I422;
+		obsx264->params.i_bitdepth = 10;
+	} else if (fmt == VIDEO_FORMAT_P410 || fmt == VIDEO_FORMAT_I412 || fmt == VIDEO_FORMAT_I416 || fmt == VIDEO_FORMAT_P416) {
 		obsx264->params.i_csp = X264_CSP_I444;
 		obsx264->params.i_bitdepth = 10;
 	} else {
@@ -1267,6 +1273,12 @@ static inline void init_pic_data(struct obs_x264 *obsx264, x264_picture_t *pic, 
 			obsx264->plane10_cap = total_bytes;
 		}
 
+		video_t *v_enc = obs_encoder_video(obsx264->encoder);
+		const struct video_output_info *voi_enc = v_enc ? video_output_get_info(v_enc) : NULL;
+		enum video_format enc_fmt = obs_encoder_get_preferred_video_format(obsx264->encoder);
+		if (enc_fmt == VIDEO_FORMAT_NONE && voi_enc) enc_fmt = voi_enc->format;
+		int rshift = (enc_fmt == VIDEO_FORMAT_I010 || enc_fmt == VIDEO_FORMAT_I210) ? 0 : (enc_fmt == VIDEO_FORMAT_I412 ? 2 : 6);
+
 		uint8_t *dst_y = (uint8_t *)obsx264->plane10_buf;
 		pic->img.i_stride[0] = (int)stride0;
 		pic->img.plane[0] = dst_y;
@@ -1274,7 +1286,7 @@ static inline void init_pic_data(struct obs_x264 *obsx264, x264_picture_t *pic, 
 			const uint16_t *src = (const uint16_t *)(frame->data[0] + (size_t)y * frame->linesize[0]);
 			uint16_t *dst = (uint16_t *)(dst_y + (size_t)y * stride0);
 			for (int x = 0; x < w_full; x++)
-				dst[x] = src[x] >> 6;
+				dst[x] = src[x] >> rshift;
 		}
 
 		if (base_csp == X264_CSP_NV12) {
@@ -1320,8 +1332,8 @@ static inline void init_pic_data(struct obs_x264 *obsx264, x264_picture_t *pic, 
 				uint16_t *du = (uint16_t *)(dst_u + (size_t)y * stride1);
 				uint16_t *dv = (uint16_t *)(dst_v + (size_t)y * stride1);
 				for (int x = 0; x < w_sub; x++) {
-					du[x] = su[x] >> 6;
-					dv[x] = sv[x] >> 6;
+					du[x] = su[x] >> rshift;
+					dv[x] = sv[x] >> rshift;
 				}
 			}
 		}
@@ -1448,9 +1460,10 @@ static bool obs_x264_sei(void *data, uint8_t **sei, size_t *size)
 
 static inline bool valid_format(enum video_format format)
 {
-	return format == VIDEO_FORMAT_I420 || format == VIDEO_FORMAT_NV12 || format == VIDEO_FORMAT_I444 ||
-	       format == VIDEO_FORMAT_I010 || format == VIDEO_FORMAT_P010 || format == VIDEO_FORMAT_P016 || format == VIDEO_FORMAT_P210 || format == VIDEO_FORMAT_P410 || format == VIDEO_FORMAT_I016 || format == VIDEO_FORMAT_I216 || format == VIDEO_FORMAT_I416 || format == VIDEO_FORMAT_P216 ||
-	       format == VIDEO_FORMAT_P416;
+	return format == VIDEO_FORMAT_I420 || format == VIDEO_FORMAT_NV12 || format == VIDEO_FORMAT_I422 || format == VIDEO_FORMAT_I444 ||
+	       format == VIDEO_FORMAT_I010 || format == VIDEO_FORMAT_P010 || format == VIDEO_FORMAT_P210 || format == VIDEO_FORMAT_I210 || format == VIDEO_FORMAT_P410 ||
+	       format == VIDEO_FORMAT_I412 || format == VIDEO_FORMAT_P016 || format == VIDEO_FORMAT_I016 || format == VIDEO_FORMAT_P216 || format == VIDEO_FORMAT_I216 ||
+	       format == VIDEO_FORMAT_P416 || format == VIDEO_FORMAT_I416;
 }
 
 static void obs_x264_video_info(void *data, struct video_scale_info *info)
@@ -1477,7 +1490,9 @@ static void obs_x264_video_info(void *data, struct video_scale_info *info)
 	info->format = pref_format;
 
 	int want_bd = (pref_format == VIDEO_FORMAT_P010 || pref_format == VIDEO_FORMAT_I010 ||
-		       pref_format == VIDEO_FORMAT_P216 || pref_format == VIDEO_FORMAT_P416)
+		       pref_format == VIDEO_FORMAT_P210 || pref_format == VIDEO_FORMAT_I210 || pref_format == VIDEO_FORMAT_P410 ||
+		       pref_format == VIDEO_FORMAT_I412 || pref_format == VIDEO_FORMAT_P016 || pref_format == VIDEO_FORMAT_I016 ||
+		       pref_format == VIDEO_FORMAT_P216 || pref_format == VIDEO_FORMAT_I216 || pref_format == VIDEO_FORMAT_P416 || pref_format == VIDEO_FORMAT_I416)
 			      ? 10
 			      : 8;
 	int want_csp = obsx264->params.i_csp;
