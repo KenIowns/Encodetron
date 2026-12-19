@@ -1166,7 +1166,13 @@ static void *obs_x264_create(obs_data_t *settings, obs_encoder_t *encoder)
 	switch (voi->format) {
 	case VIDEO_FORMAT_I010:
 	case VIDEO_FORMAT_P010:
+	case VIDEO_FORMAT_P210:
+	case VIDEO_FORMAT_P410:
+	case VIDEO_FORMAT_P016:
 	case VIDEO_FORMAT_P216:
+	case VIDEO_FORMAT_I016:
+	case VIDEO_FORMAT_I216:
+	case VIDEO_FORMAT_I416:
 	case VIDEO_FORMAT_P416:
 		blog(LOG_INFO, "Encodetron Stable Bypass: Unlocked for x264.");
 		break; // Erlaubt das Laden des Encoders!
@@ -1443,7 +1449,7 @@ static bool obs_x264_sei(void *data, uint8_t **sei, size_t *size)
 static inline bool valid_format(enum video_format format)
 {
 	return format == VIDEO_FORMAT_I420 || format == VIDEO_FORMAT_NV12 || format == VIDEO_FORMAT_I444 ||
-	       format == VIDEO_FORMAT_I010 || format == VIDEO_FORMAT_P010 || format == VIDEO_FORMAT_P216 ||
+	       format == VIDEO_FORMAT_I010 || format == VIDEO_FORMAT_P010 || format == VIDEO_FORMAT_P016 || format == VIDEO_FORMAT_P210 || format == VIDEO_FORMAT_P410 || format == VIDEO_FORMAT_I016 || format == VIDEO_FORMAT_I216 || format == VIDEO_FORMAT_I416 || format == VIDEO_FORMAT_P216 ||
 	       format == VIDEO_FORMAT_P416;
 }
 

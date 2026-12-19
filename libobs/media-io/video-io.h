@@ -83,11 +83,25 @@ enum video_format {
 	/* planar 4:4:4:4 format, 12 bpp */
 	VIDEO_FORMAT_YA2L,
 
+	/* planar 4:2:2 format, 10 bpp */
+	VIDEO_FORMAT_P210, /* two-plane, luma and packed chroma */
+
+	/* planar 4:4:4 format, 10 bpp */
+	VIDEO_FORMAT_P410, /* two-plane, luma and packed chroma */
+
+	/* planar 4:2:0 format, 16 bpp */
+	VIDEO_FORMAT_P016, /* two-plane, luma and packed chroma */
+
 	/* planar 4:2:2 format, 16 bpp */
 	VIDEO_FORMAT_P216, /* two-plane, luma and packed chroma */
 
 	/* planar 4:4:4 format, 16 bpp */
 	VIDEO_FORMAT_P416, /* two-plane, luma and packed chroma */
+
+	/* three-plane 16 bpp formats */
+	VIDEO_FORMAT_I016,
+	VIDEO_FORMAT_I216,
+	VIDEO_FORMAT_I416,
 
 	/* packed 4:2:2 format, 10 bpp */
 	VIDEO_FORMAT_V210,
@@ -159,8 +173,14 @@ static inline bool format_is_yuv(enum video_format format)
 	case VIDEO_FORMAT_AYUV:
 	case VIDEO_FORMAT_I010:
 	case VIDEO_FORMAT_P010:
+	case VIDEO_FORMAT_P210:
+	case VIDEO_FORMAT_P410:
+	case VIDEO_FORMAT_P016:
 	case VIDEO_FORMAT_P216:
 	case VIDEO_FORMAT_P416:
+	case VIDEO_FORMAT_I016:
+	case VIDEO_FORMAT_I216:
+	case VIDEO_FORMAT_I416:
 	case VIDEO_FORMAT_V210:
 		return true;
 	case VIDEO_FORMAT_NONE:
@@ -221,10 +241,22 @@ static inline const char *get_video_format_name(enum video_format format)
 		return "I010";
 	case VIDEO_FORMAT_P010:
 		return "P010";
+	case VIDEO_FORMAT_P210:
+		return "P210";
+	case VIDEO_FORMAT_P410:
+		return "P410";
+	case VIDEO_FORMAT_P016:
+		return "P016";
 	case VIDEO_FORMAT_P216:
 		return "P216";
 	case VIDEO_FORMAT_P416:
 		return "P416";
+	case VIDEO_FORMAT_I016:
+		return "I016";
+	case VIDEO_FORMAT_I216:
+		return "I216";
+	case VIDEO_FORMAT_I416:
+		return "I416";
 	case VIDEO_FORMAT_V210:
 		return "v210";
 	case VIDEO_FORMAT_R10L:

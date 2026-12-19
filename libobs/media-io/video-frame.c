@@ -59,6 +59,8 @@ void video_frame_get_linesizes(uint32_t linesize[MAX_AV_PLANES], enum video_form
 		break;
 	case VIDEO_FORMAT_I210: /* three planes: double width, full width, full width */
 	case VIDEO_FORMAT_I010:
+	case VIDEO_FORMAT_I016:
+	case VIDEO_FORMAT_I216:
 		linesize[0] = width * 2;
 		linesize[1] = width;
 		linesize[2] = width;
@@ -77,10 +79,14 @@ void video_frame_get_linesizes(uint32_t linesize[MAX_AV_PLANES], enum video_form
 		linesize[0] = width * 2;
 		break;
 	case VIDEO_FORMAT_P010: /* two planes: all double width */
+	case VIDEO_FORMAT_P210:
+	case VIDEO_FORMAT_P410:
+	case VIDEO_FORMAT_P016:
 	case VIDEO_FORMAT_P216:
 		linesize[0] = width * 2;
 		linesize[1] = width * 2;
 		break;
+	case VIDEO_FORMAT_I416:
 	case VIDEO_FORMAT_I412: /* three planes: all double width */
 		linesize[0] = width * 2;
 		linesize[1] = width * 2;
@@ -128,6 +134,7 @@ void video_frame_get_plane_heights(uint32_t heights[MAX_AV_PLANES], enum video_f
 		return;
 
 	case VIDEO_FORMAT_I420: /* three planes: full height, half height, half height */
+	case VIDEO_FORMAT_I016:
 	case VIDEO_FORMAT_I010:
 		heights[0] = height;
 		heights[1] = HALF(height);
@@ -157,6 +164,8 @@ void video_frame_get_plane_heights(uint32_t heights[MAX_AV_PLANES], enum video_f
 	case VIDEO_FORMAT_I444: /* three planes: all full height */
 	case VIDEO_FORMAT_I422:
 	case VIDEO_FORMAT_I210:
+	case VIDEO_FORMAT_I216:
+	case VIDEO_FORMAT_I416:
 	case VIDEO_FORMAT_I412:
 		heights[0] = height;
 		heights[1] = height;
@@ -179,6 +188,13 @@ void video_frame_get_plane_heights(uint32_t heights[MAX_AV_PLANES], enum video_f
 		heights[3] = height;
 		break;
 
+	case VIDEO_FORMAT_P016: /* two planes: half height chroma */
+		heights[0] = height;
+		heights[1] = (height + 1) / 2;
+		break;
+
+	case VIDEO_FORMAT_P210:
+	case VIDEO_FORMAT_P410:
 	case VIDEO_FORMAT_P216: /* two planes: all full height */
 	case VIDEO_FORMAT_P416:
 		heights[0] = height;

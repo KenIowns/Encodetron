@@ -24,7 +24,7 @@ struct ffv1_encoder {
 static enum AVPixelFormat pick_ffv1_pix_fmt(enum video_format fmt, int bd)
 {
 	bool is_444 = (fmt == VIDEO_FORMAT_I444 || fmt == VIDEO_FORMAT_I412 || fmt == VIDEO_FORMAT_P416);
-	bool is_422 = (fmt == VIDEO_FORMAT_I422 || fmt == VIDEO_FORMAT_I210 || fmt == VIDEO_FORMAT_P216);
+	bool is_422 = (fmt == VIDEO_FORMAT_I422 || fmt == VIDEO_FORMAT_I210 || fmt == VIDEO_FORMAT_P216 || fmt == VIDEO_FORMAT_P210 || fmt == VIDEO_FORMAT_I216);
 
 	if (bd >= 16)
 		return is_444 ? AV_PIX_FMT_YUV444P16LE : (is_422 ? AV_PIX_FMT_YUV422P16LE : AV_PIX_FMT_YUV420P16LE);
@@ -41,10 +41,16 @@ static void ffv1_video_info(void *data, struct video_scale_info *info)
 {
 	UNUSED_PARAMETER(data);
 	switch (info->format) {
+	case VIDEO_FORMAT_I016:
+	case VIDEO_FORMAT_I216:
+	case VIDEO_FORMAT_I416:
 	case VIDEO_FORMAT_P416:
 	case VIDEO_FORMAT_I412:
 	case VIDEO_FORMAT_I444:
 		break;
+	case VIDEO_FORMAT_P210:
+	case VIDEO_FORMAT_P410:
+	case VIDEO_FORMAT_P016:
 	case VIDEO_FORMAT_P216:
 	case VIDEO_FORMAT_I210:
 	case VIDEO_FORMAT_I422:
@@ -87,7 +93,7 @@ static void *ffv1_create(obs_data_t *settings, obs_encoder_t *encoder)
 
 	int bd = enc_bd;
 	if (bd == 0) {
-		if (voi->format == VIDEO_FORMAT_P416 || voi->format == VIDEO_FORMAT_P216)
+		if (voi->format == VIDEO_FORMAT_P416 || voi->format == VIDEO_FORMAT_P216 || voi->format == VIDEO_FORMAT_P016 || voi->format == VIDEO_FORMAT_P210 || voi->format == VIDEO_FORMAT_P410 || voi->format == VIDEO_FORMAT_I016 || voi->format == VIDEO_FORMAT_I216 || voi->format == VIDEO_FORMAT_I416)
 			bd = 16;
 		else if (voi->format == VIDEO_FORMAT_I412)
 			bd = 12;

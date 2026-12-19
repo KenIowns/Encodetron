@@ -1724,16 +1724,19 @@ enum convert_type {
 static inline enum convert_type get_convert_type(enum video_format format, bool full_range, uint8_t trc)
 {
 	switch (format) {
+	case VIDEO_FORMAT_I016:
 	case VIDEO_FORMAT_I420:
 		return (trc == VIDEO_TRC_PQ) ? CONVERT_420_PQ : CONVERT_420;
 	case VIDEO_FORMAT_NV12:
 		return CONVERT_NV12;
 	case VIDEO_FORMAT_I444:
 		return CONVERT_444;
+	case VIDEO_FORMAT_I416:
 	case VIDEO_FORMAT_I412:
 		return CONVERT_444P12LE;
 	case VIDEO_FORMAT_I422:
 		return CONVERT_422;
+	case VIDEO_FORMAT_I216:
 	case VIDEO_FORMAT_I210:
 		return CONVERT_422P10LE;
 
@@ -1781,6 +1784,9 @@ static inline enum convert_type get_convert_type(enum video_format format, bool 
 	case VIDEO_FORMAT_R10L:
 		return CONVERT_R10L;
 
+	case VIDEO_FORMAT_P210:
+	case VIDEO_FORMAT_P410:
+	case VIDEO_FORMAT_P016:
 	case VIDEO_FORMAT_P216:
 	case VIDEO_FORMAT_P416:
 		return CONVERT_P416;
@@ -2261,6 +2267,7 @@ static const char *select_conversion_technique(enum video_format format, bool fu
 	case VIDEO_FORMAT_YVYU:
 		return "YVYU_Reverse";
 
+	case VIDEO_FORMAT_I016:
 	case VIDEO_FORMAT_I420:
 		switch (trc) {
 		case VIDEO_TRC_PQ:
@@ -2284,6 +2291,7 @@ static const char *select_conversion_technique(enum video_format format, bool fu
 	case VIDEO_FORMAT_I444:
 		return "I444_Reverse";
 
+	case VIDEO_FORMAT_I416:
 	case VIDEO_FORMAT_I412:
 		switch (trc) {
 		case VIDEO_TRC_PQ:
@@ -2303,6 +2311,7 @@ static const char *select_conversion_technique(enum video_format format, bool fu
 	case VIDEO_FORMAT_I422:
 		return "I422_Reverse";
 
+	case VIDEO_FORMAT_I216:
 	case VIDEO_FORMAT_I210:
 		switch (trc) {
 		case VIDEO_TRC_PQ:
@@ -2382,6 +2391,9 @@ static const char *select_conversion_technique(enum video_format format, bool fu
 			return "RGB_Limited";
 		break;
 
+	case VIDEO_FORMAT_P210:
+	case VIDEO_FORMAT_P410:
+	case VIDEO_FORMAT_P016:
 	case VIDEO_FORMAT_P216:
 	case VIDEO_FORMAT_P416: {
 		switch (trc) {
@@ -3426,7 +3438,8 @@ static void copy_frame_data(struct obs_source_frame *dst, const struct obs_sourc
 
 	switch (src->format) {
 	case VIDEO_FORMAT_I420:
-	case VIDEO_FORMAT_I010: {
+	case VIDEO_FORMAT_I010:
+	case VIDEO_FORMAT_I016: {
 		const uint32_t height = dst->height;
 		const uint32_t half_height = (height + 1) / 2;
 		copy_frame_data_plane(dst, src, 0, height);
@@ -3448,6 +3461,8 @@ static void copy_frame_data(struct obs_source_frame *dst, const struct obs_sourc
 	case VIDEO_FORMAT_I422:
 	case VIDEO_FORMAT_I210:
 	case VIDEO_FORMAT_I412:
+	case VIDEO_FORMAT_I216:
+	case VIDEO_FORMAT_I416:
 		copy_frame_data_plane(dst, src, 0, dst->height);
 		copy_frame_data_plane(dst, src, 1, dst->height);
 		copy_frame_data_plane(dst, src, 2, dst->height);
@@ -3487,6 +3502,12 @@ static void copy_frame_data(struct obs_source_frame *dst, const struct obs_sourc
 		copy_frame_data_plane(dst, src, 3, dst->height);
 		break;
 
+	case VIDEO_FORMAT_P016:
+		copy_frame_data_plane(dst, src, 0, dst->height);
+		copy_frame_data_plane(dst, src, 1, dst->height / 2);
+		break;
+	case VIDEO_FORMAT_P210:
+	case VIDEO_FORMAT_P410:
 	case VIDEO_FORMAT_P216:
 	case VIDEO_FORMAT_P416:
 		copy_frame_data_plane(dst, src, 0, dst->height);

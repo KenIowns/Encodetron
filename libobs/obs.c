@@ -68,6 +68,13 @@ static inline void calc_gpu_conversion_sizes(struct obs_core_video_mix *video)
 		video->conversion_techs[1] = "NV12_UV";
 		video->conversion_width_i = 1.f / (float)info->width;
 		break;
+	case VIDEO_FORMAT_I422:
+		video->conversion_needed = true;
+		video->conversion_techs[0] = "Planar_Y";
+		video->conversion_techs[1] = "Planar_U_Left";
+		video->conversion_techs[2] = "Planar_V_Left";
+		video->conversion_width_i = 1.f / (float)info->width;
+		break;
 	case VIDEO_FORMAT_I444:
 		video->conversion_needed = true;
 		video->conversion_techs[0] = "Planar_Y";
@@ -82,6 +89,96 @@ static inline void calc_gpu_conversion_sizes(struct obs_core_video_mix *video)
 	case VIDEO_FORMAT_RGBA:
 		video->conversion_needed = true;
 		video->conversion_techs[0] = "RGBA_8Bit";
+		break;
+	case VIDEO_FORMAT_I210:
+		video->conversion_needed = true;
+		video->conversion_width_i = 1.f / (float)info->width;
+		video->conversion_height_i = 1.f / (float)info->height;
+		if (info->colorspace == VIDEO_CS_2100_PQ || info->colorspace == VIDEO_CS_2020) {
+			video->conversion_techs[0] = "I010_PQ_Y";
+			video->conversion_techs[1] = "I210_PQ_U";
+			video->conversion_techs[2] = "I210_PQ_V";
+		} else if (info->colorspace == VIDEO_CS_2100_HLG) {
+			video->conversion_techs[0] = "I010_HLG_Y";
+			video->conversion_techs[1] = "I210_HLG_U";
+			video->conversion_techs[2] = "I210_HLG_V";
+		} else {
+			video->conversion_techs[0] = "I010_SRGB_Y";
+			video->conversion_techs[1] = "I210_SRGB_U";
+			video->conversion_techs[2] = "I210_SRGB_V";
+		}
+		break;
+	case VIDEO_FORMAT_I412:
+		video->conversion_needed = true;
+		video->conversion_width_i = 1.f / (float)info->width;
+		video->conversion_height_i = 1.f / (float)info->height;
+		if (info->colorspace == VIDEO_CS_2100_PQ || info->colorspace == VIDEO_CS_2020) {
+			video->conversion_techs[0] = "I412_PQ_Y";
+			video->conversion_techs[1] = "I412_PQ_U";
+			video->conversion_techs[2] = "I412_PQ_V";
+		} else if (info->colorspace == VIDEO_CS_2100_HLG) {
+			video->conversion_techs[0] = "I412_HLG_Y";
+			video->conversion_techs[1] = "I412_HLG_U";
+			video->conversion_techs[2] = "I412_HLG_V";
+		} else {
+			video->conversion_techs[0] = "I412_SRGB_Y";
+			video->conversion_techs[1] = "I412_SRGB_U";
+			video->conversion_techs[2] = "I412_SRGB_V";
+		}
+		break;
+	case VIDEO_FORMAT_I016:
+		video->conversion_needed = true;
+		video->conversion_width_i = 1.f / (float)info->width;
+		video->conversion_height_i = 1.f / (float)info->height;
+		if (info->colorspace == VIDEO_CS_2100_PQ || info->colorspace == VIDEO_CS_2020) {
+			video->conversion_techs[0] = "I016_PQ_Y";
+			video->conversion_techs[1] = "I016_PQ_U";
+			video->conversion_techs[2] = "I016_PQ_V";
+		} else if (info->colorspace == VIDEO_CS_2100_HLG) {
+			video->conversion_techs[0] = "I016_HLG_Y";
+			video->conversion_techs[1] = "I016_HLG_U";
+			video->conversion_techs[2] = "I016_HLG_V";
+		} else {
+			video->conversion_techs[0] = "I016_SRGB_Y";
+			video->conversion_techs[1] = "I016_SRGB_U";
+			video->conversion_techs[2] = "I016_SRGB_V";
+		}
+		break;
+	case VIDEO_FORMAT_I216:
+		video->conversion_needed = true;
+		video->conversion_width_i = 1.f / (float)info->width;
+		video->conversion_height_i = 1.f / (float)info->height;
+		if (info->colorspace == VIDEO_CS_2100_PQ || info->colorspace == VIDEO_CS_2020) {
+			video->conversion_techs[0] = "I016_PQ_Y";
+			video->conversion_techs[1] = "I216_PQ_U";
+			video->conversion_techs[2] = "I216_PQ_V";
+		} else if (info->colorspace == VIDEO_CS_2100_HLG) {
+			video->conversion_techs[0] = "I016_HLG_Y";
+			video->conversion_techs[1] = "I216_HLG_U";
+			video->conversion_techs[2] = "I216_HLG_V";
+		} else {
+			video->conversion_techs[0] = "I016_SRGB_Y";
+			video->conversion_techs[1] = "I216_SRGB_U";
+			video->conversion_techs[2] = "I216_SRGB_V";
+		}
+		break;
+	case VIDEO_FORMAT_I416:
+		video->conversion_needed = true;
+		video->conversion_width_i = 1.f / (float)info->width;
+		video->conversion_height_i = 1.f / (float)info->height;
+		if (info->colorspace == VIDEO_CS_2100_PQ || info->colorspace == VIDEO_CS_2020) {
+			video->conversion_techs[0] = "I016_PQ_Y";
+			video->conversion_techs[1] = "I416_PQ_U";
+			video->conversion_techs[2] = "I416_PQ_V";
+		} else if (info->colorspace == VIDEO_CS_2100_HLG) {
+			video->conversion_techs[0] = "I016_HLG_Y";
+			video->conversion_techs[1] = "I416_HLG_U";
+			video->conversion_techs[2] = "I416_HLG_V";
+		} else {
+			video->conversion_techs[0] = "I016_SRGB_Y";
+			video->conversion_techs[1] = "I416_SRGB_U";
+			video->conversion_techs[2] = "I416_SRGB_V";
+		}
 		break;
 	case VIDEO_FORMAT_I010:
 		video->conversion_needed = true;
@@ -114,6 +211,51 @@ static inline void calc_gpu_conversion_sizes(struct obs_core_video_mix *video)
 		} else {
 			video->conversion_techs[0] = "P010_SRGB_Y";
 			video->conversion_techs[1] = "P010_SRGB_UV";
+		}
+		break;
+	case VIDEO_FORMAT_P016:
+		video->conversion_needed = true;
+		video->conversion_width_i = 1.f / (float)info->width;
+		video->conversion_height_i = 1.f / (float)info->height;
+		if (info->colorspace == VIDEO_CS_2100_PQ || info->colorspace == VIDEO_CS_2020) {
+			video->conversion_techs[0] = "P016_PQ_Y";
+			video->conversion_techs[1] = "P016_PQ_UV";
+		} else if (info->colorspace == VIDEO_CS_2100_HLG) {
+			video->conversion_techs[0] = "P016_HLG_Y";
+			video->conversion_techs[1] = "P016_HLG_UV";
+		} else {
+			video->conversion_techs[0] = "P016_SRGB_Y";
+			video->conversion_techs[1] = "P016_SRGB_UV";
+		}
+		break;
+	case VIDEO_FORMAT_P210:
+		video->conversion_needed = true;
+		video->conversion_width_i = 1.f / (float)info->width;
+		video->conversion_height_i = 1.f / (float)info->height;
+		if (info->colorspace == VIDEO_CS_2100_PQ || info->colorspace == VIDEO_CS_2020) {
+			video->conversion_techs[0] = "P210_PQ_Y";
+			video->conversion_techs[1] = "P210_PQ_UV";
+		} else if (info->colorspace == VIDEO_CS_2100_HLG) {
+			video->conversion_techs[0] = "P210_HLG_Y";
+			video->conversion_techs[1] = "P210_HLG_UV";
+		} else {
+			video->conversion_techs[0] = "P210_SRGB_Y";
+			video->conversion_techs[1] = "P210_SRGB_UV";
+		}
+		break;
+	case VIDEO_FORMAT_P410:
+		video->conversion_needed = true;
+		video->conversion_width_i = 1.f / (float)info->width;
+		video->conversion_height_i = 1.f / (float)info->height;
+		if (info->colorspace == VIDEO_CS_2100_PQ || info->colorspace == VIDEO_CS_2020) {
+			video->conversion_techs[0] = "P410_PQ_Y";
+			video->conversion_techs[1] = "P410_PQ_UV";
+		} else if (info->colorspace == VIDEO_CS_2100_HLG) {
+			video->conversion_techs[0] = "P410_HLG_Y";
+			video->conversion_techs[1] = "P410_HLG_UV";
+		} else {
+			video->conversion_techs[0] = "P410_SRGB_Y";
+			video->conversion_techs[1] = "P410_SRGB_UV";
 		}
 		break;
 	case VIDEO_FORMAT_P216:
@@ -218,6 +360,12 @@ static bool obs_init_gpu_conversion(struct obs_core_video_mix *video)
 		if (!video->convert_textures[0] || !video->convert_textures[1])
 			success = false;
 		break;
+	case VIDEO_FORMAT_I422:
+		video->convert_textures[0] = gs_texture_create(info->width, info->height, GS_R8, 1, NULL, GS_RENDER_TARGET);
+		video->convert_textures[1] = gs_texture_create(info->width / 2, info->height, GS_R8, 1, NULL, GS_RENDER_TARGET);
+		video->convert_textures[2] = gs_texture_create(info->width / 2, info->height, GS_R8, 1, NULL, GS_RENDER_TARGET);
+		if (!video->convert_textures[0] || !video->convert_textures[1] || !video->convert_textures[2]) success = false;
+		break;
 	case VIDEO_FORMAT_I444:
 		video->convert_textures[0] =
 			gs_texture_create(info->width, info->height, GS_R8, 1, NULL, GS_RENDER_TARGET);
@@ -228,6 +376,29 @@ static bool obs_init_gpu_conversion(struct obs_core_video_mix *video)
 		if (!video->convert_textures[0] || !video->convert_textures[1] || !video->convert_textures[2])
 			success = false;
 		break;
+	case VIDEO_FORMAT_I216:
+	case VIDEO_FORMAT_I210:
+		video->convert_textures[0] =
+			gs_texture_create(info->width, info->height, GS_R16, 1, NULL, GS_RENDER_TARGET);
+		video->convert_textures[1] =
+			gs_texture_create(info->width / 2, info->height, GS_R16, 1, NULL, GS_RENDER_TARGET);
+		video->convert_textures[2] =
+			gs_texture_create(info->width / 2, info->height, GS_R16, 1, NULL, GS_RENDER_TARGET);
+		if (!video->convert_textures[0] || !video->convert_textures[1] || !video->convert_textures[2])
+			success = false;
+		break;
+	case VIDEO_FORMAT_I416:
+	case VIDEO_FORMAT_I412:
+		video->convert_textures[0] =
+			gs_texture_create(info->width, info->height, GS_R16, 1, NULL, GS_RENDER_TARGET);
+		video->convert_textures[1] =
+			gs_texture_create(info->width, info->height, GS_R16, 1, NULL, GS_RENDER_TARGET);
+		video->convert_textures[2] =
+			gs_texture_create(info->width, info->height, GS_R16, 1, NULL, GS_RENDER_TARGET);
+		if (!video->convert_textures[0] || !video->convert_textures[1] || !video->convert_textures[2])
+			success = false;
+		break;
+	case VIDEO_FORMAT_I016:
 	case VIDEO_FORMAT_I010:
 		video->convert_textures[0] =
 			gs_texture_create(info->width, info->height, GS_R16, 1, NULL, GS_RENDER_TARGET);
@@ -246,6 +417,15 @@ static bool obs_init_gpu_conversion(struct obs_core_video_mix *video)
 		if (!video->convert_textures[0] || !video->convert_textures[1])
 			success = false;
 		break;
+	case VIDEO_FORMAT_P016:
+		video->convert_textures[0] =
+			gs_texture_create(info->width, info->height, GS_R16, 1, NULL, GS_RENDER_TARGET);
+		video->convert_textures[1] =
+			gs_texture_create(info->width / 2, info->height / 2, GS_RG16, 1, NULL, GS_RENDER_TARGET);
+		if (!video->convert_textures[0] || !video->convert_textures[1])
+			success = false;
+		break;
+	case VIDEO_FORMAT_P210:
 	case VIDEO_FORMAT_P216:
 		video->convert_textures[0] =
 			gs_texture_create(info->width, info->height, GS_R16, 1, NULL, GS_RENDER_TARGET);
@@ -254,6 +434,7 @@ static bool obs_init_gpu_conversion(struct obs_core_video_mix *video)
 		if (!video->convert_textures[0] || !video->convert_textures[1])
 			success = false;
 		break;
+	case VIDEO_FORMAT_P410:
 	case VIDEO_FORMAT_P416:
 		video->convert_textures[0] =
 			gs_texture_create(info->width, info->height, GS_R16, 1, NULL, GS_RENDER_TARGET);
@@ -313,6 +494,14 @@ static bool obs_init_gpu_copy_surfaces(struct obs_core_video_mix *video, size_t 
 		if (!video->copy_surfaces[i][1])
 			return false;
 		break;
+	case VIDEO_FORMAT_I422:
+		video->copy_surfaces[i][0] = gs_stagesurface_create(info->width, info->height, GS_R8);
+		if (!video->copy_surfaces[i][0]) return false;
+		video->copy_surfaces[i][1] = gs_stagesurface_create(info->width / 2, info->height, GS_R8);
+		if (!video->copy_surfaces[i][1]) return false;
+		video->copy_surfaces[i][2] = gs_stagesurface_create(info->width / 2, info->height, GS_R8);
+		if (!video->copy_surfaces[i][2]) return false;
+		break;
 	case VIDEO_FORMAT_I444:
 		video->copy_surfaces[i][0] = gs_stagesurface_create(info->width, info->height, GS_R8);
 		if (!video->copy_surfaces[i][0])
@@ -324,6 +513,31 @@ static bool obs_init_gpu_copy_surfaces(struct obs_core_video_mix *video, size_t 
 		if (!video->copy_surfaces[i][2])
 			return false;
 		break;
+	case VIDEO_FORMAT_I216:
+	case VIDEO_FORMAT_I210:
+		video->copy_surfaces[i][0] = gs_stagesurface_create(info->width, info->height, GS_R16);
+		if (!video->copy_surfaces[i][0])
+			return false;
+		video->copy_surfaces[i][1] = gs_stagesurface_create(info->width / 2, info->height, GS_R16);
+		if (!video->copy_surfaces[i][1])
+			return false;
+		video->copy_surfaces[i][2] = gs_stagesurface_create(info->width / 2, info->height, GS_R16);
+		if (!video->copy_surfaces[i][2])
+			return false;
+		break;
+	case VIDEO_FORMAT_I416:
+	case VIDEO_FORMAT_I412:
+		video->copy_surfaces[i][0] = gs_stagesurface_create(info->width, info->height, GS_R16);
+		if (!video->copy_surfaces[i][0])
+			return false;
+		video->copy_surfaces[i][1] = gs_stagesurface_create(info->width, info->height, GS_R16);
+		if (!video->copy_surfaces[i][1])
+			return false;
+		video->copy_surfaces[i][2] = gs_stagesurface_create(info->width, info->height, GS_R16);
+		if (!video->copy_surfaces[i][2])
+			return false;
+		break;
+	case VIDEO_FORMAT_I016:
 	case VIDEO_FORMAT_I010:
 		video->copy_surfaces[i][0] = gs_stagesurface_create(info->width, info->height, GS_R16);
 		if (!video->copy_surfaces[i][0])
@@ -343,6 +557,15 @@ static bool obs_init_gpu_copy_surfaces(struct obs_core_video_mix *video, size_t 
 		if (!video->copy_surfaces[i][1])
 			return false;
 		break;
+	case VIDEO_FORMAT_P016:
+		video->copy_surfaces[i][0] = gs_stagesurface_create(info->width, info->height, GS_R16);
+		if (!video->copy_surfaces[i][0])
+			return false;
+		video->copy_surfaces[i][1] = gs_stagesurface_create(info->width / 2, info->height / 2, GS_RG16);
+		if (!video->copy_surfaces[i][1])
+			return false;
+		break;
+	case VIDEO_FORMAT_P210:
 	case VIDEO_FORMAT_P216:
 		video->copy_surfaces[i][0] = gs_stagesurface_create(info->width, info->height, GS_R16);
 		if (!video->copy_surfaces[i][0])
@@ -351,6 +574,7 @@ static bool obs_init_gpu_copy_surfaces(struct obs_core_video_mix *video, size_t 
 		if (!video->copy_surfaces[i][1])
 			return false;
 		break;
+	case VIDEO_FORMAT_P410:
 	case VIDEO_FORMAT_P416:
 		video->copy_surfaces[i][0] = gs_stagesurface_create(info->width, info->height, GS_R16);
 		if (!video->copy_surfaces[i][0])

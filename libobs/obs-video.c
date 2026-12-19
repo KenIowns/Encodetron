@@ -363,9 +363,15 @@ static void render_convert_texture(struct obs_core_video_mix *video, gs_texture_
 		switch (video->ovi.output_format) {
 		case VIDEO_FORMAT_I010:
 		case VIDEO_FORMAT_P010:
+		case VIDEO_FORMAT_P210:
+		case VIDEO_FORMAT_P410:
 		case VIDEO_FORMAT_I210:
 		case VIDEO_FORMAT_I412:
 		case VIDEO_FORMAT_YA2L:
+		case VIDEO_FORMAT_I016:
+		case VIDEO_FORMAT_I216:
+		case VIDEO_FORMAT_I416:
+		case VIDEO_FORMAT_P016:
 		case VIDEO_FORMAT_P216:
 		case VIDEO_FORMAT_P416:
 			dither = (video->ovi.render_precision == 32) ? (1.0f / 511.0f) : (1.0f / 255.0f);
@@ -689,6 +695,12 @@ static void set_gpu_converted_data(struct video_frame *output, const struct vide
 
 		break;
 	}
+	case VIDEO_FORMAT_I422: {
+		set_gpu_converted_plane(info->width, info->height, input->linesize[0], output->linesize[0], input->data[0], output->data[0]);
+		set_gpu_converted_plane(info->width / 2, info->height, input->linesize[1], output->linesize[1], input->data[1], output->data[1]);
+		set_gpu_converted_plane(info->width / 2, info->height, input->linesize[2], output->linesize[2], input->data[2], output->data[2]);
+		break;
+	}
 	case VIDEO_FORMAT_I444: {
 		const uint32_t width = info->width;
 		const uint32_t height = info->height;
@@ -704,6 +716,11 @@ static void set_gpu_converted_data(struct video_frame *output, const struct vide
 
 		break;
 	}
+	case VIDEO_FORMAT_I210:
+	case VIDEO_FORMAT_I412:
+	case VIDEO_FORMAT_I016:
+	case VIDEO_FORMAT_I216:
+	case VIDEO_FORMAT_I416:
 	case VIDEO_FORMAT_I010: {
 		const uint32_t width = info->width;
 		const uint32_t height = info->height;
@@ -740,6 +757,15 @@ static void set_gpu_converted_data(struct video_frame *output, const struct vide
 
 		break;
 	}
+	case VIDEO_FORMAT_P016: {
+		const uint32_t width_x2 = info->width * 2;
+		const uint32_t height = info->height;
+		const uint32_t height_d2 = height / 2;
+		set_gpu_converted_plane(width_x2, height, input->linesize[0], output->linesize[0], input->data[0], output->data[0]);
+		set_gpu_converted_plane(width_x2, height_d2, input->linesize[1], output->linesize[1], input->data[1], output->data[1]);
+		break;
+	}
+	case VIDEO_FORMAT_P210:
 	case VIDEO_FORMAT_P216: {
 		const uint32_t width_x2 = info->width * 2;
 		const uint32_t height = info->height;
@@ -752,6 +778,7 @@ static void set_gpu_converted_data(struct video_frame *output, const struct vide
 
 		break;
 	}
+	case VIDEO_FORMAT_P410:
 	case VIDEO_FORMAT_P416: {
 		const uint32_t height = info->height;
 
@@ -777,9 +804,6 @@ static void set_gpu_converted_data(struct video_frame *output, const struct vide
 	}
 	case VIDEO_FORMAT_Y800:
 	case VIDEO_FORMAT_BGR3:
-	case VIDEO_FORMAT_I412:
-	case VIDEO_FORMAT_I422:
-	case VIDEO_FORMAT_I210:
 	case VIDEO_FORMAT_I40A:
 	case VIDEO_FORMAT_I42A:
 	case VIDEO_FORMAT_YUVA:

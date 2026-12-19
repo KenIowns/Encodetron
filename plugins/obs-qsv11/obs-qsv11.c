@@ -815,8 +815,14 @@ static void *obs_qsv_create(enum qsv_codec codec, obs_data_t *settings, obs_enco
 			}
 			obsqsv->params.video_fmt_10bit = true;
 			break;
-		case VIDEO_FORMAT_P216:
-		case VIDEO_FORMAT_P416: {
+		case VIDEO_FORMAT_P210:
+	case VIDEO_FORMAT_P410:
+	case VIDEO_FORMAT_P016:
+	case VIDEO_FORMAT_P216:
+		case VIDEO_FORMAT_I016:
+	case VIDEO_FORMAT_I216:
+	case VIDEO_FORMAT_I416:
+	case VIDEO_FORMAT_P416: {
 			// ENCODETRON BYPASS: Wir entfernen den harten Abbruch ("return NULL;")!
 			// Das Encodetron erlaubt jetzt unkomprimierte 16-Bit Daten fuer QuickSync.
 			blog(LOG_INFO, "Encodetron QSV Bypass: 16-bit high-precision format unlocked.");
@@ -829,7 +835,7 @@ static void *obs_qsv_create(enum qsv_codec codec, obs_data_t *settings, obs_enco
 				case VIDEO_CS_2100_HLG: {
 					// ENCODETRON HDR BYPASS: Wir klinken uns bei Rec. 2100 ein und lassen
 					// die Pipeline weiterlaufen, wenn ein passendes Format anliegt!
-					if (voi->format == VIDEO_FORMAT_P416 || voi->format == VIDEO_FORMAT_P216 || voi->format == VIDEO_FORMAT_P010 || voi->format == VIDEO_FORMAT_I010) {
+					if (voi->format == VIDEO_FORMAT_P416 || voi->format == VIDEO_FORMAT_P216 || voi->format == VIDEO_FORMAT_P016 || voi->format == VIDEO_FORMAT_P210 || voi->format == VIDEO_FORMAT_P410 || voi->format == VIDEO_FORMAT_I016 || voi->format == VIDEO_FORMAT_I216 || voi->format == VIDEO_FORMAT_I416 || voi->format == VIDEO_FORMAT_P010 || voi->format == VIDEO_FORMAT_I010) {
 						blog(LOG_INFO, "Encodetron QSV Bypass: Rec. 2100 (HDR) enabled for QuickSync.");
 						break;
 					}

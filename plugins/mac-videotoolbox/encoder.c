@@ -683,6 +683,9 @@ static SetVideoFormatResult set_video_format(struct vt_encoder *enc, enum video_
 			return kResultSuccess;
 		}
 		break;
+	case VIDEO_FORMAT_P210:
+	case VIDEO_FORMAT_P410:
+	case VIDEO_FORMAT_P016:
 	case VIDEO_FORMAT_P216:
 		if (!full_range) {
 			enc->vt_pix_fmt = kCVPixelFormatType_422YpCbCr16BiPlanarVideoRange;
@@ -691,6 +694,9 @@ static SetVideoFormatResult set_video_format(struct vt_encoder *enc, enum video_
 			return kResultFullRangeUnsupported;
 		}
 		break;
+	case VIDEO_FORMAT_I016:
+	case VIDEO_FORMAT_I216:
+	case VIDEO_FORMAT_I416:
 	case VIDEO_FORMAT_P416:
 		if (!full_range) {
 			enc->vt_pix_fmt = kCVPixelFormatType_444YpCbCr16BiPlanarVideoRange;

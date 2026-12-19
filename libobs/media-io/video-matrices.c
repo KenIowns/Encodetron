@@ -234,6 +234,8 @@ bool video_format_get_parameters_for_format(enum video_colorspace color_space, e
 	switch (format) {
 	case VIDEO_FORMAT_I010:
 	case VIDEO_FORMAT_P010:
+	case VIDEO_FORMAT_P210:
+	case VIDEO_FORMAT_P410:
 	case VIDEO_FORMAT_I210:
 	case VIDEO_FORMAT_V210:
 	case VIDEO_FORMAT_R10L:
@@ -243,8 +245,12 @@ bool video_format_get_parameters_for_format(enum video_colorspace color_space, e
 	case VIDEO_FORMAT_YA2L:
 		bpc = 12;
 		break;
+	case VIDEO_FORMAT_P016:
 	case VIDEO_FORMAT_P216:
 	case VIDEO_FORMAT_P416:
+	case VIDEO_FORMAT_I016:
+	case VIDEO_FORMAT_I216:
+	case VIDEO_FORMAT_I416:
 		bpc = 16;
 		break;
 	default:

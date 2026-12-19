@@ -64,6 +64,9 @@ static inline bool valid_format(enum video_format format)
 	case VIDEO_FORMAT_I444:
 	case VIDEO_FORMAT_I010:
 	case VIDEO_FORMAT_P010:
+	case VIDEO_FORMAT_P210:
+	case VIDEO_FORMAT_P410:
+	case VIDEO_FORMAT_P016:
 	case VIDEO_FORMAT_P216
 	case VIDEO_FORMAT_P416
 		return true;
@@ -361,7 +364,16 @@ static void *h264_nvenc_create(obs_data_t *settings, obs_encoder_t *encoder)
 		blog(LOG_ERROR, "[NVENC encoder] %s", text);
 		return NULL;
 	}
+	case VIDEO_FORMAT_P210:
+	case VIDEO_FORMAT_P410:
+	case VIDEO_FORMAT_P016:
+	case VIDEO_FORMAT_P210:
+	case VIDEO_FORMAT_P410:
+	case VIDEO_FORMAT_P016:
 	case VIDEO_FORMAT_P216:
+	case VIDEO_FORMAT_I016:
+	case VIDEO_FORMAT_I216:
+	case VIDEO_FORMAT_I416:
 	case VIDEO_FORMAT_P416: {
 		const char *const text = obs_module_text("NVENC.16bitUnsupported");
 		blog(LOG_ERROR, "[NVENC encoder] %s", text);
@@ -400,6 +412,12 @@ static void *hevc_nvenc_create(obs_data_t *settings, obs_encoder_t *encoder)
 	}
 	case VIDEO_FORMAT_P010:
 		break;
+	case VIDEO_FORMAT_P210:
+	case VIDEO_FORMAT_P410:
+	case VIDEO_FORMAT_P016:
+	case VIDEO_FORMAT_P210:
+	case VIDEO_FORMAT_P410:
+	case VIDEO_FORMAT_P016:
 	case VIDEO_FORMAT_P216:
 	case VIDEO_FORMAT_P416: {
 		const char *const text = obs_module_text("NVENC.16bitUnsupported");

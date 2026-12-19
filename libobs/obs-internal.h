@@ -1098,11 +1098,17 @@ static inline enum gs_color_format convert_video_format(enum video_format format
                         return GS_BGRA;
                 case VIDEO_FORMAT_I010:
                 case VIDEO_FORMAT_P010:
+                case VIDEO_FORMAT_P210:
+                case VIDEO_FORMAT_P410:
                 case VIDEO_FORMAT_I210:
                 case VIDEO_FORMAT_I412:
                 case VIDEO_FORMAT_YA2L:
+                case VIDEO_FORMAT_P016:
                 case VIDEO_FORMAT_P216:
                 case VIDEO_FORMAT_P416:
+                case VIDEO_FORMAT_I016:
+                case VIDEO_FORMAT_I216:
+                case VIDEO_FORMAT_I416:
                 case VIDEO_FORMAT_V210:
                 case VIDEO_FORMAT_R10L:
                         return GS_RGBA16F;

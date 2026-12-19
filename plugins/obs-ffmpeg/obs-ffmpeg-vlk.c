@@ -63,7 +63,13 @@ static void vulkan_video_info(void *data, struct video_scale_info *info)
 	case VIDEO_FORMAT_P010:
 	case VIDEO_FORMAT_I210:
 	case VIDEO_FORMAT_I412:
+	case VIDEO_FORMAT_P210:
+	case VIDEO_FORMAT_P410:
+	case VIDEO_FORMAT_P016:
 	case VIDEO_FORMAT_P216:
+	case VIDEO_FORMAT_I016:
+	case VIDEO_FORMAT_I216:
+	case VIDEO_FORMAT_I416:
 	case VIDEO_FORMAT_P416:
 		info->format = VIDEO_FORMAT_P010;
 		break;

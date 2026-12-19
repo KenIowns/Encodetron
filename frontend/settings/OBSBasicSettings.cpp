@@ -1345,7 +1345,7 @@ void OBSBasicSettings::LoadColorRanges()
 
 static bool IsHighBitDepthFormat(const QString &fmt)
 {
-	return (fmt == "P010" || fmt == "I010" || fmt == "P216" || fmt == "P416");
+	return (fmt == "P010" || fmt == "I010" || fmt == "I210" || fmt == "I412" || fmt == "P210" || fmt == "P410" || fmt == "P016" || fmt == "P216" || fmt == "P416" || fmt == "I016" || fmt == "I216" || fmt == "I416");
 }
 
 static void PopulateColorSpaceCombo(QComboBox *combo, bool isHdr, const QString &fmt)
@@ -1510,11 +1510,20 @@ void OBSBasicSettings::LoadColorFormats()
 {
 	ui->colorFormat->addItem(CF_NV12_STR, "NV12");
 	ui->colorFormat->addItem(CF_I420_STR, "I420");
+	ui->colorFormat->addItem(QStringLiteral("I422 (8-Bit, 4:2:2, 3 planes)"), "I422");
 	ui->colorFormat->addItem(CF_I444_STR, "I444");
 	ui->colorFormat->addItem(CF_P010_STR, "P010");
 	ui->colorFormat->addItem(CF_I010_STR, "I010");
+	ui->colorFormat->addItem(QStringLiteral("P210 (10-Bit, 4:2:2, 2 planes)"), "P210");
+	ui->colorFormat->addItem(QStringLiteral("I210 (10-Bit, 4:2:2, 3 planes)"), "I210");
+	ui->colorFormat->addItem(QStringLiteral("P410 (10-Bit, 4:4:4, 2 planes)"), "P410");
+	ui->colorFormat->addItem(QStringLiteral("I412 (12-Bit, 4:4:4, 3 planes)"), "I412");
+	ui->colorFormat->addItem(QStringLiteral("P016 (16-Bit, 4:2:0, 2 planes)"), "P016");
+	ui->colorFormat->addItem(QStringLiteral("I016 (16-Bit, 4:2:0, 3 planes)"), "I016");
 	ui->colorFormat->addItem(CF_P216_STR, "P216");
+	ui->colorFormat->addItem(QStringLiteral("I216 (16-Bit, 4:2:2, 3 planes)"), "I216");
 	ui->colorFormat->addItem(CF_P416_STR, "P416");
+	ui->colorFormat->addItem(QStringLiteral("I416 (16-Bit, 4:4:4, 3 planes)"), "I416");
 	ui->colorFormat->addItem(CF_BGRA_STR, "RGB"); // Avoid config break
 	ui->renderPrecision->addItem("Normal (8-Bit RGBA)", "8");
 	ui->renderPrecision->addItem("High (16-Bit RGBA16F)", "16");
@@ -3045,10 +3054,10 @@ void OBSBasicSettings::UpdateColorFormatSpaceWarning()
 	const QString format = ui->colorFormat->currentData().toString();
 	const QString space = ui->colorSpace->currentData().toString();
 	if (space == "2100PQ" || space == "2100HLG") {
-		if ((format == "P010") || (format == "P216") || (format == "P416")) {
+		if ((format == "P010") || (format == "P210") || (format == "P410") || (format == "P016") || (format == "P216") || (format == "P416")) {
 			ui->advancedMsg2->clear();
 			ui->advancedMsg2->setVisible(false);
-		} else if (format == "I010") {
+		} else if (format == "I010" || format == "I210" || format == "I412" || format == "I016" || format == "I216" || format == "I416") {
 			ui->advancedMsg2->setText(QTStr("Basic.Settings.Advanced.FormatWarning"));
 			ui->advancedMsg2->setVisible(true);
 		} else if (format == "NV12" || format == "I420" || format == "I444") {

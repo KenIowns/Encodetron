@@ -73,10 +73,26 @@ static inline enum AVPixelFormat get_ffmpeg_video_format(enum video_format forma
 		return AV_PIX_FMT_YUV420P10LE;
 	case VIDEO_FORMAT_P010:
 		return AV_PIX_FMT_P010LE;
+	case VIDEO_FORMAT_P210:
+		return AV_PIX_FMT_P210LE;
+	case VIDEO_FORMAT_P410:
+#if LIBAVUTIL_VERSION_INT >= AV_VERSION_INT(59, 8, 100)
+		return AV_PIX_FMT_P410LE;
+#else
+		return AV_PIX_FMT_P416LE;
+#endif
+	case VIDEO_FORMAT_P016:
+		return AV_PIX_FMT_P016LE;
 	case VIDEO_FORMAT_P216:
 		return AV_PIX_FMT_P216LE;
 	case VIDEO_FORMAT_P416:
 		return AV_PIX_FMT_P416LE;
+	case VIDEO_FORMAT_I016:
+		return AV_PIX_FMT_YUV420P16LE;
+	case VIDEO_FORMAT_I216:
+		return AV_PIX_FMT_YUV422P16LE;
+	case VIDEO_FORMAT_I416:
+		return AV_PIX_FMT_YUV444P16LE;
 	case VIDEO_FORMAT_NONE:
 	case VIDEO_FORMAT_AYUV:
 	default:

@@ -61,7 +61,7 @@ static void av1_video_info(void *data, struct video_scale_info *info)
 		enc_bd = 10;
 
 	bool is_444 = (info->format == VIDEO_FORMAT_I444 || info->format == VIDEO_FORMAT_I412 || info->format == VIDEO_FORMAT_P416);
-	bool is_422 = (info->format == VIDEO_FORMAT_I422 || info->format == VIDEO_FORMAT_I210 || info->format == VIDEO_FORMAT_P216);
+	bool is_422 = (info->format == VIDEO_FORMAT_I422 || info->format == VIDEO_FORMAT_I210 || info->format == VIDEO_FORMAT_P216 || info->format == VIDEO_FORMAT_P210 || info->format == VIDEO_FORMAT_I216);
 
 	if (enc_bd >= 10) {
 		if (is_444)
@@ -173,9 +173,9 @@ static bool av1_update(struct av1_encoder *enc, obs_data_t *settings)
 			enc->ffve.context->pix_fmt = AV_PIX_FMT_YUV420P;
 	}
 	if (enc->type == AV1_ENCODER_TYPE_AOM && enc_bd >= 12) {
-		if (voi->format == VIDEO_FORMAT_P416 || voi->format == VIDEO_FORMAT_I412)
+		if (voi->format == VIDEO_FORMAT_P416 || voi->format == VIDEO_FORMAT_I416 || voi->format == VIDEO_FORMAT_P410 || voi->format == VIDEO_FORMAT_I412)
 			enc->ffve.context->pix_fmt = AV_PIX_FMT_YUV444P12LE;
-		else if (voi->format == VIDEO_FORMAT_P216 || voi->format == VIDEO_FORMAT_I210)
+		else if (voi->format == VIDEO_FORMAT_P216 || voi->format == VIDEO_FORMAT_I216 || voi->format == VIDEO_FORMAT_P210 || voi->format == VIDEO_FORMAT_I210)
 			enc->ffve.context->pix_fmt = AV_PIX_FMT_YUV422P12LE;
 		else
 			enc->ffve.context->pix_fmt = AV_PIX_FMT_YUV420P12LE;
@@ -250,7 +250,7 @@ static void *av1_create_internal(obs_data_t *settings, obs_encoder_t *encoder, c
 	const struct video_output_info *voi = video_output_get_info(video);
 
 	if (voi->format != VIDEO_FORMAT_P010 && voi->format != VIDEO_FORMAT_I010 &&
-		voi->format != VIDEO_FORMAT_P416 && voi->format != VIDEO_FORMAT_P216 &&
+		voi->format != VIDEO_FORMAT_P416 && voi->format != VIDEO_FORMAT_P216 && voi->format != VIDEO_FORMAT_P016 && voi->format != VIDEO_FORMAT_P210 && voi->format != VIDEO_FORMAT_P410 && voi->format != VIDEO_FORMAT_I016 && voi->format != VIDEO_FORMAT_I216 && voi->format != VIDEO_FORMAT_I416 &&
 		voi->format != VIDEO_FORMAT_I412) {
 		/* if (voi->colorspace == VIDEO_CS_2100_PQ || voi->colorspace == VIDEO_CS_2100_HLG) {
 			const char *const text = obs_module_text("AV1.8bitUnsupportedHdr");

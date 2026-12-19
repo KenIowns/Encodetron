@@ -1424,9 +1424,28 @@ static inline enum video_format GetVideoFormatFromName(const char *name)
 		return VIDEO_FORMAT_I010;
 	} else if (astrcmpi(name, "P010") == 0) {
 		return VIDEO_FORMAT_P010;
+	} else if (astrcmpi(name, "I422") == 0) {
+		return VIDEO_FORMAT_I422;
+	} else if (astrcmpi(name, "P210") == 0) {
+		return VIDEO_FORMAT_P210;
+	} else if (astrcmpi(name, "I210") == 0) {
+		return VIDEO_FORMAT_I210;
+	} else if (astrcmpi(name, "P410") == 0) {
+		return VIDEO_FORMAT_P410;
+	} else if (astrcmpi(name, "I412") == 0) {
+		return VIDEO_FORMAT_I412;
+	} else if (astrcmpi(name, "P016") == 0) {
+		return VIDEO_FORMAT_P016;
+	} else if (astrcmpi(name, "I016") == 0) {
+		return VIDEO_FORMAT_I016;
 	} else if (astrcmpi(name, "P216") == 0) {
 		return VIDEO_FORMAT_P216;
+	} else if (astrcmpi(name, "I216") == 0) {
+		return VIDEO_FORMAT_I216;
 	} else if (astrcmpi(name, "P416") == 0) {
+		return VIDEO_FORMAT_P416;
+	} else if (astrcmpi(name, "I416") == 0) {
+		return VIDEO_FORMAT_I416;
 		return VIDEO_FORMAT_P416;
 	}
 #if 0 //currently unsupported
@@ -1487,7 +1506,7 @@ int OBSBasic::ResetVideo()
 	ovi.output_height = (uint32_t)config_get_uint(activeConfiguration, "Video", "OutputCY");
 	ovi.output_format = GetVideoFormatFromName(colorFormat);
 	ovi.colorspace = GetVideoColorSpaceFromName(colorSpace);
-	if ((ovi.output_format == VIDEO_FORMAT_P010 || ovi.output_format == VIDEO_FORMAT_I010 || ovi.output_format == VIDEO_FORMAT_P216 || ovi.output_format == VIDEO_FORMAT_P416) && (ovi.colorspace == VIDEO_CS_709 || ovi.colorspace == VIDEO_CS_SRGB)) ovi.colorspace = VIDEO_CS_2020;
+	if ((ovi.output_format == VIDEO_FORMAT_P010 || ovi.output_format == VIDEO_FORMAT_I010 || ovi.output_format == VIDEO_FORMAT_I210 || ovi.output_format == VIDEO_FORMAT_I412 || ovi.output_format == VIDEO_FORMAT_P210 || ovi.output_format == VIDEO_FORMAT_P410 || ovi.output_format == VIDEO_FORMAT_P016 || ovi.output_format == VIDEO_FORMAT_P216 || ovi.output_format == VIDEO_FORMAT_P416 || ovi.output_format == VIDEO_FORMAT_I016 || ovi.output_format == VIDEO_FORMAT_I216 || ovi.output_format == VIDEO_FORMAT_I416) && (ovi.colorspace == VIDEO_CS_709 || ovi.colorspace == VIDEO_CS_SRGB)) ovi.colorspace = VIDEO_CS_2020;
 	if (dynamicRange && astrcmpi(dynamicRange, "HDR") == 0 && ovi.colorspace == VIDEO_CS_2020) {
 		ovi.colorspace = VIDEO_CS_2100_PQ;
 	} else if ((!dynamicRange || astrcmpi(dynamicRange, "SDR") == 0) && (ovi.colorspace == VIDEO_CS_2100_PQ || ovi.colorspace == VIDEO_CS_2100_HLG)) {

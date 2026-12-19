@@ -137,7 +137,7 @@ static void vaapi_video_info(void *data, struct video_scale_info *info)
 		if (vaapi_valid_format(enc, info->format)) {
 			pref_format = info->format;
 		} else if ((enc->codec == CODEC_HEVC || enc->codec == CODEC_AV1) &&
-			(info->format == VIDEO_FORMAT_P416 || info->format == VIDEO_FORMAT_P216 ||
+			(info->format == VIDEO_FORMAT_P416 || info->format == VIDEO_FORMAT_P216 || info->format == VIDEO_FORMAT_P016 || info->format == VIDEO_FORMAT_P210 || info->format == VIDEO_FORMAT_P410 || info->format == VIDEO_FORMAT_I016 || info->format == VIDEO_FORMAT_I216 || info->format == VIDEO_FORMAT_I416 ||
 			info->format == VIDEO_FORMAT_I010 || info->format == VIDEO_FORMAT_I210 ||
 			info->format == VIDEO_FORMAT_I412 || info->format == VIDEO_FORMAT_R10L)) {
 			pref_format = VIDEO_FORMAT_P010;

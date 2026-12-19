@@ -1170,7 +1170,7 @@ technique Planar_Y
 {
 	pass
 	{
-		vertex_shader = VSPos(id);
+						vertex_shader = VSPos(id);
 		pixel_shader  = PS_Y(frag_in);
 	}
 }
@@ -1179,7 +1179,7 @@ technique Planar_U
 {
 	pass
 	{
-		vertex_shader = VSPos(id);
+						vertex_shader = VSPos(id);
 		pixel_shader  = PS_U(frag_in);
 	}
 }
@@ -1188,7 +1188,7 @@ technique Planar_V
 {
 	pass
 	{
-		vertex_shader = VSPos(id);
+						vertex_shader = VSPos(id);
 		pixel_shader  = PS_V(frag_in);
 	}
 }
@@ -1197,7 +1197,7 @@ technique Planar_U_Left
 {
 	pass
 	{
-		vertex_shader = VSTexPos_Left(id);
+						vertex_shader = VSTexPos_Left(id);
 		pixel_shader  = PS_U_Wide(frag_in);
 	}
 }
@@ -1206,7 +1206,7 @@ technique Planar_V_Left
 {
 	pass
 	{
-		vertex_shader = VSTexPos_Left(id);
+						vertex_shader = VSTexPos_Left(id);
 		pixel_shader  = PS_V_Wide(frag_in);
 	}
 }
@@ -1215,7 +1215,7 @@ technique NV12_Y
 {
 	pass
 	{
-		vertex_shader = VSPos(id);
+						vertex_shader = VSPos(id);
 		pixel_shader  = PS_Y(frag_in);
 	}
 }
@@ -1224,7 +1224,7 @@ technique NV12_UV
 {
 	pass
 	{
-		vertex_shader = VSTexPos_Left(id);
+						vertex_shader = VSTexPos_Left(id);
 		pixel_shader  = PS_UV_Wide(frag_in);
 	}
 }
@@ -1233,7 +1233,7 @@ technique I010_PQ_Y
 {
 	pass
 	{
-		vertex_shader = VSPos(id);
+						vertex_shader = VSPos(id);
 		pixel_shader  = PS_I010_PQ_Y_709_2020(frag_in);
 	}
 }
@@ -1242,7 +1242,7 @@ technique I010_HLG_Y
 {
 	pass
 	{
-		vertex_shader = VSPos(id);
+						vertex_shader = VSPos(id);
 		pixel_shader  = PS_I010_HLG_Y_709_2020(frag_in);
 	}
 }
@@ -1251,7 +1251,7 @@ technique I010_SRGB_Y
 {
 	pass
 	{
-		vertex_shader = VSPos(id);
+						vertex_shader = VSPos(id);
 		pixel_shader  = PS_I010_SRGB_Y(frag_in);
 	}
 }
@@ -1260,7 +1260,7 @@ technique I010_PQ_U
 {
 	pass
 	{
-		vertex_shader = VSTexPos_TopLeft(id);
+						vertex_shader = VSTexPos_TopLeft(id);
 		pixel_shader  = PS_I010_PQ_U_709_2020_WideWide(frag_in);
 	}
 }
@@ -1269,7 +1269,7 @@ technique I010_HLG_U
 {
 	pass
 	{
-		vertex_shader = VSTexPos_TopLeft(id);
+						vertex_shader = VSTexPos_TopLeft(id);
 		pixel_shader  = PS_I010_HLG_U_709_2020_WideWide(frag_in);
 	}
 }
@@ -1278,7 +1278,7 @@ technique I010_SRGB_U
 {
 	pass
 	{
-		vertex_shader = VSTexPos_Left(id);
+						vertex_shader = VSTexPos_Left(id);
 		pixel_shader  = PS_I010_SRGB_U_Wide(frag_in);
 	}
 }
@@ -1287,7 +1287,7 @@ technique I010_PQ_V
 {
 	pass
 	{
-		vertex_shader = VSTexPos_TopLeft(id);
+						vertex_shader = VSTexPos_TopLeft(id);
 		pixel_shader  = PS_I010_PQ_V_709_2020_WideWide(frag_in);
 	}
 }
@@ -1296,7 +1296,7 @@ technique I010_HLG_V
 {
 	pass
 	{
-		vertex_shader = VSTexPos_TopLeft(id);
+						vertex_shader = VSTexPos_TopLeft(id);
 		pixel_shader  = PS_I010_HLG_V_709_2020_WideWide(frag_in);
 	}
 }
@@ -1305,7 +1305,7 @@ technique I010_SRGB_V
 {
 	pass
 	{
-		vertex_shader = VSTexPos_Left(id);
+						vertex_shader = VSTexPos_Left(id);
 		pixel_shader  = PS_I010_SRGB_V_Wide(frag_in);
 	}
 }
@@ -1314,7 +1314,7 @@ technique P010_PQ_Y
 {
 	pass
 	{
-		vertex_shader = VSPos(id);
+						vertex_shader = VSPos(id);
 		pixel_shader  = PS_P010_PQ_Y_709_2020(frag_in);
 	}
 }
@@ -1323,7 +1323,7 @@ technique P010_HLG_Y
 {
 	pass
 	{
-		vertex_shader = VSPos(id);
+						vertex_shader = VSPos(id);
 		pixel_shader  = PS_P010_HLG_Y_709_2020(frag_in);
 	}
 }
@@ -1332,7 +1332,7 @@ technique P010_SRGB_Y
 {
 	pass
 	{
-		vertex_shader = VSPos(id);
+						vertex_shader = VSPos(id);
 		pixel_shader  = PS_P010_SRGB_Y(frag_in);
 	}
 }
@@ -1341,7 +1341,7 @@ technique P010_PQ_UV
 {
 	pass
 	{
-		vertex_shader = VSTexPos_TopLeft(id);
+						vertex_shader = VSTexPos_TopLeft(id);
 		pixel_shader  = PS_P010_PQ_UV_709_2020_WideWide(frag_in);
 	}
 }
@@ -1350,7 +1350,7 @@ technique P010_HLG_UV
 {
 	pass
 	{
-		vertex_shader = VSTexPos_TopLeft(id);
+						vertex_shader = VSTexPos_TopLeft(id);
 		pixel_shader  = PS_P010_HLG_UV_709_2020_WideWide(frag_in);
 	}
 }
@@ -1359,7 +1359,7 @@ technique P010_SRGB_UV
 {
 	pass
 	{
-		vertex_shader = VSTexPos_Left(id);
+						vertex_shader = VSTexPos_Left(id);
 		pixel_shader  = PS_P010_SRGB_UV_Wide(frag_in);
 	}
 }
@@ -1368,7 +1368,7 @@ technique P216_PQ_Y
 {
 	pass
 	{
-		vertex_shader = VSPos(id);
+						vertex_shader = VSPos(id);
 		pixel_shader  = PS_P216_PQ_Y_709_2020(frag_in);
 	}
 }
@@ -1377,7 +1377,7 @@ technique P216_HLG_Y
 {
 	pass
 	{
-		vertex_shader = VSPos(id);
+						vertex_shader = VSPos(id);
 		pixel_shader  = PS_P216_HLG_Y_709_2020(frag_in);
 	}
 }
@@ -1386,7 +1386,7 @@ technique P216_SRGB_Y
 {
 	pass
 	{
-		vertex_shader = VSPos(id);
+						vertex_shader = VSPos(id);
 		pixel_shader  = PS_P216_SRGB_Y(frag_in);
 	}
 }
@@ -1395,7 +1395,7 @@ technique P216_PQ_UV
 {
 	pass
 	{
-		vertex_shader = VSTexPos_Left(id);
+						vertex_shader = VSTexPos_Left(id);
 		pixel_shader  = PS_P216_PQ_UV_709_2020_Wide(frag_in);
 	}
 }
@@ -1404,7 +1404,7 @@ technique P216_HLG_UV
 {
 	pass
 	{
-		vertex_shader = VSTexPos_Left(id);
+						vertex_shader = VSTexPos_Left(id);
 		pixel_shader  = PS_P216_HLG_UV_709_2020_Wide(frag_in);
 	}
 }
@@ -1413,7 +1413,7 @@ technique P216_SRGB_UV
 {
 	pass
 	{
-		vertex_shader = VSTexPos_Left(id);
+						vertex_shader = VSTexPos_Left(id);
 		pixel_shader  = PS_P216_SRGB_UV_Wide(frag_in);
 	}
 }
@@ -1422,7 +1422,7 @@ technique P416_PQ_Y
 {
 	pass
 	{
-		vertex_shader = VSPos(id);
+						vertex_shader = VSPos(id);
 		pixel_shader  = PS_P416_PQ_Y_709_2020(frag_in);
 	}
 }
@@ -1431,7 +1431,7 @@ technique P416_HLG_Y
 {
 	pass
 	{
-		vertex_shader = VSPos(id);
+						vertex_shader = VSPos(id);
 		pixel_shader  = PS_P416_HLG_Y_709_2020(frag_in);
 	}
 }
@@ -1440,7 +1440,7 @@ technique P416_SRGB_Y
 {
 	pass
 	{
-		vertex_shader = VSPos(id);
+						vertex_shader = VSPos(id);
 		pixel_shader  = PS_P416_SRGB_Y(frag_in);
 	}
 }
@@ -1449,7 +1449,7 @@ technique P416_PQ_UV
 {
 	pass
 	{
-		vertex_shader = VSPos(id);
+						vertex_shader = VSPos(id);
 		pixel_shader  = PS_P416_PQ_UV_709_2020(frag_in);
 	}
 }
@@ -1458,7 +1458,7 @@ technique P416_HLG_UV
 {
 	pass
 	{
-		vertex_shader = VSPos(id);
+						vertex_shader = VSPos(id);
 		pixel_shader  = PS_P416_HLG_UV_709_2020(frag_in);
 	}
 }
@@ -1467,7 +1467,7 @@ technique P416_SRGB_UV
 {
 	pass
 	{
-		vertex_shader = VSPos(id);
+						vertex_shader = VSPos(id);
 		pixel_shader  = PS_P416_SRGB_UV(frag_in);
 	}
 }
@@ -1476,7 +1476,7 @@ technique UYVY_Reverse
 {
 	pass
 	{
-		vertex_shader = VSPacked422Left_Reverse(id);
+						vertex_shader = VSPacked422Left_Reverse(id);
 		pixel_shader  = PSUYVY_Reverse(frag_in);
 	}
 }
@@ -1485,7 +1485,7 @@ technique YUY2_Reverse
 {
 	pass
 	{
-		vertex_shader = VSPacked422Left_Reverse(id);
+						vertex_shader = VSPacked422Left_Reverse(id);
 		pixel_shader  = PSYUY2_Reverse(frag_in);
 	}
 }
@@ -1494,7 +1494,7 @@ technique YUY2_PQ_Reverse
 {
 	pass
 	{
-		vertex_shader = VSPacked422Left_Reverse(id);
+						vertex_shader = VSPacked422Left_Reverse(id);
 		pixel_shader  = PSYUY2_PQ_Reverse(frag_in);
 	}
 }
@@ -1503,7 +1503,7 @@ technique YUY2_HLG_Reverse
 {
 	pass
 	{
-		vertex_shader = VSPacked422Left_Reverse(id);
+						vertex_shader = VSPacked422Left_Reverse(id);
 		pixel_shader  = PSYUY2_HLG_Reverse(frag_in);
 	}
 }
@@ -1512,7 +1512,7 @@ technique YVYU_Reverse
 {
 	pass
 	{
-		vertex_shader = VSPacked422Left_Reverse(id);
+						vertex_shader = VSPacked422Left_Reverse(id);
 		pixel_shader  = PSYVYU_Reverse(frag_in);
 	}
 }
@@ -1521,7 +1521,7 @@ technique I420_Reverse
 {
 	pass
 	{
-		vertex_shader = VS420Left_Reverse(id);
+						vertex_shader = VS420Left_Reverse(id);
 		pixel_shader  = PSPlanar420_Reverse(frag_in);
 	}
 }
@@ -1530,7 +1530,7 @@ technique I420_PQ_Reverse
 {
 	pass
 	{
-		vertex_shader = VS420TopLeft_Reverse(id);
+						vertex_shader = VS420TopLeft_Reverse(id);
 		pixel_shader  = PSPlanar420_PQ_Reverse(frag_in);
 	}
 }
@@ -1539,7 +1539,7 @@ technique I420_HLG_Reverse
 {
 	pass
 	{
-		vertex_shader = VS420TopLeft_Reverse(id);
+						vertex_shader = VS420TopLeft_Reverse(id);
 		pixel_shader  = PSPlanar420_HLG_Reverse(frag_in);
 	}
 }
@@ -1548,7 +1548,7 @@ technique I40A_Reverse
 {
 	pass
 	{
-		vertex_shader = VS420Left_Reverse(id);
+						vertex_shader = VS420Left_Reverse(id);
 		pixel_shader  = PSPlanar420A_Reverse(frag_in);
 	}
 }
@@ -1557,7 +1557,7 @@ technique I422_Reverse
 {
 	pass
 	{
-		vertex_shader = VS422Left_Reverse(id);
+						vertex_shader = VS422Left_Reverse(id);
 		pixel_shader  = PSPlanar422_Reverse(frag_in);
 	}
 }
@@ -1566,7 +1566,7 @@ technique I210_Reverse
 {
 	pass
 	{
-		vertex_shader = VS422Left_Reverse(id);
+						vertex_shader = VS422Left_Reverse(id);
 		pixel_shader  = PSPlanar422_10LE_Reverse(frag_in);
 	}
 }
@@ -1575,7 +1575,7 @@ technique I210_PQ_Reverse
 {
 	pass
 	{
-		vertex_shader = VS422Left_Reverse(id);
+						vertex_shader = VS422Left_Reverse(id);
 		pixel_shader  = PSPlanar422_10LE_PQ_Reverse(frag_in);
 	}
 }
@@ -1584,7 +1584,7 @@ technique I210_HLG_Reverse
 {
 	pass
 	{
-		vertex_shader = VS422Left_Reverse(id);
+						vertex_shader = VS422Left_Reverse(id);
 		pixel_shader  = PSPlanar422_10LE_HLG_Reverse(frag_in);
 	}
 }
@@ -1593,7 +1593,7 @@ technique I42A_Reverse
 {
 	pass
 	{
-		vertex_shader = VS422Left_Reverse(id);
+						vertex_shader = VS422Left_Reverse(id);
 		pixel_shader  = PSPlanar422A_Reverse(frag_in);
 	}
 }
@@ -1602,7 +1602,7 @@ technique I444_Reverse
 {
 	pass
 	{
-		vertex_shader = VSPos(id);
+						vertex_shader = VSPos(id);
 		pixel_shader  = PSPlanar444_Reverse(frag_in);
 	}
 }
@@ -1611,7 +1611,7 @@ technique I412_Reverse
 {
 	pass
 	{
-		vertex_shader = VSPos(id);
+						vertex_shader = VSPos(id);
 		pixel_shader  = PSPlanar444_12LE_Reverse(frag_in);
 	}
 }
@@ -1620,7 +1620,7 @@ technique I412_PQ_Reverse
 {
 	pass
 	{
-		vertex_shader = VSPos(id);
+						vertex_shader = VSPos(id);
 		pixel_shader  = PSPlanar444_12LE_PQ_Reverse(frag_in);
 	}
 }
@@ -1629,7 +1629,7 @@ technique I412_HLG_Reverse
 {
 	pass
 	{
-		vertex_shader = VSPos(id);
+						vertex_shader = VSPos(id);
 		pixel_shader  = PSPlanar444_12LE_HLG_Reverse(frag_in);
 	}
 }
@@ -1638,7 +1638,7 @@ technique YUVA_Reverse
 {
 	pass
 	{
-		vertex_shader = VSPos(id);
+						vertex_shader = VSPos(id);
 		pixel_shader  = PSPlanar444A_Reverse(frag_in);
 	}
 }
@@ -1647,7 +1647,7 @@ technique YA2L_Reverse
 {
 	pass
 	{
-		vertex_shader = VSPos(id);
+						vertex_shader = VSPos(id);
 		pixel_shader  = PSPlanar444A_12LE_Reverse(frag_in);
 	}
 }
@@ -1656,7 +1656,7 @@ technique AYUV_Reverse
 {
 	pass
 	{
-		vertex_shader = VSPos(id);
+						vertex_shader = VSPos(id);
 		pixel_shader  = PSAYUV_Reverse(frag_in);
 	}
 }
@@ -1665,7 +1665,7 @@ technique NV12_Reverse
 {
 	pass
 	{
-		vertex_shader = VS420Left_Reverse(id);
+						vertex_shader = VS420Left_Reverse(id);
 		pixel_shader  = PSNV12_Reverse(frag_in);
 	}
 }
@@ -1674,7 +1674,7 @@ technique NV12_PQ_Reverse
 {
 	pass
 	{
-		vertex_shader = VS420TopLeft_Reverse(id);
+						vertex_shader = VS420TopLeft_Reverse(id);
 		pixel_shader  = PSNV12_PQ_Reverse(frag_in);
 	}
 }
@@ -1683,7 +1683,7 @@ technique NV12_HLG_Reverse
 {
 	pass
 	{
-		vertex_shader = VS420TopLeft_Reverse(id);
+						vertex_shader = VS420TopLeft_Reverse(id);
 		pixel_shader  = PSNV12_HLG_Reverse(frag_in);
 	}
 }
@@ -1692,7 +1692,7 @@ technique I010_SRGB_Reverse
 {
 	pass
 	{
-		vertex_shader = VS420Left_Reverse(id);
+						vertex_shader = VS420Left_Reverse(id);
 		pixel_shader  = PSI010_SRGB_Reverse(frag_in);
 	}
 }
@@ -1701,7 +1701,7 @@ technique I010_PQ_2020_709_Reverse
 {
 	pass
 	{
-		vertex_shader = VS420TopLeft_Reverse(id);
+						vertex_shader = VS420TopLeft_Reverse(id);
 		pixel_shader  = PSI010_PQ_2020_709_Reverse(frag_in);
 	}
 }
@@ -1710,7 +1710,7 @@ technique I010_HLG_2020_709_Reverse
 {
 	pass
 	{
-		vertex_shader = VS420TopLeft_Reverse(id);
+						vertex_shader = VS420TopLeft_Reverse(id);
 		pixel_shader  = PSI010_HLG_2020_709_Reverse(frag_in);
 	}
 }
@@ -1719,7 +1719,7 @@ technique P010_SRGB_Reverse
 {
 	pass
 	{
-		vertex_shader = VS420Left_Reverse(id);
+						vertex_shader = VS420Left_Reverse(id);
 		pixel_shader  = PSP010_SRGB_Reverse(frag_in);
 	}
 }
@@ -1728,7 +1728,7 @@ technique P010_PQ_2020_709_Reverse
 {
 	pass
 	{
-		vertex_shader = VS420TopLeft_Reverse(id);
+						vertex_shader = VS420TopLeft_Reverse(id);
 		pixel_shader  = PSP010_PQ_2020_709_Reverse(frag_in);
 	}
 }
@@ -1737,7 +1737,7 @@ technique P010_HLG_2020_709_Reverse
 {
 	pass
 	{
-		vertex_shader = VS420TopLeft_Reverse(id);
+						vertex_shader = VS420TopLeft_Reverse(id);
 		pixel_shader  = PSP010_HLG_2020_709_Reverse(frag_in);
 	}
 }
@@ -1746,7 +1746,7 @@ technique P416_SRGB_Reverse
 {
 	pass
 	{
-		vertex_shader = VSPos(id);
+						vertex_shader = VSPos(id);
 		pixel_shader  = PSP416_SRGB_Reverse(frag_in);
 	}
 }
@@ -1755,7 +1755,7 @@ technique P416_PQ_2020_709_Reverse
 {
 	pass
 	{
-		vertex_shader = VSPos(id);
+						vertex_shader = VSPos(id);
 		pixel_shader  = PSP416_PQ_2020_709_Reverse(frag_in);
 	}
 }
@@ -1764,7 +1764,7 @@ technique P416_HLG_2020_709_Reverse
 {
 	pass
 	{
-		vertex_shader = VSPos(id);
+						vertex_shader = VSPos(id);
 		pixel_shader  = PSP416_HLG_2020_709_Reverse(frag_in);
 	}
 }
@@ -1773,7 +1773,7 @@ technique V210_SRGB_Reverse
 {
 	pass
 	{
-		vertex_shader = VSPos(id);
+						vertex_shader = VSPos(id);
 		pixel_shader  = PSV210_SRGB_Reverse(frag_in);
 	}
 }
@@ -1782,7 +1782,7 @@ technique V210_PQ_2020_709_Reverse
 {
 	pass
 	{
-		vertex_shader = VSPos(id);
+						vertex_shader = VSPos(id);
 		pixel_shader  = PSV210_PQ_2020_709_Reverse(frag_in);
 	}
 }
@@ -1791,7 +1791,7 @@ technique V210_HLG_2020_709_Reverse
 {
 	pass
 	{
-		vertex_shader = VSPos(id);
+						vertex_shader = VSPos(id);
 		pixel_shader  = PSV210_HLG_2020_709_Reverse(frag_in);
 	}
 }
@@ -1800,7 +1800,7 @@ technique Y800_Limited
 {
 	pass
 	{
-		vertex_shader = VSPos(id);
+						vertex_shader = VSPos(id);
 		pixel_shader  = PSY800_Limited(frag_in);
 	}
 }
@@ -1809,7 +1809,7 @@ technique Y800_Full
 {
 	pass
 	{
-		vertex_shader = VSPos(id);
+						vertex_shader = VSPos(id);
 		pixel_shader  = PSY800_Full(frag_in);
 	}
 }
@@ -1818,7 +1818,7 @@ technique RGB_Limited
 {
 	pass
 	{
-		vertex_shader = VSPos(id);
+						vertex_shader = VSPos(id);
 		pixel_shader  = PSRGB_Limited(frag_in);
 	}
 }
@@ -1827,7 +1827,7 @@ technique BGR3_Limited
 {
 	pass
 	{
-		vertex_shader = VSPos(id);
+						vertex_shader = VSPos(id);
 		pixel_shader  = PSBGR3_Limited(frag_in);
 	}
 }
@@ -1836,7 +1836,7 @@ technique BGR3_Full
 {
 	pass
 	{
-		vertex_shader = VSPos(id);
+						vertex_shader = VSPos(id);
 		pixel_shader  = PSBGR3_Full(frag_in);
 	}
 }
@@ -1845,7 +1845,7 @@ technique R10L_SRGB_Full_Reverse
 {
 	pass
 	{
-		vertex_shader = VSPos(id);
+						vertex_shader = VSPos(id);
 		pixel_shader  = PSR10L_SRGB_Full_Reverse(frag_in);
 	}
 }
@@ -1854,7 +1854,7 @@ technique R10L_PQ_2020_709_Full_Reverse
 {
 	pass
 	{
-		vertex_shader = VSPos(id);
+						vertex_shader = VSPos(id);
 		pixel_shader  = PSR10L_PQ_2020_709_Full_Reverse(frag_in);
 	}
 }
@@ -1863,7 +1863,7 @@ technique R10L_HLG_2020_709_Full_Reverse
 {
 	pass
 	{
-		vertex_shader = VSPos(id);
+						vertex_shader = VSPos(id);
 		pixel_shader  = PSR10L_HLG_2020_709_Full_Reverse(frag_in);
 	}
 }
@@ -1872,7 +1872,7 @@ technique R10L_SRGB_Limited_Reverse
 {
 	pass
 	{
-		vertex_shader = VSPos(id);
+						vertex_shader = VSPos(id);
 		pixel_shader  = PSR10L_SRGB_Limited_Reverse(frag_in);
 	}
 }
@@ -1881,7 +1881,7 @@ technique R10L_PQ_2020_709_Limited_Reverse
 {
 	pass
 	{
-		vertex_shader = VSPos(id);
+						vertex_shader = VSPos(id);
 		pixel_shader  = PSR10L_PQ_2020_709_Limited_Reverse(frag_in);
 	}
 }
@@ -1890,7 +1890,7 @@ technique R10L_HLG_2020_709_Limited_Reverse
 {
 	pass
 	{
-		vertex_shader = VSPos(id);
+						vertex_shader = VSPos(id);
 		pixel_shader  = PSR10L_HLG_2020_709_Limited_Reverse(frag_in);
 	}
 }
@@ -1913,7 +1913,7 @@ technique BGRA_8Bit
 {
 	pass
 	{
-		vertex_shader = VSPos(id);
+						vertex_shader = VSPos(id);
 		pixel_shader  = PS_BGRA(frag_in);
 	}
 }
@@ -1922,7 +1922,710 @@ technique RGBA_8Bit
 {
 	pass
 	{
-		vertex_shader = VSPos(id);
+						vertex_shader = VSPos(id);
 		pixel_shader  = PS_RGBA(frag_in);
+	}
+}
+
+float PS_P016_PQ_Y_709_2020(FragPos frag_in) : TARGET
+{
+	float3 rgb = rec709_to_rec2020(encodetron_to_linear(image.Load(int3(frag_in.pos.xy, 0)).rgb) * sdr_white_nits_over_maximum);
+	rgb = (sdr_white_nits_over_maximum >= 0.99) ? srgb_linear_to_nonlinear(rgb) : linear_to_st2084(max(rgb, float3(0.0, 0.0, 0.0)));
+	return dot(color_vec0.xyz, rgb) + color_vec0.w;
+}
+float PS_P016_HLG_Y_709_2020(FragPos frag_in) : TARGET
+{
+	float3 rgb = linear_to_hlg(rec709_to_rec2020(encodetron_to_linear(image.Load(int3(frag_in.pos.xy, 0)).rgb) * sdr_white_nits_over_maximum), hdr_lw);
+	return dot(color_vec0.xyz, rgb) + color_vec0.w;
+}
+float PS_P016_SRGB_Y(FragPos frag_in) : TARGET
+{
+	float3 rgb = encodetron_to_srgb(image.Load(int3(frag_in.pos.xy, 0)).rgb);
+	return dot(color_vec0.xyz, rgb) + color_vec0.w;
+}
+float2 PS_P016_PQ_UV_709_2020_WideWide(FragTexWideWide frag_in) : TARGET
+{
+	float3 rgb = (encodetron_to_linear(image.Sample(def_sampler, frag_in.uuvv.xz).rgb) + encodetron_to_linear(image.Sample(def_sampler, frag_in.uuvv.yz).rgb) + encodetron_to_linear(image.Sample(def_sampler, frag_in.uuvv.xw).rgb) + encodetron_to_linear(image.Sample(def_sampler, frag_in.uuvv.yw).rgb)) * (0.25 * sdr_white_nits_over_maximum);
+	rgb = rec709_to_rec2020(rgb);
+	rgb = (sdr_white_nits_over_maximum >= 0.99) ? srgb_linear_to_nonlinear(rgb) : linear_to_st2084(max(rgb, float3(0.0, 0.0, 0.0)));
+	return float2(dot(color_vec1.xyz, rgb) + color_vec1.w, dot(color_vec2.xyz, rgb) + color_vec2.w);
+}
+float2 PS_P016_HLG_UV_709_2020_WideWide(FragTexWideWide frag_in) : TARGET
+{
+	float3 rgb = (encodetron_to_linear(image.Sample(def_sampler, frag_in.uuvv.xz).rgb) + encodetron_to_linear(image.Sample(def_sampler, frag_in.uuvv.yz).rgb) + encodetron_to_linear(image.Sample(def_sampler, frag_in.uuvv.xw).rgb) + encodetron_to_linear(image.Sample(def_sampler, frag_in.uuvv.yw).rgb)) * (0.25 * sdr_white_nits_over_maximum);
+	rgb = linear_to_hlg(rec709_to_rec2020(rgb), hdr_lw);
+	return float2(dot(color_vec1.xyz, rgb) + color_vec1.w, dot(color_vec2.xyz, rgb) + color_vec2.w);
+}
+float2 PS_P016_SRGB_UV_WideWide(FragTexWideWide frag_in) : TARGET
+{
+	float3 rgb = encodetron_to_srgb((image.Sample(def_sampler, frag_in.uuvv.xz).rgb + image.Sample(def_sampler, frag_in.uuvv.yz).rgb + image.Sample(def_sampler, frag_in.uuvv.xw).rgb + image.Sample(def_sampler, frag_in.uuvv.yw).rgb) * 0.25);
+	return float2(dot(color_vec1.xyz, rgb) + color_vec1.w, dot(color_vec2.xyz, rgb) + color_vec2.w);
+}
+technique P016_PQ_Y
+{
+	pass
+	{
+						vertex_shader = VSPos(id);
+		pixel_shader  = PS_P016_PQ_Y_709_2020(frag_in);
+	}
+}
+
+technique P016_PQ_UV
+{
+	pass
+	{
+						vertex_shader = VSTexPos_TopLeft(id);
+		pixel_shader  = PS_P016_PQ_UV_709_2020_WideWide(frag_in);
+	}
+}
+
+technique P016_HLG_Y
+{
+	pass
+	{
+						vertex_shader = VSPos(id);
+		pixel_shader  = PS_P016_HLG_Y_709_2020(frag_in);
+	}
+}
+
+technique P016_HLG_UV
+{
+	pass
+	{
+						vertex_shader = VSTexPos_TopLeft(id);
+		pixel_shader  = PS_P016_HLG_UV_709_2020_WideWide(frag_in);
+	}
+}
+
+technique P016_SRGB_Y
+{
+	pass
+	{
+						vertex_shader = VSPos(id);
+		pixel_shader  = PS_P016_SRGB_Y(frag_in);
+	}
+}
+
+technique P016_SRGB_UV
+{
+	pass
+	{
+						vertex_shader = VSTexPos_TopLeft(id);
+		pixel_shader  = PS_P016_SRGB_UV_WideWide(frag_in);
+	}
+}
+
+float2 PS_P210_PQ_UV_709_2020_Wide(FragTexWide frag_in) : TARGET
+{
+	float3 rgb = (encodetron_to_linear(image.Sample(def_sampler, frag_in.uuv.xz).rgb) + encodetron_to_linear(image.Sample(def_sampler, frag_in.uuv.yz).rgb)) * (0.5 * sdr_white_nits_over_maximum);
+	rgb = rec709_to_rec2020(rgb);
+	rgb = (sdr_white_nits_over_maximum >= 0.99) ? srgb_linear_to_nonlinear(rgb) : linear_to_st2084(max(rgb, float3(0.0, 0.0, 0.0)));
+	float2 uv = float2(dot(color_vec1.xyz, rgb) + color_vec1.w, dot(color_vec2.xyz, rgb) + color_vec2.w);
+	return floor(saturate(uv) * 1023. + 0.5) * (64. / 65535.);
+}
+
+float2 PS_P210_HLG_UV_709_2020_Wide(FragTexWide frag_in) : TARGET
+{
+	float3 rgb = (encodetron_to_linear(image.Sample(def_sampler, frag_in.uuv.xz).rgb) + encodetron_to_linear(image.Sample(def_sampler, frag_in.uuv.yz).rgb)) * (0.5 * sdr_white_nits_over_maximum);
+	rgb = linear_to_hlg(rec709_to_rec2020(rgb), hdr_lw);
+	float2 uv = float2(dot(color_vec1.xyz, rgb) + color_vec1.w, dot(color_vec2.xyz, rgb) + color_vec2.w);
+	return floor(saturate(uv) * 1023. + 0.5) * (64. / 65535.);
+}
+
+float2 PS_P210_SRGB_UV_Wide(FragTexWide frag_in) : TARGET
+{
+	float3 rgb = encodetron_to_srgb((image.Sample(def_sampler, frag_in.uuv.xz).rgb + image.Sample(def_sampler, frag_in.uuv.yz).rgb) * 0.5);
+	float2 uv = float2(dot(color_vec1.xyz, rgb) + color_vec1.w, dot(color_vec2.xyz, rgb) + color_vec2.w);
+	return floor(saturate(uv) * 1023. + 0.5) * (64. / 65535.);
+}
+
+float2 PS_P410_PQ_UV_709_2020(FragPos frag_in) : TARGET
+{
+	float3 rgb = encodetron_to_linear(image.Load(int3(frag_in.pos.xy, 0)).rgb) * sdr_white_nits_over_maximum;
+	rgb = rec709_to_rec2020(rgb);
+	rgb = (sdr_white_nits_over_maximum >= 0.99) ? srgb_linear_to_nonlinear(rgb) : linear_to_st2084(max(rgb, float3(0.0, 0.0, 0.0)));
+	float2 uv = float2(dot(color_vec1.xyz, rgb) + color_vec1.w, dot(color_vec2.xyz, rgb) + color_vec2.w);
+	return floor(saturate(uv) * 1023. + 0.5) * (64. / 65535.);
+}
+
+float2 PS_P410_HLG_UV_709_2020(FragPos frag_in) : TARGET
+{
+	float3 rgb = encodetron_to_linear(image.Load(int3(frag_in.pos.xy, 0)).rgb) * sdr_white_nits_over_maximum;
+	rgb = linear_to_hlg(rec709_to_rec2020(rgb), hdr_lw);
+	float2 uv = float2(dot(color_vec1.xyz, rgb) + color_vec1.w, dot(color_vec2.xyz, rgb) + color_vec2.w);
+	return floor(saturate(uv) * 1023. + 0.5) * (64. / 65535.);
+}
+
+float2 PS_P410_SRGB_UV(FragPos frag_in) : TARGET
+{
+	float3 rgb = encodetron_to_srgb(image.Load(int3(frag_in.pos.xy, 0)).rgb);
+	float2 uv = float2(dot(color_vec1.xyz, rgb) + color_vec1.w, dot(color_vec2.xyz, rgb) + color_vec2.w);
+	return floor(saturate(uv) * 1023. + 0.5) * (64. / 65535.);
+}
+
+technique P210_PQ_Y {
+	pass
+	{ 				vertex_shader = VSPos(id);
+		pixel_shader = PS_P010_PQ_Y_709_2020(frag_in);
+	}
+}
+technique P210_PQ_UV {
+	pass
+	{ 				vertex_shader = VSTexPos_TopLeft(id);
+		pixel_shader = PS_P210_PQ_UV_709_2020_Wide(frag_in);
+	}
+}
+technique P210_HLG_Y {
+	pass
+	{ 				vertex_shader = VSPos(id);
+		pixel_shader = PS_P010_HLG_Y_709_2020(frag_in);
+	}
+}
+technique P210_HLG_UV {
+	pass
+	{ 				vertex_shader = VSTexPos_TopLeft(id);
+		pixel_shader = PS_P210_HLG_UV_709_2020_Wide(frag_in);
+	}
+}
+technique P210_SRGB_Y {
+	pass
+	{ 				vertex_shader = VSPos(id);
+		pixel_shader = PS_P010_SRGB_Y(frag_in);
+	}
+}
+technique P210_SRGB_UV {
+	pass
+	{ 				vertex_shader = VSTexPos_TopLeft(id);
+		pixel_shader = PS_P210_SRGB_UV_Wide(frag_in);
+	}
+}
+technique P410_PQ_Y {
+	pass
+	{ 				vertex_shader = VSPos(id);
+		pixel_shader = PS_P010_PQ_Y_709_2020(frag_in);
+	}
+}
+technique P410_PQ_UV {
+	pass
+	{ 				vertex_shader = VSPos(id);
+		pixel_shader = PS_P410_PQ_UV_709_2020(frag_in);
+	}
+}
+technique P410_HLG_Y {
+	pass
+	{ 				vertex_shader = VSPos(id);
+		pixel_shader = PS_P010_HLG_Y_709_2020(frag_in);
+	}
+}
+technique P410_HLG_UV {
+	pass
+	{ 				vertex_shader = VSPos(id);
+		pixel_shader = PS_P410_HLG_UV_709_2020(frag_in);
+	}
+}
+technique P410_SRGB_Y {
+	pass
+	{ 				vertex_shader = VSPos(id);
+		pixel_shader = PS_P010_SRGB_Y(frag_in);
+	}
+}
+technique P410_SRGB_UV {
+	pass
+	{ 				vertex_shader = VSPos(id);
+		pixel_shader = PS_P410_SRGB_UV(frag_in);
+	}
+}
+
+float PS_I210_PQ_U_709_2020_Wide(FragTexWide frag_in) : TARGET
+{
+	float3 rgb = (encodetron_to_linear(image.Sample(def_sampler, frag_in.uuv.xz).rgb) + encodetron_to_linear(image.Sample(def_sampler, frag_in.uuv.yz).rgb)) * (0.5 * sdr_white_nits_over_maximum);
+	rgb = rec709_to_rec2020(rgb);
+	rgb = (sdr_white_nits_over_maximum >= 0.99) ? srgb_linear_to_nonlinear(rgb) : linear_to_st2084(max(rgb, float3(0.0, 0.0, 0.0)));
+	return (dot(color_vec1.xyz, rgb) + color_vec1.w) * (1023. / 65535.);
+}
+float PS_I210_HLG_U_709_2020_Wide(FragTexWide frag_in) : TARGET
+{
+	float3 rgb = (encodetron_to_linear(image.Sample(def_sampler, frag_in.uuv.xz).rgb) + encodetron_to_linear(image.Sample(def_sampler, frag_in.uuv.yz).rgb)) * (0.5 * sdr_white_nits_over_maximum);
+	rgb = linear_to_hlg(rec709_to_rec2020(rgb), hdr_lw);
+	return (dot(color_vec1.xyz, rgb) + color_vec1.w) * (1023. / 65535.);
+}
+float PS_I210_PQ_V_709_2020_Wide(FragTexWide frag_in) : TARGET
+{
+	float3 rgb = (encodetron_to_linear(image.Sample(def_sampler, frag_in.uuv.xz).rgb) + encodetron_to_linear(image.Sample(def_sampler, frag_in.uuv.yz).rgb)) * (0.5 * sdr_white_nits_over_maximum);
+	rgb = rec709_to_rec2020(rgb);
+	rgb = (sdr_white_nits_over_maximum >= 0.99) ? srgb_linear_to_nonlinear(rgb) : linear_to_st2084(max(rgb, float3(0.0, 0.0, 0.0)));
+	return (dot(color_vec2.xyz, rgb) + color_vec2.w) * (1023. / 65535.);
+}
+float PS_I210_HLG_V_709_2020_Wide(FragTexWide frag_in) : TARGET
+{
+	float3 rgb = (encodetron_to_linear(image.Sample(def_sampler, frag_in.uuv.xz).rgb) + encodetron_to_linear(image.Sample(def_sampler, frag_in.uuv.yz).rgb)) * (0.5 * sdr_white_nits_over_maximum);
+	rgb = linear_to_hlg(rec709_to_rec2020(rgb), hdr_lw);
+	return (dot(color_vec2.xyz, rgb) + color_vec2.w) * (1023. / 65535.);
+}
+float PS_I412_PQ_Y_709_2020(FragPos frag_in) : TARGET
+{
+	float3 rgb = rec709_to_rec2020(encodetron_to_linear(image.Load(int3(frag_in.pos.xy, 0)).rgb) * sdr_white_nits_over_maximum);
+	rgb = (sdr_white_nits_over_maximum >= 0.99) ? srgb_linear_to_nonlinear(rgb) : linear_to_st2084(max(rgb, float3(0.0, 0.0, 0.0)));
+	return (dot(color_vec0.xyz, rgb) + color_vec0.w) * (4095. / 65535.);
+}
+float PS_I412_HLG_Y_709_2020(FragPos frag_in) : TARGET
+{
+	float3 rgb = linear_to_hlg(rec709_to_rec2020(encodetron_to_linear(image.Load(int3(frag_in.pos.xy, 0)).rgb) * sdr_white_nits_over_maximum), hdr_lw);
+	return (dot(color_vec0.xyz, rgb) + color_vec0.w) * (4095. / 65535.);
+}
+float PS_I412_SRGB_Y(FragPos frag_in) : TARGET
+{
+	float3 rgb = encodetron_to_srgb(image.Load(int3(frag_in.pos.xy, 0)).rgb);
+	return (dot(color_vec0.xyz, rgb) + color_vec0.w) * (4095. / 65535.);
+}
+float PS_I412_PQ_U_709_2020(FragPos frag_in) : TARGET
+{
+	float3 rgb = rec709_to_rec2020(encodetron_to_linear(image.Load(int3(frag_in.pos.xy, 0)).rgb) * sdr_white_nits_over_maximum);
+	rgb = (sdr_white_nits_over_maximum >= 0.99) ? srgb_linear_to_nonlinear(rgb) : linear_to_st2084(max(rgb, float3(0.0, 0.0, 0.0)));
+	return (dot(color_vec1.xyz, rgb) + color_vec1.w) * (4095. / 65535.);
+}
+float PS_I412_HLG_U_709_2020(FragPos frag_in) : TARGET
+{
+	float3 rgb = linear_to_hlg(rec709_to_rec2020(encodetron_to_linear(image.Load(int3(frag_in.pos.xy, 0)).rgb) * sdr_white_nits_over_maximum), hdr_lw);
+	return (dot(color_vec1.xyz, rgb) + color_vec1.w) * (4095. / 65535.);
+}
+float PS_I412_SRGB_U(FragPos frag_in) : TARGET
+{
+	float3 rgb = encodetron_to_srgb(image.Load(int3(frag_in.pos.xy, 0)).rgb);
+	return (dot(color_vec1.xyz, rgb) + color_vec1.w) * (4095. / 65535.);
+}
+float PS_I412_PQ_V_709_2020(FragPos frag_in) : TARGET
+{
+	float3 rgb = rec709_to_rec2020(encodetron_to_linear(image.Load(int3(frag_in.pos.xy, 0)).rgb) * sdr_white_nits_over_maximum);
+	rgb = (sdr_white_nits_over_maximum >= 0.99) ? srgb_linear_to_nonlinear(rgb) : linear_to_st2084(max(rgb, float3(0.0, 0.0, 0.0)));
+	return (dot(color_vec2.xyz, rgb) + color_vec2.w) * (4095. / 65535.);
+}
+float PS_I412_HLG_V_709_2020(FragPos frag_in) : TARGET
+{
+	float3 rgb = linear_to_hlg(rec709_to_rec2020(encodetron_to_linear(image.Load(int3(frag_in.pos.xy, 0)).rgb) * sdr_white_nits_over_maximum), hdr_lw);
+	return (dot(color_vec2.xyz, rgb) + color_vec2.w) * (4095. / 65535.);
+}
+float PS_I412_SRGB_V(FragPos frag_in) : TARGET
+{
+	float3 rgb = encodetron_to_srgb(image.Load(int3(frag_in.pos.xy, 0)).rgb);
+	return (dot(color_vec2.xyz, rgb) + color_vec2.w) * (4095. / 65535.);
+}
+technique I210_PQ_U {
+	pass
+	{ 		vertex_shader = VSTexPos_TopLeft(id);
+		pixel_shader = PS_I210_PQ_U_709_2020_Wide(frag_in);
+	}
+}
+technique I210_PQ_V {
+	pass
+	{ 		vertex_shader = VSTexPos_TopLeft(id);
+		pixel_shader = PS_I210_PQ_V_709_2020_Wide(frag_in);
+	}
+}
+technique I210_HLG_U {
+	pass
+	{ 		vertex_shader = VSTexPos_TopLeft(id);
+		pixel_shader = PS_I210_HLG_U_709_2020_Wide(frag_in);
+	}
+}
+technique I210_HLG_V {
+	pass
+	{ 		vertex_shader = VSTexPos_TopLeft(id);
+		pixel_shader = PS_I210_HLG_V_709_2020_Wide(frag_in);
+	}
+}
+technique I210_SRGB_U {
+	pass
+	{ 		vertex_shader = VSTexPos_TopLeft(id);
+		pixel_shader = PS_I010_SRGB_U_Wide(frag_in);
+	}
+}
+technique I210_SRGB_V {
+	pass
+	{ 		vertex_shader = VSTexPos_TopLeft(id);
+		pixel_shader = PS_I010_SRGB_V_Wide(frag_in);
+	}
+}
+technique I412_PQ_Y {
+	pass
+	{ 		vertex_shader = VSPos(id);
+		pixel_shader = PS_I412_PQ_Y_709_2020(frag_in);
+	}
+}
+technique I412_PQ_U {
+	pass
+	{ 		vertex_shader = VSPos(id);
+		pixel_shader = PS_I412_PQ_U_709_2020(frag_in);
+	}
+}
+technique I412_PQ_V {
+	pass
+	{ 		vertex_shader = VSPos(id);
+		pixel_shader = PS_I412_PQ_V_709_2020(frag_in);
+	}
+}
+technique I412_HLG_Y {
+	pass
+	{ 		vertex_shader = VSPos(id);
+		pixel_shader = PS_I412_HLG_Y_709_2020(frag_in);
+	}
+}
+technique I412_HLG_U {
+	pass
+	{ 		vertex_shader = VSPos(id);
+		pixel_shader = PS_I412_HLG_U_709_2020(frag_in);
+	}
+}
+technique I412_HLG_V {
+	pass
+	{ 		vertex_shader = VSPos(id);
+		pixel_shader = PS_I412_HLG_V_709_2020(frag_in);
+	}
+}
+technique I412_SRGB_Y {
+	pass
+	{ 		vertex_shader = VSPos(id);
+		pixel_shader = PS_I412_SRGB_Y(frag_in);
+	}
+}
+technique I412_SRGB_U {
+	pass
+	{ 		vertex_shader = VSPos(id);
+		pixel_shader = PS_I412_SRGB_U(frag_in);
+	}
+}
+technique I412_SRGB_V {
+	pass
+	{ 		vertex_shader = VSPos(id);
+		pixel_shader = PS_I412_SRGB_V(frag_in);
+	}
+}
+
+float PS_I016_PQ_Y(FragPos frag_in) : TARGET
+{
+	float3 rgb = encodetron_to_linear(image.Load(int3(frag_in.pos.xy, 0)).rgb) * sdr_white_nits_over_maximum;
+	rgb = (sdr_white_nits_over_maximum >= 0.99) ? srgb_linear_to_nonlinear(rec709_to_rec2020(rgb)) : linear_to_st2084(max(rec709_to_rec2020(rgb), float3(0.0, 0.0, 0.0)));
+	return dot(color_vec0.xyz, rgb) + color_vec0.w;
+}
+
+float PS_I016_PQ_U(FragTexWideWide frag_in) : TARGET
+{
+	float3 rgb = (encodetron_to_linear(image.Sample(def_sampler, frag_in.uuvv.xz).rgb) + encodetron_to_linear(image.Sample(def_sampler, frag_in.uuvv.yz).rgb) + encodetron_to_linear(image.Sample(def_sampler, frag_in.uuvv.xw).rgb) + encodetron_to_linear(image.Sample(def_sampler, frag_in.uuvv.yw).rgb)) * (0.25 * sdr_white_nits_over_maximum);
+	rgb = (sdr_white_nits_over_maximum >= 0.99) ? srgb_linear_to_nonlinear(rec709_to_rec2020(rgb)) : linear_to_st2084(max(rec709_to_rec2020(rgb), float3(0.0, 0.0, 0.0)));
+	return dot(color_vec1.xyz, rgb) + color_vec1.w;
+}
+
+float PS_I016_PQ_V(FragTexWideWide frag_in) : TARGET
+{
+	float3 rgb = (encodetron_to_linear(image.Sample(def_sampler, frag_in.uuvv.xz).rgb) + encodetron_to_linear(image.Sample(def_sampler, frag_in.uuvv.yz).rgb) + encodetron_to_linear(image.Sample(def_sampler, frag_in.uuvv.xw).rgb) + encodetron_to_linear(image.Sample(def_sampler, frag_in.uuvv.yw).rgb)) * (0.25 * sdr_white_nits_over_maximum);
+	rgb = (sdr_white_nits_over_maximum >= 0.99) ? srgb_linear_to_nonlinear(rec709_to_rec2020(rgb)) : linear_to_st2084(max(rec709_to_rec2020(rgb), float3(0.0, 0.0, 0.0)));
+	return dot(color_vec2.xyz, rgb) + color_vec2.w;
+}
+
+float PS_I216_PQ_U(FragTexWide frag_in) : TARGET
+{
+	float3 rgb = (encodetron_to_linear(image.Sample(def_sampler, frag_in.uuv.xz).rgb) + encodetron_to_linear(image.Sample(def_sampler, frag_in.uuv.yz).rgb)) * (0.5 * sdr_white_nits_over_maximum);
+	rgb = (sdr_white_nits_over_maximum >= 0.99) ? srgb_linear_to_nonlinear(rec709_to_rec2020(rgb)) : linear_to_st2084(max(rec709_to_rec2020(rgb), float3(0.0, 0.0, 0.0)));
+	return dot(color_vec1.xyz, rgb) + color_vec1.w;
+}
+
+float PS_I216_PQ_V(FragTexWide frag_in) : TARGET
+{
+	float3 rgb = (encodetron_to_linear(image.Sample(def_sampler, frag_in.uuv.xz).rgb) + encodetron_to_linear(image.Sample(def_sampler, frag_in.uuv.yz).rgb)) * (0.5 * sdr_white_nits_over_maximum);
+	rgb = (sdr_white_nits_over_maximum >= 0.99) ? srgb_linear_to_nonlinear(rec709_to_rec2020(rgb)) : linear_to_st2084(max(rec709_to_rec2020(rgb), float3(0.0, 0.0, 0.0)));
+	return dot(color_vec2.xyz, rgb) + color_vec2.w;
+}
+
+float PS_I416_PQ_U(FragPos frag_in) : TARGET
+{
+	float3 rgb = encodetron_to_linear(image.Load(int3(frag_in.pos.xy, 0)).rgb) * sdr_white_nits_over_maximum;
+	rgb = (sdr_white_nits_over_maximum >= 0.99) ? srgb_linear_to_nonlinear(rec709_to_rec2020(rgb)) : linear_to_st2084(max(rec709_to_rec2020(rgb), float3(0.0, 0.0, 0.0)));
+	return dot(color_vec1.xyz, rgb) + color_vec1.w;
+}
+
+float PS_I416_PQ_V(FragPos frag_in) : TARGET
+{
+	float3 rgb = encodetron_to_linear(image.Load(int3(frag_in.pos.xy, 0)).rgb) * sdr_white_nits_over_maximum;
+	rgb = (sdr_white_nits_over_maximum >= 0.99) ? srgb_linear_to_nonlinear(rec709_to_rec2020(rgb)) : linear_to_st2084(max(rec709_to_rec2020(rgb), float3(0.0, 0.0, 0.0)));
+	return dot(color_vec2.xyz, rgb) + color_vec2.w;
+}
+
+float PS_I016_HLG_Y(FragPos frag_in) : TARGET
+{
+	float3 rgb = encodetron_to_linear(image.Load(int3(frag_in.pos.xy, 0)).rgb) * sdr_white_nits_over_maximum;
+	rgb = linear_to_hlg(rec709_to_rec2020(rgb), hdr_lw);
+	return dot(color_vec0.xyz, rgb) + color_vec0.w;
+}
+
+float PS_I016_HLG_U(FragTexWideWide frag_in) : TARGET
+{
+	float3 rgb = (encodetron_to_linear(image.Sample(def_sampler, frag_in.uuvv.xz).rgb) + encodetron_to_linear(image.Sample(def_sampler, frag_in.uuvv.yz).rgb) + encodetron_to_linear(image.Sample(def_sampler, frag_in.uuvv.xw).rgb) + encodetron_to_linear(image.Sample(def_sampler, frag_in.uuvv.yw).rgb)) * (0.25 * sdr_white_nits_over_maximum);
+	rgb = linear_to_hlg(rec709_to_rec2020(rgb), hdr_lw);
+	return dot(color_vec1.xyz, rgb) + color_vec1.w;
+}
+
+float PS_I016_HLG_V(FragTexWideWide frag_in) : TARGET
+{
+	float3 rgb = (encodetron_to_linear(image.Sample(def_sampler, frag_in.uuvv.xz).rgb) + encodetron_to_linear(image.Sample(def_sampler, frag_in.uuvv.yz).rgb) + encodetron_to_linear(image.Sample(def_sampler, frag_in.uuvv.xw).rgb) + encodetron_to_linear(image.Sample(def_sampler, frag_in.uuvv.yw).rgb)) * (0.25 * sdr_white_nits_over_maximum);
+	rgb = linear_to_hlg(rec709_to_rec2020(rgb), hdr_lw);
+	return dot(color_vec2.xyz, rgb) + color_vec2.w;
+}
+
+float PS_I216_HLG_U(FragTexWide frag_in) : TARGET
+{
+	float3 rgb = (encodetron_to_linear(image.Sample(def_sampler, frag_in.uuv.xz).rgb) + encodetron_to_linear(image.Sample(def_sampler, frag_in.uuv.yz).rgb)) * (0.5 * sdr_white_nits_over_maximum);
+	rgb = linear_to_hlg(rec709_to_rec2020(rgb), hdr_lw);
+	return dot(color_vec1.xyz, rgb) + color_vec1.w;
+}
+
+float PS_I216_HLG_V(FragTexWide frag_in) : TARGET
+{
+	float3 rgb = (encodetron_to_linear(image.Sample(def_sampler, frag_in.uuv.xz).rgb) + encodetron_to_linear(image.Sample(def_sampler, frag_in.uuv.yz).rgb)) * (0.5 * sdr_white_nits_over_maximum);
+	rgb = linear_to_hlg(rec709_to_rec2020(rgb), hdr_lw);
+	return dot(color_vec2.xyz, rgb) + color_vec2.w;
+}
+
+float PS_I416_HLG_U(FragPos frag_in) : TARGET
+{
+	float3 rgb = encodetron_to_linear(image.Load(int3(frag_in.pos.xy, 0)).rgb) * sdr_white_nits_over_maximum;
+	rgb = linear_to_hlg(rec709_to_rec2020(rgb), hdr_lw);
+	return dot(color_vec1.xyz, rgb) + color_vec1.w;
+}
+
+float PS_I416_HLG_V(FragPos frag_in) : TARGET
+{
+	float3 rgb = encodetron_to_linear(image.Load(int3(frag_in.pos.xy, 0)).rgb) * sdr_white_nits_over_maximum;
+	rgb = linear_to_hlg(rec709_to_rec2020(rgb), hdr_lw);
+	return dot(color_vec2.xyz, rgb) + color_vec2.w;
+}
+
+float PS_I016_SRGB_Y(FragPos frag_in) : TARGET
+{
+	float3 rgb = encodetron_to_srgb(image.Load(int3(frag_in.pos.xy, 0)).rgb);
+	return dot(color_vec0.xyz, rgb) + color_vec0.w;
+}
+
+float PS_I016_SRGB_U(FragTexWideWide frag_in) : TARGET
+{
+	float3 rgb = encodetron_to_srgb((image.Sample(def_sampler, frag_in.uuvv.xz).rgb + image.Sample(def_sampler, frag_in.uuvv.yz).rgb + image.Sample(def_sampler, frag_in.uuvv.xw).rgb + image.Sample(def_sampler, frag_in.uuvv.yw).rgb) * 0.25);
+	return dot(color_vec1.xyz, rgb) + color_vec1.w;
+}
+
+float PS_I016_SRGB_V(FragTexWideWide frag_in) : TARGET
+{
+	float3 rgb = encodetron_to_srgb((image.Sample(def_sampler, frag_in.uuvv.xz).rgb + image.Sample(def_sampler, frag_in.uuvv.yz).rgb + image.Sample(def_sampler, frag_in.uuvv.xw).rgb + image.Sample(def_sampler, frag_in.uuvv.yw).rgb) * 0.25);
+	return dot(color_vec2.xyz, rgb) + color_vec2.w;
+}
+
+float PS_I216_SRGB_U(FragTexWide frag_in) : TARGET
+{
+	float3 rgb = encodetron_to_srgb((image.Sample(def_sampler, frag_in.uuv.xz).rgb + image.Sample(def_sampler, frag_in.uuv.yz).rgb) * 0.5);
+	return dot(color_vec1.xyz, rgb) + color_vec1.w;
+}
+
+float PS_I216_SRGB_V(FragTexWide frag_in) : TARGET
+{
+	float3 rgb = encodetron_to_srgb((image.Sample(def_sampler, frag_in.uuv.xz).rgb + image.Sample(def_sampler, frag_in.uuv.yz).rgb) * 0.5);
+	return dot(color_vec2.xyz, rgb) + color_vec2.w;
+}
+
+float PS_I416_SRGB_U(FragPos frag_in) : TARGET
+{
+	float3 rgb = encodetron_to_srgb(image.Load(int3(frag_in.pos.xy, 0)).rgb);
+	return dot(color_vec1.xyz, rgb) + color_vec1.w;
+}
+
+float PS_I416_SRGB_V(FragPos frag_in) : TARGET
+{
+	float3 rgb = encodetron_to_srgb(image.Load(int3(frag_in.pos.xy, 0)).rgb);
+	return dot(color_vec2.xyz, rgb) + color_vec2.w;
+}
+
+technique I016_PQ_Y
+{
+	pass
+	{
+		vertex_shader = VSPos(id);
+		pixel_shader  = PS_I016_PQ_Y(frag_in);
+	}
+}
+
+technique I016_PQ_U
+{
+	pass
+	{
+		vertex_shader = VSTexPos_TopLeft(id);
+		pixel_shader  = PS_I016_PQ_U(frag_in);
+	}
+}
+
+technique I016_PQ_V
+{
+	pass
+	{
+		vertex_shader = VSTexPos_TopLeft(id);
+		pixel_shader  = PS_I016_PQ_V(frag_in);
+	}
+}
+
+technique I216_PQ_U
+{
+	pass
+	{
+		vertex_shader = VSTexPos_TopLeft(id);
+		pixel_shader  = PS_I216_PQ_U(frag_in);
+	}
+}
+
+technique I216_PQ_V
+{
+	pass
+	{
+		vertex_shader = VSTexPos_TopLeft(id);
+		pixel_shader  = PS_I216_PQ_V(frag_in);
+	}
+}
+
+technique I416_PQ_U
+{
+	pass
+	{
+		vertex_shader = VSPos(id);
+		pixel_shader  = PS_I416_PQ_U(frag_in);
+	}
+}
+
+technique I416_PQ_V
+{
+	pass
+	{
+		vertex_shader = VSPos(id);
+		pixel_shader  = PS_I416_PQ_V(frag_in);
+	}
+}
+
+technique I016_HLG_Y
+{
+	pass
+	{
+		vertex_shader = VSPos(id);
+		pixel_shader  = PS_I016_HLG_Y(frag_in);
+	}
+}
+
+technique I016_HLG_U
+{
+	pass
+	{
+		vertex_shader = VSTexPos_TopLeft(id);
+		pixel_shader  = PS_I016_HLG_U(frag_in);
+	}
+}
+
+technique I016_HLG_V
+{
+	pass
+	{
+		vertex_shader = VSTexPos_TopLeft(id);
+		pixel_shader  = PS_I016_HLG_V(frag_in);
+	}
+}
+
+technique I216_HLG_U
+{
+	pass
+	{
+		vertex_shader = VSTexPos_TopLeft(id);
+		pixel_shader  = PS_I216_HLG_U(frag_in);
+	}
+}
+
+technique I216_HLG_V
+{
+	pass
+	{
+		vertex_shader = VSTexPos_TopLeft(id);
+		pixel_shader  = PS_I216_HLG_V(frag_in);
+	}
+}
+
+technique I416_HLG_U
+{
+	pass
+	{
+		vertex_shader = VSPos(id);
+		pixel_shader  = PS_I416_HLG_U(frag_in);
+	}
+}
+
+technique I416_HLG_V
+{
+	pass
+	{
+		vertex_shader = VSPos(id);
+		pixel_shader  = PS_I416_HLG_V(frag_in);
+	}
+}
+
+technique I016_SRGB_Y
+{
+	pass
+	{
+		vertex_shader = VSPos(id);
+		pixel_shader  = PS_I016_SRGB_Y(frag_in);
+	}
+}
+
+technique I016_SRGB_U
+{
+	pass
+	{
+		vertex_shader = VSTexPos_TopLeft(id);
+		pixel_shader  = PS_I016_SRGB_U(frag_in);
+	}
+}
+
+technique I016_SRGB_V
+{
+	pass
+	{
+		vertex_shader = VSTexPos_TopLeft(id);
+		pixel_shader  = PS_I016_SRGB_V(frag_in);
+	}
+}
+
+technique I216_SRGB_U
+{
+	pass
+	{
+		vertex_shader = VSTexPos_TopLeft(id);
+		pixel_shader  = PS_I216_SRGB_U(frag_in);
+	}
+}
+
+technique I216_SRGB_V
+{
+	pass
+	{
+		vertex_shader = VSTexPos_TopLeft(id);
+		pixel_shader  = PS_I216_SRGB_V(frag_in);
+	}
+}
+
+technique I416_SRGB_U
+{
+	pass
+	{
+		vertex_shader = VSPos(id);
+		pixel_shader  = PS_I416_SRGB_U(frag_in);
+	}
+}
+
+technique I416_SRGB_V
+{
+	pass
+	{
+		vertex_shader = VSPos(id);
+		pixel_shader  = PS_I416_SRGB_V(frag_in);
 	}
 }

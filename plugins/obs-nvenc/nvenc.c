@@ -816,7 +816,7 @@ static bool init_encoder_av1(struct nvenc_data *enc, obs_data_t *settings)
 		config->profileGUID = NV_ENC_CODEC_PROFILE_AUTOSELECT_GUID;
 	av1_config->chromaFormatIDC = 3;
 		} else if (gpu_supports_444 && (astrcmpi(enc->props.profile, "high422") == 0 ||
-			enc->in_format == VIDEO_FORMAT_P216 || enc->in_format == VIDEO_FORMAT_I210)) {
+			enc->in_format == VIDEO_FORMAT_P216 || enc->in_format == VIDEO_FORMAT_P210 || enc->in_format == VIDEO_FORMAT_I216 || enc->in_format == VIDEO_FORMAT_I210)) {
 			config->profileGUID = NV_ENC_CODEC_PROFILE_AUTOSELECT_GUID;
 		av1_config->chromaFormatIDC = 2;
 			} else {
@@ -883,8 +883,14 @@ static enum video_format get_preferred_format(enum video_format format)
 		case VIDEO_FORMAT_BGRA:
 		case VIDEO_FORMAT_BGRX:
 		case VIDEO_FORMAT_I444:
-		case VIDEO_FORMAT_P416:
-		case VIDEO_FORMAT_P216:
+		case VIDEO_FORMAT_I016:
+	case VIDEO_FORMAT_I216:
+	case VIDEO_FORMAT_I416:
+	case VIDEO_FORMAT_P416:
+		case VIDEO_FORMAT_P210:
+	case VIDEO_FORMAT_P410:
+	case VIDEO_FORMAT_P016:
+	case VIDEO_FORMAT_P216:
 			return VIDEO_FORMAT_I444;
 		default:
 			return VIDEO_FORMAT_NV12;
@@ -926,7 +932,7 @@ static bool init_encoder(struct nvenc_data *enc, enum codec_type codec, obs_data
 		}
 	}
 
-	if (is_10_bit(enc) && !support_10bit && (voi->format != VIDEO_FORMAT_P416 && voi->format != VIDEO_FORMAT_P216 && voi->format != VIDEO_FORMAT_P010 && voi->format != VIDEO_FORMAT_I010)) {
+	if (is_10_bit(enc) && !support_10bit && (voi->format != VIDEO_FORMAT_P416 && voi->format != VIDEO_FORMAT_P216 && voi->format != VIDEO_FORMAT_P016 && voi->format != VIDEO_FORMAT_P210 && voi->format != VIDEO_FORMAT_P410 && voi->format != VIDEO_FORMAT_I016 && voi->format != VIDEO_FORMAT_I216 && voi->format != VIDEO_FORMAT_I416 && voi->format != VIDEO_FORMAT_P010 && voi->format != VIDEO_FORMAT_I010)) {
 		/*NV_FAIL(obs_module_text("10bitUnsupported"));
 		 *		return false;*/
 	}
@@ -935,14 +941,17 @@ static bool init_encoder(struct nvenc_data *enc, enum codec_type codec, obs_data
 	switch (voi->format) {
 		case VIDEO_FORMAT_I010:
 		case VIDEO_FORMAT_P010:
-		case VIDEO_FORMAT_P216: // ENCODETRON
+		case VIDEO_FORMAT_P210:
+	case VIDEO_FORMAT_P410:
+	case VIDEO_FORMAT_P016:
+	case VIDEO_FORMAT_P216: // ENCODETRON
 		case VIDEO_FORMAT_P416: // ENCODETRON
 			break;
 		default:
 			switch (voi->colorspace) {
 				case VIDEO_CS_2100_PQ:
 				case VIDEO_CS_2100_HLG:
-					if (voi->format == VIDEO_FORMAT_P416 || voi->format == VIDEO_FORMAT_P216 || voi->format == VIDEO_FORMAT_P010 || voi->format == VIDEO_FORMAT_I010) {
+					if (voi->format == VIDEO_FORMAT_P416 || voi->format == VIDEO_FORMAT_P216 || voi->format == VIDEO_FORMAT_P016 || voi->format == VIDEO_FORMAT_P210 || voi->format == VIDEO_FORMAT_P410 || voi->format == VIDEO_FORMAT_I016 || voi->format == VIDEO_FORMAT_I216 || voi->format == VIDEO_FORMAT_I416 || voi->format == VIDEO_FORMAT_P010 || voi->format == VIDEO_FORMAT_I010) {
 						break; // HDR-Erlaubnis erteilt!
 					}
 					/*NV_FAIL(obs_module_text("8bitUnsupportedHdr"));

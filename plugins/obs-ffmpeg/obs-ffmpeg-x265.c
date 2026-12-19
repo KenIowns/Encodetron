@@ -25,8 +25,8 @@ struct hbd_sw_encoder {
 
 static enum AVPixelFormat pick_hbd_pix_fmt(enum video_format canvas_fmt, int bd, bool allow_14_16)
 {
-	bool is_444 = (canvas_fmt == VIDEO_FORMAT_P416 || canvas_fmt == VIDEO_FORMAT_I444 || canvas_fmt == VIDEO_FORMAT_I412);
-	bool is_422 = (canvas_fmt == VIDEO_FORMAT_P216 || canvas_fmt == VIDEO_FORMAT_I422 || canvas_fmt == VIDEO_FORMAT_I210);
+	bool is_444 = (canvas_fmt == VIDEO_FORMAT_P416 || canvas_fmt == VIDEO_FORMAT_I416 || canvas_fmt == VIDEO_FORMAT_P410 || canvas_fmt == VIDEO_FORMAT_I444 || canvas_fmt == VIDEO_FORMAT_I412);
+	bool is_422 = (canvas_fmt == VIDEO_FORMAT_P216 || canvas_fmt == VIDEO_FORMAT_P210 || canvas_fmt == VIDEO_FORMAT_I216 || canvas_fmt == VIDEO_FORMAT_I422 || canvas_fmt == VIDEO_FORMAT_I210);
 
 	if (allow_14_16 && bd >= 16)
 		return is_444 ? AV_PIX_FMT_YUV444P16LE : (is_422 ? AV_PIX_FMT_YUV422P16LE : AV_PIX_FMT_YUV420P16LE);
@@ -54,7 +54,7 @@ static void hbd_video_info(void *data, struct video_scale_info *info)
 	if (bd == 8) {
 		if (voi && (voi->format == VIDEO_FORMAT_P416 || voi->format == VIDEO_FORMAT_I444))
 			info->format = VIDEO_FORMAT_I444;
-		else if (voi && (voi->format == VIDEO_FORMAT_P216 || voi->format == VIDEO_FORMAT_I422))
+		else if (voi && (voi->format == VIDEO_FORMAT_P216 || voi->format == VIDEO_FORMAT_P210 || voi->format == VIDEO_FORMAT_I216 || voi->format == VIDEO_FORMAT_I422))
 			info->format = VIDEO_FORMAT_I422;
 		else
 			info->format = VIDEO_FORMAT_I420;
