@@ -359,18 +359,7 @@ void SimpleOutput::Update()
 	video_t *video = obs_get_video();
 	enum video_format format = video_output_get_format(video);
 
-	switch (format) {
-	case VIDEO_FORMAT_I420:
-	case VIDEO_FORMAT_NV12:
-	case VIDEO_FORMAT_I010:
-	case VIDEO_FORMAT_P010:
-		break;
-	default:
-		obs_encoder_set_preferred_video_format(videoStreaming, VIDEO_FORMAT_NV12);
-		if (whipSimulcastEncoders != nullptr) {
-			whipSimulcastEncoders->SetVideoFormat(VIDEO_FORMAT_NV12);
-		}
-	}
+	obs_encoder_set_preferred_video_format(videoStreaming, VIDEO_FORMAT_NONE);
 
 	obs_encoder_update(videoStreaming, videoSettings);
 	obs_encoder_update(audioStreaming, audioSettings);
