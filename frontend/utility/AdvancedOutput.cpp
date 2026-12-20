@@ -244,9 +244,6 @@ void AdvancedOutput::UpdateStreamSettings()
 		obs_data_set_bool(settings, "lookahead", false);
 	}
 
-	video_t *video = obs_get_video();
-	enum video_format format = video_output_get_format(video);
-
 	obs_encoder_set_preferred_video_format(videoStreaming, VIDEO_FORMAT_NONE);
 
 	obs_encoder_update(videoStreaming, settings);
