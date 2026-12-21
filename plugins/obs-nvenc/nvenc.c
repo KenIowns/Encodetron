@@ -1093,22 +1093,7 @@ static void *nvenc_create_base(enum codec_type codec, obs_data_t *settings, obs_
 		return enc;
 	}
 
-reroute:
-	if (!texture) {
-		blog(LOG_ERROR, "Already in non_texture encoder, can't fall back further!");
-		return NULL;
-	}
-
-	switch (codec) {
-	case CODEC_H264:
-		return obs_encoder_create_rerouted(encoder, "obs_nvenc_h264_soft");
-	case CODEC_HEVC:
-		return obs_encoder_create_rerouted(encoder, "obs_nvenc_hevc_soft");
-	case CODEC_AV1:
-		return obs_encoder_create_rerouted(encoder, "obs_nvenc_av1_soft");
-	}
-
-	return NULL;
+        return NULL;
 }
 
 static void *h264_nvenc_create(obs_data_t *settings, obs_encoder_t *encoder)
