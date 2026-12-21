@@ -187,7 +187,7 @@ static CFStringRef obs_to_vt_transfer(enum video_colorspace cs)
 	case VIDEO_CS_SRGB:
 		return kCVImageBufferTransferFunction_sRGB;
 	case VIDEO_CS_2100_PQ:
-		return kCVImageBufferTransferFunction_SMPTE_ST_2084_PQ;
+		return kCVImageBufferTransferFunction_ITU_R_2100_HLG;
 	case VIDEO_CS_2100_HLG:
 		return kCVImageBufferTransferFunction_ITU_R_2100_HLG;
 	default:

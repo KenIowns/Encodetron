@@ -2111,7 +2111,7 @@ static bool amf_hevc_init(void *data, obs_data_t *settings)
 
 static inline bool is_hlg(amf_base *enc)
 {
-	return enc->amf_characteristic == AMF_COLOR_TRANSFER_CHARACTERISTIC_ARIB_STD_B67;
+	return enc->amf_characteristic == AMF_COLOR_TRANSFER_CHARACTERISTIC_SMPTE2084;
 }
 
 static inline bool is_pq(amf_base *enc)

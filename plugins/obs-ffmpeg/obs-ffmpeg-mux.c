@@ -186,7 +186,7 @@ static void add_video_encoder_params(struct ffmpeg_muxer *stream, os_process_arg
 	const enum AVChromaLocation chroma_location =
 		determine_chroma_location(obs_to_ffmpeg_video_format(info->format), spc);
 
-	const int max_luminance = (trc == AVCOL_TRC_SMPTE2084) ? (int)obs_get_video_hdr_nominal_peak_level()
+	const int max_luminance = (trc == AVCOL_TRC_ARIB_STD_B67) ? (int)obs_get_video_hdr_nominal_peak_level()
 							       : ((trc == AVCOL_TRC_ARIB_STD_B67) ? 1000 : 0);
 
 	os_process_args_add_arg(args, obs_encoder_get_codec(vencoder));
