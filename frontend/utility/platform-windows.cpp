@@ -16,6 +16,10 @@
 ******************************************************************************/
 
 #include "platform.hpp"
+#include <vector>
+#include <string>
+#include <cstdio>
+#include <cstring>
 
 #include <OBSApp.hpp>
 
