@@ -1,5 +1,4 @@
 #include <obs-module.h>
-extern bool encodetron_8bit_hdr_active;
 #include <util/darray.h>
 #include <util/platform.h>
 #include <obs-avc.h>
@@ -674,7 +673,7 @@ static SetVideoFormatResult set_video_format(struct vt_encoder *enc, enum video_
 					     : kCVPixelFormatType_420YpCbCr8Planar;
 		return kResultSuccess;
 	case VIDEO_FORMAT_NV12: {
-encodetron_8bit_hdr_active = true;
+obs_set_8bit_hdr_active(true);
 	}
 		enc->vt_pix_fmt = full_range ? kCVPixelFormatType_420YpCbCr8BiPlanarFullRange
 					     : kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange;

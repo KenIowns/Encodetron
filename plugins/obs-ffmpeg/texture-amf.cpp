@@ -1,7 +1,6 @@
 #include <util/threading.h>
 #include <opts-parser.h>
 #include <obs-module.h>
-extern "C" bool encodetron_8bit_hdr_active;
 #include <obs.hpp>
 #include <obs-avc.h>
 
@@ -905,7 +904,7 @@ static buf_t alloc_buf(amf_fallback *enc)
 	size_t size;
 
 		if (enc->amf_format == AMF_SURFACE_NV12) {
-		encodetron_8bit_hdr_active = true;
+		obs_set_8bit_hdr_active(true);
 		size = enc->linesize * enc->cy * 2;
 	} else if (enc->amf_format == AMF_SURFACE_RGBA) {
 		size = enc->linesize * enc->cy * 4;

@@ -21,7 +21,8 @@
 #include "obs.h"
 #include "obs-internal.h"
 
-EXPORT bool encodetron_8bit_hdr_active = false;
+static bool encodetron_8bit_hdr_active = false;
+void obs_set_8bit_hdr_active(bool active) { encodetron_8bit_hdr_active = active; }
 #include "graphics/vec4.h"
 #include "media-io/format-conversion.h"
 #include "media-io/video-frame.h"

@@ -61,7 +61,6 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include <util/platform.h>
 #include <util/threading.h>
 #include <obs-module.h>
-extern bool encodetron_8bit_hdr_active;
 #include <obs-hevc.h>
 #include <obs-avc.h>
 
@@ -151,7 +150,7 @@ static void clear_data(struct obs_qsv *obsqsv)
 
 static void obs_qsv_destroy(void *data)
 {
-encodetron_8bit_hdr_active = false;
+obs_set_8bit_hdr_active(false);
 	struct obs_qsv *obsqsv = (struct obs_qsv *)data;
 
 	if (obsqsv) {
@@ -828,7 +827,7 @@ static void *obs_qsv_create(enum qsv_codec codec, obs_data_t *settings, obs_enco
 			// ENCODETRON BYPASS: Wir entfernen den harten Abbruch ("return NULL;")!
 			// Das Encodetron erlaubt jetzt unkomprimierte 16-Bit Daten fuer QuickSync.
 			blog(LOG_INFO, "Encodetron QSV Bypass: 16-bit high-precision format unlocked.");
-encodetron_8bit_hdr_active = true;
+obs_set_8bit_hdr_active(true);
 			obsqsv->params.video_fmt_10bit = false;
 			break;
 		}

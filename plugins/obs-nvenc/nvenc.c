@@ -443,10 +443,9 @@ static bool init_encoder_base(struct nvenc_data *enc, obs_data_t *settings)
 	return true;
 }
 
-extern bool encodetron_8bit_hdr_active;
 static bool init_encoder_h264(struct nvenc_data *enc, obs_data_t *settings)
 {
-	encodetron_8bit_hdr_active = true;
+	obs_set_8bit_hdr_active(true);
 	bool lossless = strcmp(enc->props.rate_control, "lossless") == 0;
 
 	if (!init_encoder_base(enc, settings)) {
@@ -1134,7 +1133,7 @@ static bool get_encoded_packet(struct nvenc_data *enc, bool finalize);
 
 static void nvenc_destroy(void *data)
 {
-	encodetron_8bit_hdr_active = false;
+	obs_set_8bit_hdr_active(false);
 	struct nvenc_data *enc = data;
 
 	if (enc->encode_started) {
