@@ -286,7 +286,7 @@ float PS_P216_PQ_Y_709_2020(FragPos frag_in) : TARGET
 	float3 rgb = encodetron_to_linear(image.Load(int3(frag_in.pos.xy, 0)).rgb) * sdr_white_nits_over_maximum;
 	rgb = rec709_to_rec2020(rgb);
 	rgb = (sdr_white_nits_over_maximum >= 0.99) ? srgb_linear_to_nonlinear(rgb) : linear_to_st2084(max(rgb, float3(0.0, 0.0, 0.0)));
-	float y = dot(color_vec0.xyz, rgb) + color_vec0.w;
+	float y = dot(color_vec0.xyz, rgb) + color_vec0.w + encodetron_tpdf_dither(frag_in.pos.xy);
 	return y;
 }
 
@@ -295,14 +295,14 @@ float PS_P216_HLG_Y_709_2020(FragPos frag_in) : TARGET
 	float3 rgb = encodetron_to_linear(image.Load(int3(frag_in.pos.xy, 0)).rgb) * sdr_white_nits_over_maximum;
 	rgb = rec709_to_rec2020(rgb);
 	rgb = linear_to_hlg(rgb, hdr_lw);
-	float y = dot(color_vec0.xyz, rgb) + color_vec0.w;
+	float y = dot(color_vec0.xyz, rgb) + color_vec0.w + encodetron_tpdf_dither(frag_in.pos.xy);
 	return y;
 }
 
 float PS_P216_SRGB_Y(FragPos frag_in) : TARGET
 {
 	float3 rgb = encodetron_to_srgb(image.Load(int3(frag_in.pos.xy, 0)).rgb);
-	float y = dot(color_vec0.xyz, rgb) + color_vec0.w;
+	float y = dot(color_vec0.xyz, rgb) + color_vec0.w + encodetron_tpdf_dither(frag_in.pos.xy);
 	return y;
 }
 
@@ -311,7 +311,7 @@ float PS_P416_PQ_Y_709_2020(FragPos frag_in) : TARGET
 	float3 rgb = encodetron_to_linear(image.Load(int3(frag_in.pos.xy, 0)).rgb) * sdr_white_nits_over_maximum;
 	rgb = rec709_to_rec2020(rgb);
 	rgb = (sdr_white_nits_over_maximum >= 0.99) ? srgb_linear_to_nonlinear(rgb) : linear_to_st2084(max(rgb, float3(0.0, 0.0, 0.0)));
-	float y = dot(color_vec0.xyz, rgb) + color_vec0.w;
+	float y = dot(color_vec0.xyz, rgb) + color_vec0.w + encodetron_tpdf_dither(frag_in.pos.xy);
 	return y;
 }
 
@@ -320,14 +320,14 @@ float PS_P416_HLG_Y_709_2020(FragPos frag_in) : TARGET
 	float3 rgb = encodetron_to_linear(image.Load(int3(frag_in.pos.xy, 0)).rgb) * sdr_white_nits_over_maximum;
 	rgb = rec709_to_rec2020(rgb);
 	rgb = linear_to_hlg(rgb, hdr_lw);
-	float y = dot(color_vec0.xyz, rgb) + color_vec0.w;
+	float y = dot(color_vec0.xyz, rgb) + color_vec0.w + encodetron_tpdf_dither(frag_in.pos.xy);
 	return y;
 }
 
 float PS_P416_SRGB_Y(FragPos frag_in) : TARGET
 {
 	float3 rgb = encodetron_to_srgb(image.Load(int3(frag_in.pos.xy, 0)).rgb);
-	float y = dot(color_vec0.xyz, rgb) + color_vec0.w;
+	float y = dot(color_vec0.xyz, rgb) + color_vec0.w + encodetron_tpdf_dither(frag_in.pos.xy);
 	return y;
 }
 
@@ -336,7 +336,7 @@ float PS_I010_PQ_Y_709_2020(FragPos frag_in) : TARGET
 	float3 rgb = encodetron_to_linear(image.Load(int3(frag_in.pos.xy, 0)).rgb) * sdr_white_nits_over_maximum;
 	rgb = rec709_to_rec2020(rgb);
 	rgb = (sdr_white_nits_over_maximum >= 0.99) ? srgb_linear_to_nonlinear(rgb) : linear_to_st2084(max(rgb, float3(0.0, 0.0, 0.0)));
-	float y = dot(color_vec0.xyz, rgb) + color_vec0.w;
+	float y = dot(color_vec0.xyz, rgb) + color_vec0.w + encodetron_tpdf_dither(frag_in.pos.xy);
 	return y * (1023. / 65535.);
 }
 
@@ -345,14 +345,14 @@ float PS_I010_HLG_Y_709_2020(FragPos frag_in) : TARGET
 	float3 rgb = encodetron_to_linear(image.Load(int3(frag_in.pos.xy, 0)).rgb) * sdr_white_nits_over_maximum;
 	rgb = rec709_to_rec2020(rgb);
 	rgb = linear_to_hlg(rgb, hdr_lw);
-	float y = dot(color_vec0.xyz, rgb) + color_vec0.w;
+	float y = dot(color_vec0.xyz, rgb) + color_vec0.w + encodetron_tpdf_dither(frag_in.pos.xy);
 	return y * (1023. / 65535.);
 }
 
 float PS_I010_SRGB_Y(FragPos frag_in) : TARGET
 {
 	float3 rgb = encodetron_to_srgb(image.Load(int3(frag_in.pos.xy, 0)).rgb);
-	float y = dot(color_vec0.xyz, rgb) + color_vec0.w;
+	float y = dot(color_vec0.xyz, rgb) + color_vec0.w + encodetron_tpdf_dither(frag_in.pos.xy);
 	return y * (1023. / 65535.);
 }
 
@@ -361,8 +361,8 @@ float2 PS_UV_Wide(FragTexWide frag_in) : TARGET
 	float3 rgb_left = image.Sample(def_sampler, frag_in.uuv.xz).rgb;
 	float3 rgb_right = image.Sample(def_sampler, frag_in.uuv.yz).rgb;
 	float3 rgb = encodetron_to_srgb((rgb_left + rgb_right) * 0.5);
-	float u = dot(color_vec1.xyz, rgb) + color_vec1.w;
-	float v = dot(color_vec2.xyz, rgb) + color_vec2.w;
+	float u = dot(color_vec1.xyz, rgb) + color_vec1.w + encodetron_tpdf_dither((frag_in.uuv.xz / float2(max(width_i, 1e-6), max(height_i, 1e-6))) + float2(7.0, 13.0));
+	float v = dot(color_vec2.xyz, rgb) + color_vec2.w + encodetron_tpdf_dither((frag_in.uuv.xz / float2(max(width_i, 1e-6), max(height_i, 1e-6))) + float2(23.0, 41.0));
 	return float2(u, v);
 }
 
@@ -375,8 +375,8 @@ float2 PS_P010_PQ_UV_709_2020_WideWide(FragTexWideWide frag_in) : TARGET
 	float3 rgb = (encodetron_to_linear(rgb_topleft) + encodetron_to_linear(rgb_topright) + encodetron_to_linear(rgb_bottomleft) + encodetron_to_linear(rgb_bottomright)) * (0.25 * sdr_white_nits_over_maximum);
 	rgb = rec709_to_rec2020(rgb);
 	rgb = (sdr_white_nits_over_maximum >= 0.99) ? srgb_linear_to_nonlinear(rgb) : linear_to_st2084(max(rgb, float3(0.0, 0.0, 0.0)));
-	float u = dot(color_vec1.xyz, rgb) + color_vec1.w;
-	float v = dot(color_vec2.xyz, rgb) + color_vec2.w;
+	float u = dot(color_vec1.xyz, rgb) + color_vec1.w + encodetron_tpdf_dither((frag_in.uuvv.xz / float2(max(width_i, 1e-6), max(height_i, 1e-6))) + float2(7.0, 13.0));
+	float v = dot(color_vec2.xyz, rgb) + color_vec2.w + encodetron_tpdf_dither((frag_in.uuvv.xz / float2(max(width_i, 1e-6), max(height_i, 1e-6))) + float2(23.0, 41.0));
 	float2 uv = float2(u, v);
 	uv = floor(saturate(uv) * 1023. + 0.5) * (64. / 65535.);
 	return uv;
@@ -391,8 +391,8 @@ float2 PS_P010_HLG_UV_709_2020_WideWide(FragTexWideWide frag_in) : TARGET
 	float3 rgb = (encodetron_to_linear(rgb_topleft) + encodetron_to_linear(rgb_topright) + encodetron_to_linear(rgb_bottomleft) + encodetron_to_linear(rgb_bottomright)) * (0.25 * sdr_white_nits_over_maximum);
 	rgb = rec709_to_rec2020(rgb);
 	rgb = linear_to_hlg(rgb, hdr_lw);
-	float u = dot(color_vec1.xyz, rgb) + color_vec1.w;
-	float v = dot(color_vec2.xyz, rgb) + color_vec2.w;
+	float u = dot(color_vec1.xyz, rgb) + color_vec1.w + encodetron_tpdf_dither((frag_in.uuvv.xz / float2(max(width_i, 1e-6), max(height_i, 1e-6))) + float2(7.0, 13.0));
+	float v = dot(color_vec2.xyz, rgb) + color_vec2.w + encodetron_tpdf_dither((frag_in.uuvv.xz / float2(max(width_i, 1e-6), max(height_i, 1e-6))) + float2(23.0, 41.0));
 	float2 uv = float2(u, v);
 	uv = floor(saturate(uv) * 1023. + 0.5) * (64. / 65535.);
 	return uv;
@@ -403,8 +403,8 @@ float2 PS_P010_SRGB_UV_Wide(FragTexWide frag_in) : TARGET
 	float3 rgb_left = image.Sample(def_sampler, frag_in.uuv.xz).rgb;
 	float3 rgb_right = image.Sample(def_sampler, frag_in.uuv.yz).rgb;
 	float3 rgb = encodetron_to_srgb((rgb_left + rgb_right) * 0.5);
-	float u = dot(color_vec1.xyz, rgb) + color_vec1.w;
-	float v = dot(color_vec2.xyz, rgb) + color_vec2.w;
+	float u = dot(color_vec1.xyz, rgb) + color_vec1.w + encodetron_tpdf_dither((frag_in.uuv.xz / float2(max(width_i, 1e-6), max(height_i, 1e-6))) + float2(7.0, 13.0));
+	float v = dot(color_vec2.xyz, rgb) + color_vec2.w + encodetron_tpdf_dither((frag_in.uuv.xz / float2(max(width_i, 1e-6), max(height_i, 1e-6))) + float2(23.0, 41.0));
 	float2 uv = float2(u, v);
 	uv = floor(saturate(uv) * 1023. + 0.5) * (64. / 65535.);
 	return uv;
@@ -417,8 +417,8 @@ float2 PS_P216_PQ_UV_709_2020_Wide(FragTexWide frag_in) : TARGET
 	float3 rgb = (encodetron_to_linear(rgb_left) + encodetron_to_linear(rgb_right)) * (0.5 * sdr_white_nits_over_maximum);
 	rgb = rec709_to_rec2020(rgb);
 	rgb = (sdr_white_nits_over_maximum >= 0.99) ? srgb_linear_to_nonlinear(rgb) : linear_to_st2084(max(rgb, float3(0.0, 0.0, 0.0)));
-	float u = dot(color_vec1.xyz, rgb) + color_vec1.w;
-	float v = dot(color_vec2.xyz, rgb) + color_vec2.w;
+	float u = dot(color_vec1.xyz, rgb) + color_vec1.w + encodetron_tpdf_dither((frag_in.uuv.xz / float2(max(width_i, 1e-6), max(height_i, 1e-6))) + float2(7.0, 13.0));
+	float v = dot(color_vec2.xyz, rgb) + color_vec2.w + encodetron_tpdf_dither((frag_in.uuv.xz / float2(max(width_i, 1e-6), max(height_i, 1e-6))) + float2(23.0, 41.0));
 	float2 uv = float2(u, v);
 	return uv;
 }
@@ -430,8 +430,8 @@ float2 PS_P216_HLG_UV_709_2020_Wide(FragTexWide frag_in) : TARGET
 	float3 rgb = (encodetron_to_linear(rgb_left) + encodetron_to_linear(rgb_right)) * (0.5 * sdr_white_nits_over_maximum);
 	rgb = rec709_to_rec2020(rgb);
 	rgb = linear_to_hlg(rgb, hdr_lw);
-	float u = dot(color_vec1.xyz, rgb) + color_vec1.w;
-	float v = dot(color_vec2.xyz, rgb) + color_vec2.w;
+	float u = dot(color_vec1.xyz, rgb) + color_vec1.w + encodetron_tpdf_dither((frag_in.uuv.xz / float2(max(width_i, 1e-6), max(height_i, 1e-6))) + float2(7.0, 13.0));
+	float v = dot(color_vec2.xyz, rgb) + color_vec2.w + encodetron_tpdf_dither((frag_in.uuv.xz / float2(max(width_i, 1e-6), max(height_i, 1e-6))) + float2(23.0, 41.0));
 	float2 uv = float2(u, v);
 	return uv;
 }
@@ -441,8 +441,8 @@ float2 PS_P216_SRGB_UV_Wide(FragTexWide frag_in) : TARGET
 	float3 rgb_left = image.Sample(def_sampler, frag_in.uuv.xz).rgb;
 	float3 rgb_right = image.Sample(def_sampler, frag_in.uuv.yz).rgb;
 	float3 rgb = encodetron_to_srgb((rgb_left + rgb_right) * 0.5);
-	float u = dot(color_vec1.xyz, rgb) + color_vec1.w;
-	float v = dot(color_vec2.xyz, rgb) + color_vec2.w;
+	float u = dot(color_vec1.xyz, rgb) + color_vec1.w + encodetron_tpdf_dither((frag_in.uuv.xz / float2(max(width_i, 1e-6), max(height_i, 1e-6))) + float2(7.0, 13.0));
+	float v = dot(color_vec2.xyz, rgb) + color_vec2.w + encodetron_tpdf_dither((frag_in.uuv.xz / float2(max(width_i, 1e-6), max(height_i, 1e-6))) + float2(23.0, 41.0));
 	float2 uv = float2(u, v);
 	return uv;
 }
@@ -452,8 +452,8 @@ float2 PS_P416_PQ_UV_709_2020(FragPos frag_in) : TARGET
 	float3 rgb = encodetron_to_linear(image.Load(int3(frag_in.pos.xy, 0)).rgb) * sdr_white_nits_over_maximum;
 	rgb = rec709_to_rec2020(rgb);
 	rgb = (sdr_white_nits_over_maximum >= 0.99) ? srgb_linear_to_nonlinear(rgb) : linear_to_st2084(max(rgb, float3(0.0, 0.0, 0.0)));
-	float u = dot(color_vec1.xyz, rgb) + color_vec1.w;
-	float v = dot(color_vec2.xyz, rgb) + color_vec2.w;
+	float u = dot(color_vec1.xyz, rgb) + color_vec1.w + encodetron_tpdf_dither(frag_in.pos.xy + float2(7.0, 13.0));
+	float v = dot(color_vec2.xyz, rgb) + color_vec2.w + encodetron_tpdf_dither(frag_in.pos.xy + float2(23.0, 41.0));
 	float2 uv = float2(u, v);
 	return uv;
 }
@@ -463,8 +463,8 @@ float2 PS_P416_HLG_UV_709_2020(FragPos frag_in) : TARGET
 	float3 rgb = encodetron_to_linear(image.Load(int3(frag_in.pos.xy, 0)).rgb) * sdr_white_nits_over_maximum;
 	rgb = rec709_to_rec2020(rgb);
 	rgb = linear_to_hlg(rgb, hdr_lw);
-	float u = dot(color_vec1.xyz, rgb) + color_vec1.w;
-	float v = dot(color_vec2.xyz, rgb) + color_vec2.w;
+	float u = dot(color_vec1.xyz, rgb) + color_vec1.w + encodetron_tpdf_dither(frag_in.pos.xy + float2(7.0, 13.0));
+	float v = dot(color_vec2.xyz, rgb) + color_vec2.w + encodetron_tpdf_dither(frag_in.pos.xy + float2(23.0, 41.0));
 	float2 uv = float2(u, v);
 	return uv;
 }
@@ -472,8 +472,8 @@ float2 PS_P416_HLG_UV_709_2020(FragPos frag_in) : TARGET
 float2 PS_P416_SRGB_UV(FragPos frag_in) : TARGET
 {
 	float3 rgb = encodetron_to_srgb(image.Load(int3(frag_in.pos.xy, 0)).rgb);
-	float u = dot(color_vec1.xyz, rgb) + color_vec1.w;
-	float v = dot(color_vec2.xyz, rgb) + color_vec2.w;
+	float u = dot(color_vec1.xyz, rgb) + color_vec1.w + encodetron_tpdf_dither(frag_in.pos.xy + float2(7.0, 13.0));
+	float v = dot(color_vec2.xyz, rgb) + color_vec2.w + encodetron_tpdf_dither(frag_in.pos.xy + float2(23.0, 41.0));
 	float2 uv = float2(u, v);
 	return uv;
 }
@@ -481,14 +481,14 @@ float2 PS_P416_SRGB_UV(FragPos frag_in) : TARGET
 float PS_U(FragPos frag_in) : TARGET
 {
 	float3 rgb = encodetron_to_srgb(image.Load(int3(frag_in.pos.xy, 0)).rgb);
-	float u = dot(color_vec1.xyz, rgb) + color_vec1.w;
+	float u = dot(color_vec1.xyz, rgb) + color_vec1.w + encodetron_tpdf_dither(frag_in.pos.xy + float2(7.0, 13.0));
 	return u;
 }
 
 float PS_V(FragPos frag_in) : TARGET
 {
 	float3 rgb = encodetron_to_srgb(image.Load(int3(frag_in.pos.xy, 0)).rgb);
-	float v = dot(color_vec2.xyz, rgb) + color_vec2.w;
+	float v = dot(color_vec2.xyz, rgb) + color_vec2.w + encodetron_tpdf_dither(frag_in.pos.xy + float2(23.0, 41.0));
 	return v;
 }
 
@@ -497,7 +497,7 @@ float PS_U_Wide(FragTexWide frag_in) : TARGET
 	float3 rgb_left = image.Sample(def_sampler, frag_in.uuv.xz).rgb;
 	float3 rgb_right = image.Sample(def_sampler, frag_in.uuv.yz).rgb;
 	float3 rgb = encodetron_to_srgb((rgb_left + rgb_right) * 0.5);
-	float u = dot(color_vec1.xyz, rgb) + color_vec1.w;
+	float u = dot(color_vec1.xyz, rgb) + color_vec1.w + encodetron_tpdf_dither((frag_in.uuv.xz / float2(max(width_i, 1e-6), max(height_i, 1e-6))) + float2(7.0, 13.0));
 	return u;
 }
 
@@ -506,7 +506,7 @@ float PS_V_Wide(FragTexWide frag_in) : TARGET
 	float3 rgb_left = image.Sample(def_sampler, frag_in.uuv.xz).rgb;
 	float3 rgb_right = image.Sample(def_sampler, frag_in.uuv.yz).rgb;
 	float3 rgb = encodetron_to_srgb((rgb_left + rgb_right) * 0.5);
-	float v = dot(color_vec2.xyz, rgb) + color_vec2.w;
+	float v = dot(color_vec2.xyz, rgb) + color_vec2.w + encodetron_tpdf_dither((frag_in.uuv.xz / float2(max(width_i, 1e-6), max(height_i, 1e-6))) + float2(23.0, 41.0));
 	return v;
 }
 
@@ -519,7 +519,7 @@ float PS_I010_PQ_U_709_2020_WideWide(FragTexWideWide frag_in) : TARGET
 	float3 rgb = (encodetron_to_linear(rgb_topleft) + encodetron_to_linear(rgb_topright) + encodetron_to_linear(rgb_bottomleft) + encodetron_to_linear(rgb_bottomright)) * (0.25 * sdr_white_nits_over_maximum);
 	rgb = rec709_to_rec2020(rgb);
 	rgb = (sdr_white_nits_over_maximum >= 0.99) ? srgb_linear_to_nonlinear(rgb) : linear_to_st2084(max(rgb, float3(0.0, 0.0, 0.0)));
-	float u = dot(color_vec1.xyz, rgb) + color_vec1.w;
+	float u = dot(color_vec1.xyz, rgb) + color_vec1.w + encodetron_tpdf_dither((frag_in.uuvv.xz / float2(max(width_i, 1e-6), max(height_i, 1e-6))) + float2(7.0, 13.0));
 	return u * (1023. / 65535.);
 }
 
@@ -532,7 +532,7 @@ float PS_I010_HLG_U_709_2020_WideWide(FragTexWideWide frag_in) : TARGET
 	float3 rgb = (encodetron_to_linear(rgb_topleft) + encodetron_to_linear(rgb_topright) + encodetron_to_linear(rgb_bottomleft) + encodetron_to_linear(rgb_bottomright)) * (0.25 * sdr_white_nits_over_maximum);
 	rgb = rec709_to_rec2020(rgb);
 	rgb = linear_to_hlg(rgb, hdr_lw);
-	float u = dot(color_vec1.xyz, rgb) + color_vec1.w;
+	float u = dot(color_vec1.xyz, rgb) + color_vec1.w + encodetron_tpdf_dither((frag_in.uuvv.xz / float2(max(width_i, 1e-6), max(height_i, 1e-6))) + float2(7.0, 13.0));
 	return u * (1023. / 65535.);
 }
 
@@ -541,7 +541,7 @@ float PS_I010_SRGB_U_Wide(FragTexWide frag_in) : TARGET
 	float3 rgb_left = image.Sample(def_sampler, frag_in.uuv.xz).rgb;
 	float3 rgb_right = image.Sample(def_sampler, frag_in.uuv.yz).rgb;
 	float3 rgb = encodetron_to_srgb((rgb_left + rgb_right) * 0.5);
-	float u = dot(color_vec1.xyz, rgb) + color_vec1.w;
+	float u = dot(color_vec1.xyz, rgb) + color_vec1.w + encodetron_tpdf_dither((frag_in.uuv.xz / float2(max(width_i, 1e-6), max(height_i, 1e-6))) + float2(7.0, 13.0));
 	return u * (1023. / 65535.);
 }
 
@@ -554,7 +554,7 @@ float PS_I010_PQ_V_709_2020_WideWide(FragTexWideWide frag_in) : TARGET
 	float3 rgb = (encodetron_to_linear(rgb_topleft) + encodetron_to_linear(rgb_topright) + encodetron_to_linear(rgb_bottomleft) + encodetron_to_linear(rgb_bottomright)) * (0.25 * sdr_white_nits_over_maximum);
 	rgb = rec709_to_rec2020(rgb);
 	rgb = (sdr_white_nits_over_maximum >= 0.99) ? srgb_linear_to_nonlinear(rgb) : linear_to_st2084(max(rgb, float3(0.0, 0.0, 0.0)));
-	float v = dot(color_vec2.xyz, rgb) + color_vec2.w;
+	float v = dot(color_vec2.xyz, rgb) + color_vec2.w + encodetron_tpdf_dither((frag_in.uuvv.xz / float2(max(width_i, 1e-6), max(height_i, 1e-6))) + float2(23.0, 41.0));
 	return v * (1023. / 65535.);
 }
 
@@ -567,7 +567,7 @@ float PS_I010_HLG_V_709_2020_WideWide(FragTexWideWide frag_in) : TARGET
 	float3 rgb = (encodetron_to_linear(rgb_topleft) + encodetron_to_linear(rgb_topright) + encodetron_to_linear(rgb_bottomleft) + encodetron_to_linear(rgb_bottomright)) * (0.25 * sdr_white_nits_over_maximum);
 	rgb = rec709_to_rec2020(rgb);
 	rgb = linear_to_hlg(rgb, hdr_lw);
-	float v = dot(color_vec2.xyz, rgb) + color_vec2.w;
+	float v = dot(color_vec2.xyz, rgb) + color_vec2.w + encodetron_tpdf_dither((frag_in.uuvv.xz / float2(max(width_i, 1e-6), max(height_i, 1e-6))) + float2(23.0, 41.0));
 	return v * (1023. / 65535.);
 }
 
@@ -576,7 +576,7 @@ float PS_I010_SRGB_V_Wide(FragTexWide frag_in) : TARGET
 	float3 rgb_left = image.Sample(def_sampler, frag_in.uuv.xz).rgb;
 	float3 rgb_right = image.Sample(def_sampler, frag_in.uuv.yz).rgb;
 	float3 rgb = encodetron_to_srgb((rgb_left + rgb_right) * 0.5);
-	float v = dot(color_vec2.xyz, rgb) + color_vec2.w;
+	float v = dot(color_vec2.xyz, rgb) + color_vec2.w + encodetron_tpdf_dither((frag_in.uuv.xz / float2(max(width_i, 1e-6), max(height_i, 1e-6))) + float2(23.0, 41.0));
 	return v * (1023. / 65535.);
 }
 
@@ -2139,26 +2139,26 @@ float PS_I210_PQ_U_709_2020_Wide(FragTexWide frag_in) : TARGET
 	float3 rgb = (encodetron_to_linear(image.Sample(def_sampler, frag_in.uuv.xz).rgb) + encodetron_to_linear(image.Sample(def_sampler, frag_in.uuv.yz).rgb)) * (0.5 * sdr_white_nits_over_maximum);
 	rgb = rec709_to_rec2020(rgb);
 	rgb = (sdr_white_nits_over_maximum >= 0.99) ? srgb_linear_to_nonlinear(rgb) : linear_to_st2084(max(rgb, float3(0.0, 0.0, 0.0)));
-	return (dot(color_vec1.xyz, rgb) + color_vec1.w) * (1023. / 65535.);
+	return (dot(color_vec1.xyz, rgb) + color_vec1.w + encodetron_tpdf_dither((frag_in.uuv.xz / float2(max(width_i, 1e-6), max(height_i, 1e-6))) + float2(7.0, 13.0))) * (1023. / 65535.);
 }
 float PS_I210_HLG_U_709_2020_Wide(FragTexWide frag_in) : TARGET
 {
 	float3 rgb = (encodetron_to_linear(image.Sample(def_sampler, frag_in.uuv.xz).rgb) + encodetron_to_linear(image.Sample(def_sampler, frag_in.uuv.yz).rgb)) * (0.5 * sdr_white_nits_over_maximum);
 	rgb = linear_to_hlg(rec709_to_rec2020(rgb), hdr_lw);
-	return (dot(color_vec1.xyz, rgb) + color_vec1.w) * (1023. / 65535.);
+	return (dot(color_vec1.xyz, rgb) + color_vec1.w + encodetron_tpdf_dither((frag_in.uuv.xz / float2(max(width_i, 1e-6), max(height_i, 1e-6))) + float2(7.0, 13.0))) * (1023. / 65535.);
 }
 float PS_I210_PQ_V_709_2020_Wide(FragTexWide frag_in) : TARGET
 {
 	float3 rgb = (encodetron_to_linear(image.Sample(def_sampler, frag_in.uuv.xz).rgb) + encodetron_to_linear(image.Sample(def_sampler, frag_in.uuv.yz).rgb)) * (0.5 * sdr_white_nits_over_maximum);
 	rgb = rec709_to_rec2020(rgb);
 	rgb = (sdr_white_nits_over_maximum >= 0.99) ? srgb_linear_to_nonlinear(rgb) : linear_to_st2084(max(rgb, float3(0.0, 0.0, 0.0)));
-	return (dot(color_vec2.xyz, rgb) + color_vec2.w) * (1023. / 65535.);
+	return (dot(color_vec2.xyz, rgb) + color_vec2.w + encodetron_tpdf_dither((frag_in.uuv.xz / float2(max(width_i, 1e-6), max(height_i, 1e-6))) + float2(23.0, 41.0))) * (1023. / 65535.);
 }
 float PS_I210_HLG_V_709_2020_Wide(FragTexWide frag_in) : TARGET
 {
 	float3 rgb = (encodetron_to_linear(image.Sample(def_sampler, frag_in.uuv.xz).rgb) + encodetron_to_linear(image.Sample(def_sampler, frag_in.uuv.yz).rgb)) * (0.5 * sdr_white_nits_over_maximum);
 	rgb = linear_to_hlg(rec709_to_rec2020(rgb), hdr_lw);
-	return (dot(color_vec2.xyz, rgb) + color_vec2.w) * (1023. / 65535.);
+	return (dot(color_vec2.xyz, rgb) + color_vec2.w + encodetron_tpdf_dither((frag_in.uuv.xz / float2(max(width_i, 1e-6), max(height_i, 1e-6))) + float2(23.0, 41.0))) * (1023. / 65535.);
 }
 float PS_I412_PQ_Y_709_2020(FragPos frag_in) : TARGET
 {
@@ -2180,33 +2180,33 @@ float PS_I412_PQ_U_709_2020(FragPos frag_in) : TARGET
 {
 	float3 rgb = rec709_to_rec2020(encodetron_to_linear(image.Load(int3(frag_in.pos.xy, 0)).rgb) * sdr_white_nits_over_maximum);
 	rgb = (sdr_white_nits_over_maximum >= 0.99) ? srgb_linear_to_nonlinear(rgb) : linear_to_st2084(max(rgb, float3(0.0, 0.0, 0.0)));
-	return (dot(color_vec1.xyz, rgb) + color_vec1.w) * (4095. / 65535.);
+	return (dot(color_vec1.xyz, rgb) + color_vec1.w + encodetron_tpdf_dither(frag_in.pos.xy + float2(7.0, 13.0))) * (4095. / 65535.);
 }
 float PS_I412_HLG_U_709_2020(FragPos frag_in) : TARGET
 {
 	float3 rgb = linear_to_hlg(rec709_to_rec2020(encodetron_to_linear(image.Load(int3(frag_in.pos.xy, 0)).rgb) * sdr_white_nits_over_maximum), hdr_lw);
-	return (dot(color_vec1.xyz, rgb) + color_vec1.w) * (4095. / 65535.);
+	return (dot(color_vec1.xyz, rgb) + color_vec1.w + encodetron_tpdf_dither(frag_in.pos.xy + float2(7.0, 13.0))) * (4095. / 65535.);
 }
 float PS_I412_SRGB_U(FragPos frag_in) : TARGET
 {
 	float3 rgb = encodetron_to_srgb(image.Load(int3(frag_in.pos.xy, 0)).rgb);
-	return (dot(color_vec1.xyz, rgb) + color_vec1.w) * (4095. / 65535.);
+	return (dot(color_vec1.xyz, rgb) + color_vec1.w + encodetron_tpdf_dither(frag_in.pos.xy + float2(7.0, 13.0))) * (4095. / 65535.);
 }
 float PS_I412_PQ_V_709_2020(FragPos frag_in) : TARGET
 {
 	float3 rgb = rec709_to_rec2020(encodetron_to_linear(image.Load(int3(frag_in.pos.xy, 0)).rgb) * sdr_white_nits_over_maximum);
 	rgb = (sdr_white_nits_over_maximum >= 0.99) ? srgb_linear_to_nonlinear(rgb) : linear_to_st2084(max(rgb, float3(0.0, 0.0, 0.0)));
-	return (dot(color_vec2.xyz, rgb) + color_vec2.w) * (4095. / 65535.);
+	return (dot(color_vec2.xyz, rgb) + color_vec2.w + encodetron_tpdf_dither(frag_in.pos.xy + float2(23.0, 41.0))) * (4095. / 65535.);
 }
 float PS_I412_HLG_V_709_2020(FragPos frag_in) : TARGET
 {
 	float3 rgb = linear_to_hlg(rec709_to_rec2020(encodetron_to_linear(image.Load(int3(frag_in.pos.xy, 0)).rgb) * sdr_white_nits_over_maximum), hdr_lw);
-	return (dot(color_vec2.xyz, rgb) + color_vec2.w) * (4095. / 65535.);
+	return (dot(color_vec2.xyz, rgb) + color_vec2.w + encodetron_tpdf_dither(frag_in.pos.xy + float2(23.0, 41.0))) * (4095. / 65535.);
 }
 float PS_I412_SRGB_V(FragPos frag_in) : TARGET
 {
 	float3 rgb = encodetron_to_srgb(image.Load(int3(frag_in.pos.xy, 0)).rgb);
-	return (dot(color_vec2.xyz, rgb) + color_vec2.w) * (4095. / 65535.);
+	return (dot(color_vec2.xyz, rgb) + color_vec2.w + encodetron_tpdf_dither(frag_in.pos.xy + float2(23.0, 41.0))) * (4095. / 65535.);
 }
 technique I210_PQ_U {
 	pass

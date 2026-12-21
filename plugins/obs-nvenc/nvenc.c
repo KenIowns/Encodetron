@@ -443,8 +443,10 @@ static bool init_encoder_base(struct nvenc_data *enc, obs_data_t *settings)
 	return true;
 }
 
+extern bool encodetron_8bit_hdr_active;
 static bool init_encoder_h264(struct nvenc_data *enc, obs_data_t *settings)
 {
+	encodetron_8bit_hdr_active = true;
 	bool lossless = strcmp(enc->props.rate_control, "lossless") == 0;
 
 	if (!init_encoder_base(enc, settings)) {
@@ -528,45 +530,29 @@ static bool init_encoder_h264(struct nvenc_data *enc, obs_data_t *settings)
 	/* -------------------------- */
 	/* profile                    */
 
-	bool gpu_supports_10bit = nv_get_cap(enc, NV_ENC_CAPS_SUPPORT_10BIT_ENCODE);
 	bool gpu_supports_444 = nv_get_cap(enc, NV_ENC_CAPS_SUPPORT_YUV444_ENCODE);
-	bool want_10bit = gpu_supports_10bit && (is_10_bit(enc) || astrcmpi(enc->props.profile, "high10") == 0 ||
-	astrcmpi(enc->props.profile, "main10") == 0);
 
-	if (gpu_supports_444 && enc->in_format == VIDEO_FORMAT_I444 &&
-		(astrcmpi(enc->props.profile, "high444") == 0 || astrcmpi(enc->props.profile, "high422") == 0 ||
-		astrcmpi(enc->props.profile, "rext") == 0 || astrcmpi(enc->props.profile, "professional") == 0)) {
+	if (gpu_supports_444 && (enc->in_format == VIDEO_FORMAT_I444 ||
+		astrcmpi(enc->props.profile, "high444") == 0 || astrcmpi(enc->props.profile, "high444p") == 0 ||
+		astrcmpi(enc->props.profile, "high422") == 0 || astrcmpi(enc->props.profile, "rext") == 0 ||
+		astrcmpi(enc->props.profile, "professional") == 0)) {
 		config->profileGUID = NV_ENC_H264_PROFILE_HIGH_444_GUID;
-	h264_config->chromaFormatIDC = 3;
-		} else if (astrcmpi(enc->props.profile, "high10") == 0 || astrcmpi(enc->props.profile, "main10") == 0) {
-			config->profileGUID = want_10bit ? NV_ENC_H264_PROFILE_HIGH_444_GUID : NV_ENC_H264_PROFILE_HIGH_GUID;
-			h264_config->chromaFormatIDC = 1;
-		} else if (astrcmpi(enc->props.profile, "main") == 0) {
-			config->profileGUID = NV_ENC_H264_PROFILE_MAIN_GUID;
-			h264_config->chromaFormatIDC = 1;
-		} else if (astrcmpi(enc->props.profile, "baseline") == 0) {
-			config->profileGUID = NV_ENC_H264_PROFILE_BASELINE_GUID;
-			h264_config->chromaFormatIDC = 1;
-		} else if (!lossless) {
-			config->profileGUID = NV_ENC_H264_PROFILE_HIGH_GUID;
-			h264_config->chromaFormatIDC = 1;
-		}
+		h264_config->chromaFormatIDC = 3;
+	} else if (astrcmpi(enc->props.profile, "main") == 0) {
+		config->profileGUID = NV_ENC_H264_PROFILE_MAIN_GUID;
+		h264_config->chromaFormatIDC = 1;
+	} else if (astrcmpi(enc->props.profile, "baseline") == 0) {
+		config->profileGUID = NV_ENC_H264_PROFILE_BASELINE_GUID;
+		h264_config->chromaFormatIDC = 1;
+	} else if (!lossless) {
+		config->profileGUID = NV_ENC_H264_PROFILE_HIGH_GUID;
+		h264_config->chromaFormatIDC = 1;
+	}
 
-		#ifdef NVENC_13_0_OR_LATER
-		bool input_is_10bit = gpu_supports_10bit && is_10_bit(enc);
-		bool output_is_10bit = gpu_supports_10bit && (input_is_10bit || astrcmpi(enc->props.profile, "high10") == 0 ||
-		astrcmpi(enc->props.profile, "main10") == 0);
-
-		// 4:4:4 / 4:2:2 oder GPUs ohne 10-Bit-H.264 bleiben sauber auf der 8-Bit-Schiene
-		if (h264_config->chromaFormatIDC == 3 || astrcmpi(enc->props.profile, "high444") == 0 ||
-			astrcmpi(enc->props.profile, "high422") == 0 || !gpu_supports_10bit) {
-			input_is_10bit = false;
-		output_is_10bit = false;
-			}
-
-			h264_config->inputBitDepth = input_is_10bit ? NV_ENC_BIT_DEPTH_10 : NV_ENC_BIT_DEPTH_8;
-			h264_config->outputBitDepth = output_is_10bit ? NV_ENC_BIT_DEPTH_10 : NV_ENC_BIT_DEPTH_8;
-			#endif
+#ifdef NVENC_13_0_OR_LATER
+	h264_config->inputBitDepth = NV_ENC_BIT_DEPTH_8;
+	h264_config->outputBitDepth = NV_ENC_BIT_DEPTH_8;
+#endif
 
         int target_qp = (int)obs_data_get_int(settings, "gpu_target_qp");
 	int luma_qp_off = (int)obs_data_get_int(settings, "luma_qp_offset");
@@ -908,6 +894,7 @@ static bool init_encoder(struct nvenc_data *enc, enum codec_type codec, obs_data
 
 	const bool support_10bit = nv_get_cap(enc, NV_ENC_CAPS_SUPPORT_10BIT_ENCODE);
 	const bool support_444 = nv_get_cap(enc, NV_ENC_CAPS_SUPPORT_YUV444_ENCODE);
+	UNUSED_PARAMETER(support_444);
 
 	video_t *video = obs_encoder_video(enc->encoder);
 	const struct video_output_info *voi = video_output_get_info(video);
@@ -916,21 +903,8 @@ static bool init_encoder(struct nvenc_data *enc, enum codec_type codec, obs_data
 		pref_format = voi->format;
 
 	enc->in_format = get_preferred_format(pref_format);
-	if (enc->in_format == VIDEO_FORMAT_I444 && (!support_444 || codec == CODEC_HEVC)) {
-		enc->in_format = support_10bit ? VIDEO_FORMAT_P010 : VIDEO_FORMAT_NV12;
-	}
-	if (codec != CODEC_HEVC && codec != CODEC_AV1) {
-		const char *prof = obs_data_get_string(settings, "profile");
-		bool h264_wants_444 = astrcmpi(prof, "high444") == 0 ||
-		astrcmpi(prof, "high422") == 0 ||
-		astrcmpi(prof, "rext") == 0 ||
-		astrcmpi(prof, "professional") == 0;
-		if (enc->in_format == VIDEO_FORMAT_I444 && (!h264_wants_444 || !support_444)) {
-			enc->in_format = VIDEO_FORMAT_NV12;
-		} else if (enc->in_format == VIDEO_FORMAT_P010) {
-			enc->in_format = VIDEO_FORMAT_NV12;
-		}
-	}
+	if (codec == CODEC_H264 && enc->in_format == VIDEO_FORMAT_P010)
+		enc->in_format = VIDEO_FORMAT_NV12;
 
 	if (is_10_bit(enc) && !support_10bit && (voi->format != VIDEO_FORMAT_P416 && voi->format != VIDEO_FORMAT_P216 && voi->format != VIDEO_FORMAT_P016 && voi->format != VIDEO_FORMAT_P210 && voi->format != VIDEO_FORMAT_P410 && voi->format != VIDEO_FORMAT_I016 && voi->format != VIDEO_FORMAT_I216 && voi->format != VIDEO_FORMAT_I416 && voi->format != VIDEO_FORMAT_P010 && voi->format != VIDEO_FORMAT_I010)) {
 		/*NV_FAIL(obs_module_text("10bitUnsupported"));
@@ -1045,13 +1019,13 @@ static void *nvenc_create_internal(enum codec_type codec, obs_data_t *settings, 
 		goto fail;
 
 	if (!init_session(enc)) {
-		goto fail;
+		return NULL;
 	}
 	if (!init_encoder(enc, codec, settings, encoder)) {
-		goto fail;
+		return NULL;
 	}
 	if (!init_bitstreams(enc)) {
-		goto fail;
+		return NULL;
 	}
 
 #ifdef _WIN32
@@ -1093,7 +1067,7 @@ static void *nvenc_create_base(enum codec_type codec, obs_data_t *settings, obs_
 	if (gpu_set && gpu != -1 && texture && !force_tex) {
 		blog(LOG_INFO, "[obs-nvenc] different GPU selected by user, falling back "
 			       "to non-texture encoder");
-		goto reroute;
+		return NULL;
 	}
 
 	if (obs_encoder_scaling_enabled(encoder)) {
@@ -1102,7 +1076,7 @@ static void *nvenc_create_base(enum codec_type codec, obs_data_t *settings, obs_
 		} else if (texture) {
 			blog(LOG_INFO, "[obs-nvenc] CPU scaling enabled, falling back to"
 				       " non-texture encoder");
-			goto reroute;
+			return NULL;
 		}
 	}
 
@@ -1110,7 +1084,7 @@ static void *nvenc_create_base(enum codec_type codec, obs_data_t *settings, obs_
 	    !obs_encoder_video_tex_active(encoder, VIDEO_FORMAT_P010)) {
 		blog(LOG_INFO, "[obs-nvenc] nv12/p010 not active, falling back to "
 			       "non-texture encoder");
-		goto reroute;
+		return NULL;
 	}
 
 	struct nvenc_data *enc = nvenc_create_internal(codec, settings, encoder, texture);
@@ -1175,6 +1149,7 @@ static bool get_encoded_packet(struct nvenc_data *enc, bool finalize);
 
 static void nvenc_destroy(void *data)
 {
+	encodetron_8bit_hdr_active = false;
 	struct nvenc_data *enc = data;
 
 	if (enc->encode_started) {

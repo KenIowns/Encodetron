@@ -61,6 +61,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include <util/platform.h>
 #include <util/threading.h>
 #include <obs-module.h>
+extern bool encodetron_8bit_hdr_active;
 #include <obs-hevc.h>
 #include <obs-avc.h>
 
@@ -150,6 +151,7 @@ static void clear_data(struct obs_qsv *obsqsv)
 
 static void obs_qsv_destroy(void *data)
 {
+encodetron_8bit_hdr_active = false;
 	struct obs_qsv *obsqsv = (struct obs_qsv *)data;
 
 	if (obsqsv) {
@@ -826,7 +828,8 @@ static void *obs_qsv_create(enum qsv_codec codec, obs_data_t *settings, obs_enco
 			// ENCODETRON BYPASS: Wir entfernen den harten Abbruch ("return NULL;")!
 			// Das Encodetron erlaubt jetzt unkomprimierte 16-Bit Daten fuer QuickSync.
 			blog(LOG_INFO, "Encodetron QSV Bypass: 16-bit high-precision format unlocked.");
-			obsqsv->params.video_fmt_10bit = false; // Tarnkappe: Meldet intern 8-Bit fuer H.264-Kompatibilitaet
+encodetron_8bit_hdr_active = true;
+			obsqsv->params.video_fmt_10bit = false;
 			break;
 		}
 		default:
@@ -903,17 +906,18 @@ static void *obs_qsv_create_hevc(obs_data_t *settings, obs_encoder_t *encoder)
 static void *obs_qsv_create_tex(enum qsv_codec codec, obs_data_t *settings, obs_encoder_t *encoder,
 				const char *fallback_id)
 {
+	UNUSED_PARAMETER(fallback_id);
 	struct obs_video_info ovi;
 	obs_get_video_info(&ovi);
 
 	if (!adapters[ovi.adapter].is_intel) {
 		blog(LOG_INFO, ">>> app not on intel GPU, fall back to old qsv encoder");
-		return obs_encoder_create_rerouted(encoder, (const char *)fallback_id);
+		return NULL;
 	}
 
 	if (codec == QSV_CODEC_AV1 && !adapters[ovi.adapter].supports_av1) {
 		blog(LOG_INFO, ">>> cap on different device, fall back to non-texture sharing AV1 qsv encoder");
-		return obs_encoder_create_rerouted(encoder, (const char *)fallback_id);
+		return NULL;
 	}
 
 	bool gpu_texture_active = obs_encoder_video_tex_active(encoder, VIDEO_FORMAT_NV12);
@@ -923,13 +927,13 @@ static void *obs_qsv_create_tex(enum qsv_codec codec, obs_data_t *settings, obs_
 
 	if (!gpu_texture_active) {
 		blog(LOG_INFO, ">>> gpu tex not active, fall back to old qsv encoder");
-		return obs_encoder_create_rerouted(encoder, (const char *)fallback_id);
+		return NULL;
 	}
 
 	if (obs_encoder_scaling_enabled(encoder)) {
 		if (!obs_encoder_gpu_scaling_enabled(encoder)) {
 			blog(LOG_INFO, ">>> encoder CPU scaling active, fall back to old qsv encoder");
-			return obs_encoder_create_rerouted(encoder, (const char *)fallback_id);
+			return NULL;
 		}
 		blog(LOG_INFO, ">>> encoder GPU scaling active");
 	}
@@ -1023,7 +1027,7 @@ static void obs_qsv_video_info(void *data, struct video_scale_info *info)
 	pref_format = obs_encoder_get_preferred_video_format(obsqsv->encoder);
 
 	if (!valid_format(pref_format)) {
-		pref_format = valid_format(info->format) ? info->format : VIDEO_FORMAT_NV12;
+		pref_format = info->format;
 	}
 
 	info->format = pref_format;
@@ -1038,7 +1042,7 @@ static void obs_qsv_video_plus_hdr_info(void *data, struct video_scale_info *inf
 	pref_format = obs_encoder_get_preferred_video_format(obsqsv->encoder);
 
 	if (!valid_av1_format(pref_format)) {
-		pref_format = valid_av1_format(info->format) ? info->format : VIDEO_FORMAT_NV12;
+		pref_format = info->format;
 	}
 
 	info->format = pref_format;

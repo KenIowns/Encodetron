@@ -1,6 +1,7 @@
 #include <util/threading.h>
 #include <opts-parser.h>
 #include <obs-module.h>
+extern "C" bool encodetron_8bit_hdr_active;
 #include <obs.hpp>
 #include <obs-avc.h>
 
@@ -903,7 +904,8 @@ static buf_t alloc_buf(amf_fallback *enc)
 	buf_t buf;
 	size_t size;
 
-	if (enc->amf_format == AMF_SURFACE_NV12) {
+		if (enc->amf_format == AMF_SURFACE_NV12) {
+		encodetron_8bit_hdr_active = true;
 		size = enc->linesize * enc->cy * 2;
 	} else if (enc->amf_format == AMF_SURFACE_RGBA) {
 		size = enc->linesize * enc->cy * 4;
@@ -1018,7 +1020,6 @@ static void h264_video_info_fallback(void *, struct video_scale_info *info)
 		info->format = VIDEO_FORMAT_RGBA;
 		break;
 	default:
-		info->format = VIDEO_FORMAT_NV12;
 		break;
 	}
 }
@@ -1041,8 +1042,7 @@ static void h265_video_info_fallback(void *, struct video_scale_info *info)
 			info->format = VIDEO_FORMAT_P010;
 			break;
 		default:
-			info->format = VIDEO_FORMAT_NV12;
-			break;
+		break;
 	}
 }
 
@@ -1059,7 +1059,7 @@ static void av1_video_info_fallback(void *, struct video_scale_info *info)
 		info->format = VIDEO_FORMAT_P010;
 		break;
 	default:
-		info->format = VIDEO_FORMAT_NV12;
+		break;
 	}
 }
 
@@ -1216,7 +1216,7 @@ static void check_texture_encode_capability(obs_encoder_t *encoder, amf_codec_ty
 			switch (voi->colorspace) {
 				case VIDEO_CS_2100_PQ:
 				case VIDEO_CS_2100_HLG:
-					throw "OBS does not support 8-bit output of Rec. 2100";
+					break;
 			}
 	}
 
@@ -1822,11 +1822,11 @@ try {
 
 } catch (const amf_error &err) {
 	blog(LOG_ERROR, "[texture-amf-h264] %s: %s: %ls", __FUNCTION__, err.str, amf_trace->GetResultText(err.res));
-	return obs_encoder_create_rerouted(encoder, "h264_fallback_amf");
+	throw "AMF hardware texture encoding failed (no fallback)";
 
 } catch (const char *err) {
 	blog(LOG_ERROR, "[texture-amf-h264] %s: %s", __FUNCTION__, err);
-	return obs_encoder_create_rerouted(encoder, "h264_fallback_amf");
+	throw "AMF hardware texture encoding failed (no fallback)";
 }
 
 static void *amf_avc_create_fallback(obs_data_t *settings, obs_encoder_t *encoder)
@@ -1847,9 +1847,7 @@ try {
 		switch (voi->colorspace) {
 		case VIDEO_CS_2100_PQ:
 		case VIDEO_CS_2100_HLG: {
-			const char *const text = obs_module_text("AMF.8bitUnsupportedHdr");
-			obs_encoder_set_last_error(encoder, text);
-			throw text;
+			break;
 		}
 		}
 	}
@@ -2223,11 +2221,11 @@ try {
 
 } catch (const amf_error &err) {
 	blog(LOG_ERROR, "[texture-amf-h265] %s: %s: %ls", __FUNCTION__, err.str, amf_trace->GetResultText(err.res));
-	return obs_encoder_create_rerouted(encoder, "h265_fallback_amf");
+	throw "AMF hardware texture encoding failed (no fallback)";
 
 } catch (const char *err) {
 	blog(LOG_ERROR, "[texture-amf-h265] %s: %s", __FUNCTION__, err);
-	return obs_encoder_create_rerouted(encoder, "h265_fallback_amf");
+	throw "AMF hardware texture encoding failed (no fallback)";
 }
 
 static void *amf_hevc_create_fallback(obs_data_t *settings, obs_encoder_t *encoder)
@@ -2252,9 +2250,7 @@ try {
 		switch (voi->colorspace) {
 		case VIDEO_CS_2100_PQ:
 		case VIDEO_CS_2100_HLG: {
-			const char *const text = obs_module_text("AMF.8bitUnsupportedHdr");
-			obs_encoder_set_last_error(encoder, text);
-			throw text;
+			break;
 		}
 		}
 	}
@@ -2642,11 +2638,11 @@ try {
 
 } catch (const amf_error &err) {
 	blog(LOG_ERROR, "[texture-amf-av1] %s: %s: %ls", __FUNCTION__, err.str, amf_trace->GetResultText(err.res));
-	return obs_encoder_create_rerouted(encoder, "av1_fallback_amf");
+	throw "AMF hardware texture encoding failed (no fallback)";
 
 } catch (const char *err) {
 	blog(LOG_ERROR, "[texture-amf-av1] %s: %s", __FUNCTION__, err);
-	return obs_encoder_create_rerouted(encoder, "av1_fallback_amf");
+	throw "AMF hardware texture encoding failed (no fallback)";
 }
 
 static void *amf_av1_create_fallback(obs_data_t *settings, obs_encoder_t *encoder)
@@ -2672,9 +2668,7 @@ try {
 		switch (voi->colorspace) {
 		case VIDEO_CS_2100_PQ:
 		case VIDEO_CS_2100_HLG: {
-			const char *const text = obs_module_text("AMF.8bitUnsupportedHdr");
-			obs_encoder_set_last_error(encoder, text);
-			throw text;
+			break;
 		}
 		}
 	}

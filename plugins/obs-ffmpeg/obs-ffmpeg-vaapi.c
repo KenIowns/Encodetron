@@ -23,6 +23,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <util/platform.h>
 #include <media-io/video-io.h>
 #include <obs-module.h>
+extern bool encodetron_8bit_hdr_active;
 #include <obs-avc.h>
 #include <obs-av1.h>
 #ifdef ENABLE_HEVC
@@ -118,6 +119,7 @@ static const char *hevc_vaapi_getname(void *unused)
 static inline bool vaapi_valid_format(struct vaapi_encoder *enc, enum video_format format)
 {
 	if (enc->codec == CODEC_H264) {
+		encodetron_8bit_hdr_active = true;
 		return format == VIDEO_FORMAT_NV12;
 	} else if (enc->codec == CODEC_HEVC || enc->codec == CODEC_AV1) {
 		return (format == VIDEO_FORMAT_NV12) || (format == VIDEO_FORMAT_P010);
@@ -142,7 +144,7 @@ static void vaapi_video_info(void *data, struct video_scale_info *info)
 			info->format == VIDEO_FORMAT_I412 || info->format == VIDEO_FORMAT_R10L)) {
 			pref_format = VIDEO_FORMAT_P010;
 			} else {
-				pref_format = VIDEO_FORMAT_NV12;
+				pref_format = info->format;
 			}
 	}
 
@@ -292,6 +294,7 @@ static bool vaapi_update(void *data, obs_data_t *settings)
 
 	int profile = (int)obs_data_get_int(settings, "profile");
 	if (enc->codec == CODEC_H264) {
+		encodetron_8bit_hdr_active = true;
 		if (profile == AV_PROFILE_H264_HIGH_10 ||
 			profile == AV_PROFILE_H264_HIGH_422 ||
 			profile == AV_PROFILE_H264_HIGH_444 ||
@@ -644,7 +647,7 @@ static void *vaapi_create_tex_internal(obs_data_t *settings, obs_encoder_t *enco
 	if (!vaapi_test_texencode(enc)) {
 		vaapi_destroy(enc);
 		blog(LOG_WARNING, "VAAPI: Falling back to %s encoder", fallback);
-		return obs_encoder_create_rerouted(encoder, fallback);
+		return NULL;
 	}
 	return enc;
 }
@@ -807,6 +810,7 @@ static bool vaapi_encode_internal(struct vaapi_encoder *enc, AVFrame *frame, str
 		} else
 			#endif
 			if (enc->codec == CODEC_H264) {
+		encodetron_8bit_hdr_active = true;
 				packet->keyframe = obs_avc_keyframe(packet->data, packet->size);
 			} else if (enc->codec == CODEC_AV1) {
 				packet->keyframe = obs_av1_keyframe(packet->data, packet->size);
