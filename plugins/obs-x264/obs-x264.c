@@ -713,9 +713,18 @@ static void update_params(struct obs_x264 *obsx264, obs_data_t *settings, const 
 #else
 	obsx264->params.b_vfr_input = false;
 #endif
+	if (!use_bufsize && buffer_size < bitrate * 2)
+		buffer_size = bitrate * 2;
 	obsx264->params.rc.i_vbv_max_bitrate = bitrate;
 	obsx264->params.rc.i_vbv_buffer_size = buffer_size;
 	obsx264->params.rc.i_bitrate = bitrate;
+	if (rc == RATE_CONTROL_CBR || rc == RATE_CONTROL_VBR) {
+		obsx264->params.rc.f_rate_tolerance = 0.1f;
+		if (obsx264->params.rc.i_qp_min < 12)
+			obsx264->params.rc.i_qp_min = 12;
+		if (obsx264->params.rc.i_qp_step < 8)
+			obsx264->params.rc.i_qp_step = 8;
+	}
 	obsx264->params.i_width = width;
 	int luma_qp_off = (int)obs_data_get_int(settings, "luma_qp_offset");
 	int chroma_qp_off = (int)obs_data_get_int(settings, "chroma_qp_offset");

@@ -444,3 +444,132 @@ bool HighContrastEnabled()
 
 	return false;
 }
+
+
+void SetCpuThreadMode(int mode)
+{
+	DWORD_PTR procMask = 0, sysMask = 0;
+	if (!GetProcessAffinityMask(GetCurrentProcess(), &procMask, &sysMask))
+		return;
+
+	if (mode != 1 && mode != 2) {
+		SetProcessAffinityMask(GetCurrentProcess(), sysMask);
+		return;
+	}
+
+	DWORD len = 0;
+	GetLogicalProcessorInformationEx(RelationProcessorCore, nullptr, &len);
+	if (len == 0)
+		return;
+
+	std::vector<uint8_t> buf(len);
+	auto *info = reinterpret_cast<PSYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX>(buf.data());
+	if (!GetLogicalProcessorInformationEx(RelationProcessorCore, info, &len))
+		return;
+
+	DWORD_PTR allMask = 0;
+	DWORD_PTR physMask = 0;
+	DWORD offset = 0;
+	while (offset < len) {
+		auto *cur = reinterpret_cast<PSYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX>(buf.data() + offset);
+		if (cur->Relationship == RelationProcessorCore && cur->Processor.GroupCount > 0 &&
+		    cur->Processor.GroupMask[0].Group == 0) {
+			KAFFINITY m = cur->Processor.GroupMask[0].Mask;
+			if (m != 0) {
+				allMask |= m;
+				physMask |= (m & (~m + 1));
+			}
+		}
+		offset += cur->Size;
+	}
+
+	DWORD_PTR targetMask = (mode == 1) ? physMask : (allMask & ~physMask);
+	if (targetMask == 0)
+		targetMask = sysMask;
+	SetProcessAffinityMask(GetCurrentProcess(), targetMask);
+}
+
+
+void ApplyStartupCpuIsolation(int argc, char *argv[])
+{
+	(void)argc;
+	(void)argv;
+	std::vector<std::wstring> paths;
+	wchar_t exePath[MAX_PATH] = {0};
+	if (GetModuleFileNameW(nullptr, exePath, MAX_PATH) > 0) {
+		std::wstring dir(exePath);
+		size_t pos = dir.find_last_of(L"\\/");
+		if (pos != std::wstring::npos) {
+			dir = dir.substr(0, pos);
+			paths.push_back(dir + L"\\..\\..\\config\\obs-studio\\global.ini");
+		}
+	}
+	wchar_t appData[MAX_PATH] = {0};
+	if (GetEnvironmentVariableW(L"APPDATA", appData, MAX_PATH) > 0) {
+		paths.push_back(std::wstring(appData) + L"\\obs-studio\\global.ini");
+	}
+
+	int mode = 0;
+	for (const auto &p : paths) {
+		FILE *f = _wfopen(p.c_str(), L"r");
+		if (!f)
+			continue;
+		char line[512];
+		bool inGeneral = false;
+		while (fgets(line, sizeof(line), f)) {
+			if (line[0] == '[') {
+				inGeneral = (strncmp(line, "[General]", 9) == 0);
+				continue;
+			}
+			if (inGeneral && strncmp(line, "CpuThreadMode=", 14) == 0) {
+				mode = atoi(line + 14);
+				break;
+			}
+		}
+		fclose(f);
+		if (mode == 1 || mode == 2)
+			break;
+	}
+
+	if (mode == 1 || mode == 2)
+		SetCpuThreadMode(mode);
+}
+
+bool LaunchProgramOnOppositeCores(const std::string &program, const std::string &args, int encodetronThreadMode)
+{
+	if (program.empty()) return false;
+	int targetMode = (encodetronThreadMode == 1) ? 2 : ((encodetronThreadMode == 2) ? 1 : 0);
+	DWORD_PTR procMask = 0, sysMask = 0, targetMask = 0;
+	if (GetProcessAffinityMask(GetCurrentProcess(), &procMask, &sysMask)) {
+		targetMask = sysMask;
+		DWORD len = 0;
+		GetLogicalProcessorInformationEx(RelationProcessorCore, nullptr, &len);
+		if (len > 0 && (targetMode == 1 || targetMode == 2)) {
+			std::vector<uint8_t> buf(len);
+			auto *info = reinterpret_cast<PSYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX>(buf.data());
+			if (GetLogicalProcessorInformationEx(RelationProcessorCore, info, &len)) {
+				DWORD_PTR allMask = 0, physMask = 0;
+				for (DWORD off = 0; off < len; ) {
+					auto *cur = reinterpret_cast<PSYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX>(buf.data() + off);
+					if (cur->Relationship == RelationProcessorCore && cur->Processor.GroupCount > 0 && cur->Processor.GroupMask[0].Group == 0) {
+						KAFFINITY m = cur->Processor.GroupMask[0].Mask;
+						if (m != 0) { allMask |= m; physMask |= (m & (~m + 1)); }
+					}
+					off += cur->Size;
+				}
+				DWORD_PTR cand = (targetMode == 1) ? physMask : (allMask & ~physMask);
+				if (cand != 0) targetMask = cand;
+			}
+		}
+	}
+	std::string fullCmd = "\"" + program + "\"" + (args.empty() ? "" : " " + args);
+	int wlen = MultiByteToWideChar(CP_UTF8, 0, fullCmd.c_str(), -1, nullptr, 0);
+	if (wlen <= 0) return false;
+	std::vector<wchar_t> wcmd(wlen);
+	MultiByteToWideChar(CP_UTF8, 0, fullCmd.c_str(), -1, wcmd.data(), wlen);
+	STARTUPINFOW si{}; si.cb = sizeof(si); PROCESS_INFORMATION pi{};
+	if (!CreateProcessW(nullptr, wcmd.data(), nullptr, nullptr, FALSE, CREATE_SUSPENDED, nullptr, nullptr, &si, &pi)) return false;
+	if (targetMask != 0) SetProcessAffinityMask(pi.hProcess, targetMask);
+	ResumeThread(pi.hThread); CloseHandle(pi.hThread); CloseHandle(pi.hProcess);
+	return true;
+}

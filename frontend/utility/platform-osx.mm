@@ -359,3 +359,95 @@ bool HighContrastEnabled()
 {
     return [[NSWorkspace sharedWorkspace] accessibilityDisplayShouldIncreaseContrast];
 }
+
+
+
+#include <pthread/qos.h>
+#include <mach/mach.h>
+#include <mach/thread_policy.h>
+#include <cstdlib>
+#include <cstdio>
+#include <cstring>
+#include <string>
+#include <vector>
+
+static void ApplyMacThreadPolicy(int mode)
+{
+	if (mode == 1) {
+		pthread_set_qos_class_self_np(QOS_CLASS_USER_INTERACTIVE, 0);
+#if defined(__x86_64__)
+		thread_affinity_policy_data_t policy = {1};
+		thread_policy_set(mach_thread_self(), THREAD_AFFINITY_POLICY, (thread_policy_t)&policy, THREAD_AFFINITY_POLICY_COUNT);
+#endif
+	} else if (mode == 2) {
+		pthread_set_qos_class_self_np(QOS_CLASS_BACKGROUND, 0);
+#if defined(__x86_64__)
+		thread_affinity_policy_data_t policy = {2};
+		thread_policy_set(mach_thread_self(), THREAD_AFFINITY_POLICY, (thread_policy_t)&policy, THREAD_AFFINITY_POLICY_COUNT);
+#endif
+	} else {
+		pthread_set_qos_class_self_np(QOS_CLASS_DEFAULT, 0);
+	}
+}
+
+void ApplyStartupCpuIsolation(int argc, char *argv[])
+{
+	(void)argc;
+	(void)argv;
+	const char *home = getenv("HOME");
+	if (!home || !*home)
+		return;
+	std::string p = std::string(home) + "/Library/Application Support/obs-studio/global.ini";
+	FILE *f = fopen(p.c_str(), "r");
+	if (!f)
+		return;
+	char line[512];
+	bool inGeneral = false;
+	int mode = 0;
+	while (fgets(line, sizeof(line), f)) {
+		if (line[0] == '[') {
+			inGeneral = (strncmp(line, "[General]", 9) == 0);
+			continue;
+		}
+		if (inGeneral && strncmp(line, "CpuThreadMode=", 14) == 0) {
+			mode = atoi(line + 14);
+			break;
+		}
+	}
+	fclose(f);
+	if (mode == 1 || mode == 2)
+		ApplyMacThreadPolicy(mode);
+}
+
+void SetCpuThreadMode(int mode)
+{
+	ApplyMacThreadPolicy(mode);
+}
+
+#include <unistd.h>
+bool LaunchProgramOnOppositeCores(const std::string &program, const std::string &args, int encodetronThreadMode)
+{
+	if (program.empty()) return false;
+	int targetMode = (encodetronThreadMode == 1) ? 2 : ((encodetronThreadMode == 2) ? 1 : 0);
+	bool isApp = (program.size() > 4 && program.substr(program.size() - 4) == ".app");
+	pid_t pid = fork();
+	if (pid < 0) return false;
+	if (pid == 0) {
+		setsid();
+		std::vector<std::string> tokens;
+		if (targetMode == 2) { tokens.push_back("taskpolicy"); tokens.push_back("-b"); }
+		if (isApp) {
+			tokens.push_back("open"); tokens.push_back("-a"); tokens.push_back(program);
+			if (!args.empty()) { tokens.push_back("--args"); tokens.push_back(args); }
+		} else {
+			tokens.push_back(program);
+			if (!args.empty()) tokens.push_back(args);
+		}
+		std::vector<char *> argv;
+		for (auto &t : tokens) argv.push_back(const_cast<char *>(t.c_str()));
+		argv.push_back(nullptr);
+		execvp(argv[0], argv.data());
+		_exit(127);
+	}
+	return true;
+}

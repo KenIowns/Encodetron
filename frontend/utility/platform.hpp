@@ -45,6 +45,9 @@ enum TaskbarOverlayStatus {
 };
 void TaskbarOverlayInit();
 void TaskbarOverlaySetStatus(TaskbarOverlayStatus status);
+void SetCpuThreadMode(int mode);
+void ApplyStartupCpuIsolation(int argc, char *argv[]);
+bool LaunchProgramOnOppositeCores(const std::string &program, const std::string &args, int encodetronThreadMode);
 
 #ifdef _WIN32
 class RunOnceMutex;

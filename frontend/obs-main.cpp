@@ -886,6 +886,7 @@ static void set_process_mitigation_policies()
 
 int main(int argc, char *argv[])
 {
+	ApplyStartupCpuIsolation(argc, argv);
 #ifndef _WIN32
 	using SignalHandlerCallback = decltype(OBSApp::sigIntSignalHandler);
 

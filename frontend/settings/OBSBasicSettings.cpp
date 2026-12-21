@@ -1,3 +1,5 @@
+#include <QFileDialog>
+#include <QProcess>
 #include <QGroupBox>
 #include <QFormLayout>
 #include <QIntValidator>
@@ -825,6 +827,9 @@ OBSBasicSettings::OBSBasicSettings(QWidget *parent)
 	HookWidget(ui->reconnectRetryDelay,  SCROLL_CHANGED, ADV_CHANGED);
 	HookWidget(ui->reconnectMaxRetries,  SCROLL_CHANGED, ADV_CHANGED);
 	HookWidget(ui->processPriority,      COMBO_CHANGED,  ADV_CHANGED);
+	HookWidget(ui->cpuThreadMode,        COMBO_CHANGED,  ADV_RESTART);
+	HookWidget(ui->oppositeCoreProgram,  EDIT_CHANGED,   ADV_CHANGED);
+	HookWidget(ui->oppositeCoreArgs,     EDIT_CHANGED,   ADV_CHANGED);
 	HookWidget(ui->confirmOnExit,        CHECK_CHANGED,  ADV_CHANGED);
 	HookWidget(ui->bindToIP,             COMBO_CHANGED,  ADV_CHANGED);
 	HookWidget(ui->ipFamily,             COMBO_CHANGED,  ADV_CHANGED);
@@ -834,6 +839,29 @@ OBSBasicSettings::OBSBasicSettings(QWidget *parent)
 	HookWidget(ui->autoRemux,            CHECK_CHANGED,  ADV_CHANGED);
 	HookWidget(ui->dynBitrate,           CHECK_CHANGED,  ADV_CHANGED);
 	/* clang-format on */
+
+ui->cpuThreadMode->addItem(QStringLiteral("All Threads (Default)"), 0);
+	ui->cpuThreadMode->addItem(QStringLiteral("Physical Cores Only (No Virtual Threads)"), 1);
+	ui->cpuThreadMode->addItem(QStringLiteral("Virtual Threads Only (SMT / Hyper-Threading Only)"), 2);
+
+	connect(ui->oppositeCoreBrowse, &QPushButton::clicked, this, [this]() {
+		QString file = QFileDialog::getOpenFileName(this, QStringLiteral("Select Program"), ui->oppositeCoreProgram->text());
+		if (!file.isEmpty())
+			ui->oppositeCoreProgram->setText(file);
+	});
+	connect(ui->oppositeCoreLaunch, &QPushButton::clicked, this, [this]() {
+		QString prog = ui->oppositeCoreProgram->text().trimmed();
+		QString args = ui->oppositeCoreArgs->text().trimmed();
+		if (prog.isEmpty())
+			return;
+		int mode = ui->cpuThreadMode->currentData().toInt();
+		config_set_string(App()->GetAppConfig(), "General", "OppositeCoreProgram", prog.toUtf8().constData());
+		config_set_string(App()->GetAppConfig(), "General", "OppositeCoreArgs", args.toUtf8().constData());
+		config_save_safe(App()->GetAppConfig(), "tmp", nullptr);
+		if (!LaunchProgramOnOppositeCores(prog.toStdString(), args.toStdString(), mode)) {
+			OBSMessageBox::warning(this, QStringLiteral("Launch Failed"), QStringLiteral("Could not start the selected program."));
+		}
+	});
 
 #define ADD_HOTKEY_FOCUS_TYPE(s) ui->hotkeyFocusType->addItem(QTStr("Basic.Settings.Advanced.Hotkeys." s), s)
 
@@ -3195,6 +3223,14 @@ void OBSBasicSettings::LoadAdvancedSettings()
 	ui->enableLowLatencyMode->setToolTip(QTStr("Basic.Settings.Advanced.Network.TCPPacing.Tooltip"));
 #endif
 #if defined(_WIN32) || defined(__APPLE__) || defined(__linux__)
+	int threadMode = (int)config_get_int(App()->GetAppConfig(), "General", "CpuThreadMode");
+	if (threadMode < 0 || threadMode > 2)
+		threadMode = 0;
+	ui->cpuThreadMode->setCurrentIndex(threadMode);
+	const char *oppProg = config_get_string(App()->GetAppConfig(), "General", "OppositeCoreProgram");
+	ui->oppositeCoreProgram->setText(oppProg ? QString::fromUtf8(oppProg) : QString());
+	const char *oppArgs = config_get_string(App()->GetAppConfig(), "General", "OppositeCoreArgs");
+	ui->oppositeCoreArgs->setText(oppArgs ? QString::fromUtf8(oppArgs) : QString());
 	bool browserHWAccel = config_get_bool(App()->GetAppConfig(), "General", "BrowserHWAccel");
 	ui->browserHWAccel->setChecked(browserHWAccel);
 	prevBrowserAccel = ui->browserHWAccel->isChecked();
@@ -3795,6 +3831,28 @@ void OBSBasicSettings::SaveAdvancedSettings()
 	SaveCheckBox(ui->enableLowLatencyMode, "Output", "LowLatencyEnable");
 #endif
 #if defined(_WIN32) || defined(__APPLE__) || defined(__linux__)
+	bool cpuModeChanged = WidgetChanged(ui->cpuThreadMode);
+	int threadMode = ui->cpuThreadMode->currentData().toInt();
+	config_set_int(App()->GetAppConfig(), "General", "CpuThreadMode", threadMode);
+	config_set_string(App()->GetAppConfig(), "General", "OppositeCoreProgram", ui->oppositeCoreProgram->text().trimmed().toUtf8().constData());
+	config_set_string(App()->GetAppConfig(), "General", "OppositeCoreArgs", ui->oppositeCoreArgs->text().trimmed().toUtf8().constData());
+	SetCpuThreadMode(threadMode);
+	if (cpuModeChanged) {
+		config_save_safe(App()->GetAppConfig(), "tmp", nullptr);
+		QMessageBox::StandardButton btn = OBSMessageBox::question(
+			this, QStringLiteral("Restart Required"),
+			QTStr("Basic.Settings.ProgramRestart") + QStringLiteral("\n\nRestart Encodetron now?"));
+		if (btn == QMessageBox::Yes) {
+			QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
+			env.remove(QStringLiteral("ENCODETRON_CPUS_ISOLATED"));
+			QProcess proc;
+			proc.setProgram(QCoreApplication::applicationFilePath());
+			proc.setArguments(QCoreApplication::arguments().mid(1));
+			proc.setProcessEnvironment(env);
+			proc.startDetached();
+			QMetaObject::invokeMethod(App(), "quit", Qt::QueuedConnection);
+		}
+	}
 	bool browserHWAccel = ui->browserHWAccel->isChecked();
 	config_set_bool(App()->GetAppConfig(), "General", "BrowserHWAccel", browserHWAccel);
 #endif

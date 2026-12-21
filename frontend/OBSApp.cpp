@@ -326,6 +326,7 @@ bool OBSApp::InitGlobalConfigDefaults()
 	config_set_default_uint(appConfig, "General", "MaxLogs", 10);
 	config_set_default_int(appConfig, "General", "InfoIncrement", -1);
 	config_set_default_string(appConfig, "General", "ProcessPriority", "Normal");
+	config_set_default_int(appConfig, "General", "CpuThreadMode", 0);
 	config_set_default_bool(appConfig, "General", "EnableAutoUpdates", true);
 
 #if _WIN32
@@ -1135,6 +1136,7 @@ void OBSApp::AppInit()
 	if (!InitGlobalConfig()) {
 		throw "Failed to initialize global config";
 	}
+	SetCpuThreadMode((int)config_get_int(appConfig, "General", "CpuThreadMode"));
 	if (!InitLocale()) {
 		throw "Failed to load locale";
 	}

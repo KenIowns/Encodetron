@@ -325,3 +325,279 @@ bool HighContrastEnabled()
 
 	return reply.value().toUInt() != 0;
 }
+
+
+#include <sched.h>
+#include <dirent.h>
+#include <sys/syscall.h>
+#include <unistd.h>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <set>
+
+void SetCpuThreadMode(int mode)
+{
+	cpu_set_t cpuset;
+	CPU_ZERO(&cpuset);
+
+	std::set<int> allCpus;
+	std::set<int> physCpus;
+	DIR *cpuDir = opendir("/sys/devices/system/cpu");
+	if (cpuDir) {
+		struct dirent *ent;
+		while ((ent = readdir(cpuDir)) != nullptr) {
+			if (strncmp(ent->d_name, "cpu", 3) != 0 || ent->d_name[3] < '0' || ent->d_name[3] > '9')
+				continue;
+			int cpuId = atoi(ent->d_name + 3);
+			if (cpuId >= 0 && cpuId < CPU_SETSIZE)
+				allCpus.insert(cpuId);
+			char path[512];
+			snprintf(path, sizeof(path), "/sys/devices/system/cpu/%s/topology/thread_siblings_list", ent->d_name);
+			FILE *f = fopen(path, "r");
+			if (f) {
+				int firstCpu = -1;
+				if (fscanf(f, "%d", &firstCpu) == 1 && firstCpu >= 0 && firstCpu < CPU_SETSIZE)
+					physCpus.insert(firstCpu);
+				fclose(f);
+			}
+		}
+		closedir(cpuDir);
+	}
+
+	if (mode == 1 && !physCpus.empty()) {
+		for (int c : physCpus)
+			CPU_SET(c, &cpuset);
+	} else if (mode == 2 && !allCpus.empty()) {
+		for (int c : allCpus) {
+			if (physCpus.find(c) == physCpus.end())
+				CPU_SET(c, &cpuset);
+		}
+		if (CPU_COUNT(&cpuset) == 0) {
+			for (int c : allCpus)
+				CPU_SET(c, &cpuset);
+		}
+	} else if (!allCpus.empty()) {
+		for (int c : allCpus)
+			CPU_SET(c, &cpuset);
+	} else {
+		long ncpu = sysconf(_SC_NPROCESSORS_CONF);
+		if (ncpu <= 0 || ncpu > CPU_SETSIZE)
+			ncpu = CPU_SETSIZE;
+		for (long i = 0; i < ncpu; i++)
+			CPU_SET(i, &cpuset);
+	}
+
+	if (CPU_COUNT(&cpuset) == 0)
+		return;
+
+	sched_setaffinity(0, sizeof(cpu_set_t), &cpuset);
+	DIR *taskDir = opendir("/proc/self/task");
+	if (taskDir) {
+		struct dirent *tent;
+		while ((tent = readdir(taskDir)) != nullptr) {
+			pid_t tid = (pid_t)atoi(tent->d_name);
+			if (tid > 0)
+				syscall(SYS_sched_setaffinity, tid, sizeof(cpu_set_t), &cpuset);
+		}
+		closedir(taskDir);
+	}
+}
+
+
+#include <string>
+#include <vector>
+
+static int ReadStartupCpuThreadModeLinux()
+{
+	std::vector<std::string> paths;
+	char exePath[512] = {0};
+	ssize_t len = readlink("/proc/self/exe", exePath, sizeof(exePath) - 1);
+	if (len > 0) {
+		exePath[len] = '\0';
+		std::string dir(exePath);
+		size_t pos = dir.find_last_of('/');
+		if (pos != std::string::npos) {
+			dir = dir.substr(0, pos);
+			paths.push_back(dir + "/../../config/obs-studio/global.ini");
+		}
+	}
+	const char *xdg = getenv("XDG_CONFIG_HOME");
+	const char *home = getenv("HOME");
+	if (xdg && *xdg)
+		paths.push_back(std::string(xdg) + "/obs-studio/global.ini");
+	else if (home && *home)
+		paths.push_back(std::string(home) + "/.config/obs-studio/global.ini");
+
+	for (const auto &p : paths) {
+		FILE *f = fopen(p.c_str(), "r");
+		if (!f)
+			continue;
+		char line[512];
+		bool inGeneral = false;
+		int mode = 0;
+		while (fgets(line, sizeof(line), f)) {
+			if (line[0] == '[') {
+				inGeneral = (strncmp(line, "[General]", 9) == 0);
+				continue;
+			}
+			if (inGeneral && strncmp(line, "CpuThreadMode=", 14) == 0) {
+				mode = atoi(line + 14);
+				break;
+			}
+		}
+		fclose(f);
+		if (mode == 1 || mode == 2)
+			return mode;
+	}
+	return 0;
+}
+
+void ApplyStartupCpuIsolation(int argc, char *argv[])
+{
+	int mode = ReadStartupCpuThreadModeLinux();
+	if (mode != 1 && mode != 2)
+		return;
+
+	if (getenv("ENCODETRON_CPUS_ISOLATED") != nullptr) {
+		unsetenv("ENCODETRON_CPUS_ISOLATED");
+		SetCpuThreadMode(mode);
+		return;
+	}
+
+	std::set<int> allCpus;
+	std::set<int> physCpus;
+	DIR *cpuDir = opendir("/sys/devices/system/cpu");
+	if (cpuDir) {
+		struct dirent *ent;
+		while ((ent = readdir(cpuDir)) != nullptr) {
+			if (strncmp(ent->d_name, "cpu", 3) != 0 || ent->d_name[3] < '0' || ent->d_name[3] > '9')
+				continue;
+			int cpuId = atoi(ent->d_name + 3);
+			if (cpuId >= 0 && cpuId < CPU_SETSIZE)
+				allCpus.insert(cpuId);
+			char path[512];
+			snprintf(path, sizeof(path), "/sys/devices/system/cpu/%s/topology/thread_siblings_list", ent->d_name);
+			FILE *f = fopen(path, "r");
+			if (f) {
+				int firstCpu = -1;
+				if (fscanf(f, "%d", &firstCpu) == 1 && firstCpu >= 0 && firstCpu < CPU_SETSIZE)
+					physCpus.insert(firstCpu);
+				fclose(f);
+			}
+		}
+		closedir(cpuDir);
+	}
+
+	std::string cpuList;
+	if (mode == 1) {
+		for (int c : physCpus) {
+			if (!cpuList.empty())
+				cpuList += ",";
+			cpuList += std::to_string(c);
+		}
+	} else {
+		for (int c : allCpus) {
+			if (physCpus.find(c) == physCpus.end()) {
+				if (!cpuList.empty())
+					cpuList += ",";
+				cpuList += std::to_string(c);
+			}
+		}
+	}
+
+	if (cpuList.empty())
+		return;
+
+	setenv("ENCODETRON_CPUS_ISOLATED", "1", 1);
+	std::string prop = "AllowedCPUs=" + cpuList;
+	std::vector<char *> args;
+	args.push_back(const_cast<char *>("systemd-run"));
+	args.push_back(const_cast<char *>("--user"));
+	args.push_back(const_cast<char *>("--scope"));
+	args.push_back(const_cast<char *>("-p"));
+	args.push_back(const_cast<char *>(prop.c_str()));
+	for (int i = 0; i < argc; i++)
+		args.push_back(argv[i]);
+	args.push_back(nullptr);
+
+	execvp("systemd-run", args.data());
+	SetCpuThreadMode(mode);
+}
+
+static std::vector<std::string> SplitArgsSimple(const std::string &args)
+{
+	std::vector<std::string> out;
+	std::string cur;
+	bool inQ = false;
+	char qC = 0;
+	for (char c : args) {
+		if (inQ) {
+			if (c == qC) inQ = false;
+			else cur.push_back(c);
+		} else if (c == '"' || c == '\'') {
+			inQ = true; qC = c;
+		} else if (c == ' ' || c == '\t') {
+			if (!cur.empty()) { out.push_back(cur); cur.clear(); }
+		} else cur.push_back(c);
+	}
+	if (!cur.empty()) out.push_back(cur);
+	return out;
+}
+
+bool LaunchProgramOnOppositeCores(const std::string &program, const std::string &args, int encodetronThreadMode)
+{
+	if (program.empty()) return false;
+	int targetMode = (encodetronThreadMode == 1) ? 2 : ((encodetronThreadMode == 2) ? 1 : 0);
+	std::string cpuList;
+	if (targetMode == 1 || targetMode == 2) {
+		std::set<int> allCpus, physCpus;
+		if (DIR *cpuDir = opendir("/sys/devices/system/cpu")) {
+			struct dirent *ent;
+			while ((ent = readdir(cpuDir)) != nullptr) {
+				if (strncmp(ent->d_name, "cpu", 3) != 0 || ent->d_name[3] < '0' || ent->d_name[3] > '9') continue;
+				int cpuId = atoi(ent->d_name + 3);
+				if (cpuId >= 0 && cpuId < CPU_SETSIZE) allCpus.insert(cpuId);
+				char path[512];
+				snprintf(path, sizeof(path), "/sys/devices/system/cpu/%s/topology/thread_siblings_list", ent->d_name);
+				if (FILE *f = fopen(path, "r")) {
+					int firstCpu = -1;
+					if (fscanf(f, "%d", &firstCpu) == 1 && firstCpu >= 0 && firstCpu < CPU_SETSIZE) physCpus.insert(firstCpu);
+					fclose(f);
+				}
+			}
+			closedir(cpuDir);
+		}
+		for (int c : (targetMode == 1 ? physCpus : allCpus)) {
+			if (targetMode == 2 && physCpus.count(c)) continue;
+			if (!cpuList.empty()) cpuList += ",";
+			cpuList += std::to_string(c);
+		}
+	}
+	std::vector<std::string> cmdTokens;
+	if (program.size() > 8 && program.substr(program.size() - 8) == ".desktop") {
+		cmdTokens = {"gio", "launch", program};
+	} else {
+		cmdTokens = {program};
+	}
+	for (const auto &a : SplitArgsSimple(args)) cmdTokens.push_back(a);
+	pid_t pid = fork();
+	if (pid < 0) return false;
+	if (pid == 0) {
+		setsid();
+		unsetenv("ENCODETRON_CPUS_ISOLATED");
+		if (!cpuList.empty()) {
+			std::string prop = "AllowedCPUs=" + cpuList;
+			std::vector<char *> sArgs = {const_cast<char *>("systemd-run"), const_cast<char *>("--user"), const_cast<char *>("--scope"), const_cast<char *>("-p"), const_cast<char *>(prop.c_str())};
+			for (auto &t : cmdTokens) sArgs.push_back(const_cast<char *>(t.c_str()));
+			sArgs.push_back(nullptr);
+			execvp("systemd-run", sArgs.data());
+		}
+		std::vector<char *> dArgs;
+		for (auto &t : cmdTokens) dArgs.push_back(const_cast<char *>(t.c_str()));
+		dArgs.push_back(nullptr);
+		execvp(dArgs[0], dArgs.data());
+		_exit(127);
+	}
+	return true;
+}
