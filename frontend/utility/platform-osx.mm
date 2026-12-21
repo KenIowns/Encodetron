@@ -373,14 +373,18 @@ bool HighContrastEnabled()
 
 static void ApplyMacThreadPolicy(int mode)
 {
-	if (mode == 1) {
+	if (mode == 3) {
 		pthread_set_qos_class_self_np(QOS_CLASS_USER_INTERACTIVE, 0);
+	} else if (mode == 4) {
+		pthread_set_qos_class_self_np(QOS_CLASS_BACKGROUND, 0);
+	} else if (mode == 1) {
+		pthread_set_qos_class_self_np(QOS_CLASS_USER_INITIATED, 0);
 #if defined(__x86_64__)
 		thread_affinity_policy_data_t policy = {1};
 		thread_policy_set(mach_thread_self(), THREAD_AFFINITY_POLICY, (thread_policy_t)&policy, THREAD_AFFINITY_POLICY_COUNT);
 #endif
 	} else if (mode == 2) {
-		pthread_set_qos_class_self_np(QOS_CLASS_BACKGROUND, 0);
+		pthread_set_qos_class_self_np(QOS_CLASS_UTILITY, 0);
 #if defined(__x86_64__)
 		thread_affinity_policy_data_t policy = {2};
 		thread_policy_set(mach_thread_self(), THREAD_AFFINITY_POLICY, (thread_policy_t)&policy, THREAD_AFFINITY_POLICY_COUNT);
@@ -392,31 +396,19 @@ static void ApplyMacThreadPolicy(int mode)
 
 void ApplyStartupCpuIsolation(int argc, char *argv[])
 {
-	(void)argc;
-	(void)argv;
+	(void)argc; (void)argv;
 	const char *home = getenv("HOME");
-	if (!home || !*home)
-		return;
+	if (!home || !*home) return;
 	std::string p = std::string(home) + "/Library/Application Support/obs-studio/global.ini";
 	FILE *f = fopen(p.c_str(), "r");
-	if (!f)
-		return;
-	char line[512];
-	bool inGeneral = false;
-	int mode = 0;
+	if (!f) return;
+	char line[512]; bool inGeneral = false; int mode = 0;
 	while (fgets(line, sizeof(line), f)) {
-		if (line[0] == '[') {
-			inGeneral = (strncmp(line, "[General]", 9) == 0);
-			continue;
-		}
-		if (inGeneral && strncmp(line, "CpuThreadMode=", 14) == 0) {
-			mode = atoi(line + 14);
-			break;
-		}
+		if (line[0] == '[') { inGeneral = (strncmp(line, "[General]", 9) == 0); continue; }
+		if (inGeneral && strncmp(line, "CpuThreadMode=", 14) == 0) { mode = atoi(line + 14); break; }
 	}
 	fclose(f);
-	if (mode == 1 || mode == 2)
-		ApplyMacThreadPolicy(mode);
+	if (mode >= 1 && mode <= 4) ApplyMacThreadPolicy(mode);
 }
 
 void SetCpuThreadMode(int mode)
@@ -428,14 +420,15 @@ void SetCpuThreadMode(int mode)
 bool LaunchProgramOnOppositeCores(const std::string &program, const std::string &args, int encodetronThreadMode)
 {
 	if (program.empty()) return false;
-	int targetMode = (encodetronThreadMode == 1) ? 2 : ((encodetronThreadMode == 2) ? 1 : 0);
+	int targetMode = (encodetronThreadMode == 1) ? 2 : ((encodetronThreadMode == 2) ? 1 : ((encodetronThreadMode == 3) ? 4 : ((encodetronThreadMode == 4) ? 3 : 0)));
 	bool isApp = (program.size() > 4 && program.substr(program.size() - 4) == ".app");
 	pid_t pid = fork();
 	if (pid < 0) return false;
 	if (pid == 0) {
 		setsid();
 		std::vector<std::string> tokens;
-		if (targetMode == 2) { tokens.push_back("taskpolicy"); tokens.push_back("-b"); }
+		if (targetMode == 2 || targetMode == 4) { tokens.push_back("taskpolicy"); tokens.push_back("-b"); }
+		else if (targetMode == 3) { tokens.push_back("taskpolicy"); tokens.push_back("-B"); }
 		if (isApp) {
 			tokens.push_back("open"); tokens.push_back("-a"); tokens.push_back(program);
 			if (!args.empty()) { tokens.push_back("--args"); tokens.push_back(args); }

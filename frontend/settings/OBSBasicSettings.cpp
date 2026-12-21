@@ -843,6 +843,8 @@ OBSBasicSettings::OBSBasicSettings(QWidget *parent)
 ui->cpuThreadMode->addItem(QStringLiteral("All Threads (Default)"), 0);
 	ui->cpuThreadMode->addItem(QStringLiteral("Physical Cores Only (No Virtual Threads)"), 1);
 	ui->cpuThreadMode->addItem(QStringLiteral("Virtual Threads Only (SMT / Hyper-Threading Only)"), 2);
+	ui->cpuThreadMode->addItem(QStringLiteral("Performance Cores Only (P-Cores)"), 3);
+	ui->cpuThreadMode->addItem(QStringLiteral("Efficiency Cores Only (E-Cores)"), 4);
 
 	connect(ui->oppositeCoreBrowse, &QPushButton::clicked, this, [this]() {
 		QString file = QFileDialog::getOpenFileName(this, QStringLiteral("Select Program"), ui->oppositeCoreProgram->text());
@@ -3224,7 +3226,7 @@ void OBSBasicSettings::LoadAdvancedSettings()
 #endif
 #if defined(_WIN32) || defined(__APPLE__) || defined(__linux__)
 	int threadMode = (int)config_get_int(App()->GetAppConfig(), "General", "CpuThreadMode");
-	if (threadMode < 0 || threadMode > 2)
+	if (threadMode < 0 || threadMode > 4)
 		threadMode = 0;
 	ui->cpuThreadMode->setCurrentIndex(threadMode);
 	const char *oppProg = config_get_string(App()->GetAppConfig(), "General", "OppositeCoreProgram");
