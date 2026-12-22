@@ -558,6 +558,34 @@ void RestrictResetBitrates(initializer_list<QComboBox *> boxes, int maxbitrate);
 /* clang-format on */
 
 extern bool g_encodetronNewAdvancedMode;
+static void ApplyEncodetronVramLimit(OBSBasic *mainWin, uint32_t limitMB)
+{
+	obs_set_vram_limit_mb(limitMB);
+	if (!mainWin)
+		return;
+	if (limitMB > 0) {
+		if (mainWin->IsPreviewProgramMode())
+			QMetaObject::invokeMethod(mainWin, "SetPreviewProgramMode", Qt::DirectConnection, Q_ARG(bool, false));
+		QMetaObject::invokeMethod(mainWin, "DisablePreview", Qt::DirectConnection);
+		config_set_bool(mainWin->Config(), "BasicWindow", "PreviewEnabled", false);
+		config_set_bool(App()->GetAppConfig(), "General", "BrowserHWAccel", false);
+		if (limitMB <= 192 && mainWin->Config()) {
+			config_set_string(mainWin->Config(), "Video", "RenderPrecision", "8");
+		}
+		obs_enum_sources([](void *, obs_source_t *src) {
+			obs_source_enum_filters(src, [](obs_source_t *, obs_source_t *flt, void *) {
+				const char *id = obs_source_get_id(flt);
+				if (id && strstr(id, "bg_removal") != nullptr)
+					obs_source_set_enabled(flt, false);
+			}, nullptr);
+			return true;
+		}, nullptr);
+	} else {
+		QMetaObject::invokeMethod(mainWin, "EnablePreview", Qt::DirectConnection);
+		config_set_bool(mainWin->Config(), "BasicWindow", "PreviewEnabled", true);
+	}
+}
+
 static void ApplyEncodetronAdvModeUi(OBSBasicSettings *dlg, Ui::OBSBasicSettings *ui, int modeIdx);
 
 OBSBasicSettings::OBSBasicSettings(QWidget *parent)
@@ -806,6 +834,11 @@ OBSBasicSettings::OBSBasicSettings(QWidget *parent)
 	HookWidget(ui->colorRange,           COMBO_CHANGED,  ADV_CHANGED);
 	HookWidget(ui->sdrWhiteLevel,        SCROLL_CHANGED, ADV_CHANGED);
 	HookWidget(ui->hdrNominalPeakLevel,  SCROLL_CHANGED, ADV_CHANGED);
+	ui->vramLimitMB->setEditable(true);
+	ui->vramLimitMB->addItem(QStringLiteral("Auto (Unlimited)"), 0);
+	for (uint32_t mb : {8u, 16u, 32u, 64u, 128u, 192u, 256u, 512u, 1024u, 2048u, 4096u, 8192u, 16384u})
+		ui->vramLimitMB->addItem(QString::number(mb) + QStringLiteral(" MB"), mb);
+	HookWidget(ui->vramLimitMB,          CBEDIT_CHANGED, ADV_RESTART);
 	HookWidget(ui->disableOSXVSync,      CHECK_CHANGED,  ADV_CHANGED);
 	HookWidget(ui->resetOSXVSync,        CHECK_CHANGED,  ADV_CHANGED);
 	if (obs_audio_monitoring_available())
@@ -1443,6 +1476,8 @@ static void ApplyEncodetronAdvModeUi(OBSBasicSettings *dlg, Ui::OBSBasicSettings
 	ui->advOutRecBitDepth->setVisible(isNewAdv);
 	ui->label_advOutBitDepth->setVisible(isNewAdv);
 	ui->label_advOutRecBitDepth->setVisible(isNewAdv);
+	if (ui->label_vramLimitMB) ui->label_vramLimitMB->setVisible(isNewAdv);
+	if (ui->vramLimitMB) ui->vramLimitMB->setVisible(isNewAdv);
 	if (ui->formLayout_27) {
 		for (int r = 4; r < ui->formLayout_27->rowCount(); ++r) {
 			if (QLayoutItem *li = ui->formLayout_27->itemAt(r, QFormLayout::LabelRole)) {
@@ -3190,6 +3225,13 @@ void OBSBasicSettings::LoadAdvancedSettings()
 	ui->hdrNominalPeakLevel->setRange(80, 10000);
 	ui->sdrWhiteLevel->setValue(sdrWhiteLevel);
 	ui->hdrNominalPeakLevel->setValue(hdrNominalPeakLevel);
+	uint32_t vramLimitMB = (uint32_t)config_get_uint(main->Config(), "Video", "VRAMLimitMB");
+	int vIdx = ui->vramLimitMB->findData(vramLimitMB);
+	if (vIdx != -1) ui->vramLimitMB->setCurrentIndex(vIdx);
+	else ui->vramLimitMB->setEditText(QString::number(vramLimitMB) + QStringLiteral(" MB"));
+	bool isNewAdvCur = (ui->outputMode->currentIndex() == 1);
+	ui->label_vramLimitMB->setVisible(isNewAdvCur);
+	ui->vramLimitMB->setVisible(isNewAdvCur);
 
 	SetComboByValue(ui->ipFamily, ipFamily);
 	if (!SetComboByValue(ui->bindToIP, bindIP)) {
@@ -3833,13 +3875,15 @@ void OBSBasicSettings::SaveAdvancedSettings()
 	SaveCheckBox(ui->enableLowLatencyMode, "Output", "LowLatencyEnable");
 #endif
 #if defined(_WIN32) || defined(__APPLE__) || defined(__linux__)
+	bool vramChanged = WidgetChanged(ui->vramLimitMB);
 	bool cpuModeChanged = WidgetChanged(ui->cpuThreadMode);
 	int threadMode = ui->cpuThreadMode->currentData().toInt();
 	config_set_int(App()->GetAppConfig(), "General", "CpuThreadMode", threadMode);
 	config_set_string(App()->GetAppConfig(), "General", "OppositeCoreProgram", ui->oppositeCoreProgram->text().trimmed().toUtf8().constData());
 	config_set_string(App()->GetAppConfig(), "General", "OppositeCoreArgs", ui->oppositeCoreArgs->text().trimmed().toUtf8().constData());
 	SetCpuThreadMode(threadMode);
-	if (cpuModeChanged) {
+	if (cpuModeChanged || vramChanged) {
+		config_save_safe(main->Config(), "tmp", nullptr);
 		config_save_safe(App()->GetAppConfig(), "tmp", nullptr);
 		QMessageBox::StandardButton btn = OBSMessageBox::question(
 			this, QStringLiteral("Restart Required"),
@@ -3883,6 +3927,18 @@ void OBSBasicSettings::SaveAdvancedSettings()
 	SaveSpinBox(ui->sdrWhiteLevel, "Video", "SdrWhiteLevel");
 	SaveSpinBox(ui->hdrNominalPeakLevel, "Video", "HdrNominalPeakLevel");
 	obs_set_video_levels((float)ui->sdrWhiteLevel->value(), (float)ui->hdrNominalPeakLevel->value());
+	uint32_t parsedVramMB = 0;
+	{
+		QString txt = ui->vramLimitMB->currentText().trimmed();
+		int cIdx = ui->vramLimitMB->findText(txt);
+		if (cIdx != -1) parsedVramMB = ui->vramLimitMB->itemData(cIdx).toUInt();
+		else {
+			txt.remove(QStringLiteral("MB"), Qt::CaseInsensitive);
+			parsedVramMB = txt.trimmed().toUInt();
+		}
+	}
+	config_set_uint(main->Config(), "Video", "VRAMLimitMB", parsedVramMB);
+	ApplyEncodetronVramLimit(main, parsedVramMB);
 	if (obs_audio_monitoring_available()) {
 		SaveCombo(ui->monitoringDevice, "Audio", "MonitoringDeviceName");
 		SaveComboData(ui->monitoringDevice, "Audio", "MonitoringDeviceId");

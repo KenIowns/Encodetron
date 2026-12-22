@@ -1,3 +1,4 @@
+#include <dxgi1_4.h>
 /******************************************************************************
     Copyright (C) 2023 by Lain Bailey <lain@obsproject.com>
 

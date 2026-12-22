@@ -1376,6 +1376,55 @@ uint32_t gs_get_height(void)
 	return graphics->exports.device_get_height(graphics->device);
 }
 
+extern uint32_t obs_get_vram_limit_mb(void);
+static pthread_mutex_t g_gs_vram_mtx = PTHREAD_MUTEX_INITIALIZER;
+static uint64_t g_gs_vram_bytes = 0;
+struct gs_vram_entry { void *ptr; uint64_t bytes; };
+static DARRAY(struct gs_vram_entry) g_gs_vram_entries;
+
+static uint64_t gs_calc_vram_bytes(uint32_t w, uint32_t h, enum gs_color_format fmt)
+{
+	uint32_t bpp = gs_get_format_bpp(fmt);
+	if (bpp == 0) bpp = 32;
+	return ((uint64_t)w * (uint64_t)h * (uint64_t)bpp + 7ULL) / 8ULL;
+}
+
+static bool gs_vram_try_reserve(uint64_t bytes)
+{
+	uint32_t limit_mb = obs_get_vram_limit_mb();
+	if (limit_mb == 0) return true;
+	uint64_t max_bytes = (uint64_t)limit_mb * 1024ULL * 1024ULL;
+	pthread_mutex_lock(&g_gs_vram_mtx);
+	bool ok = (g_gs_vram_bytes + bytes <= max_bytes);
+	pthread_mutex_unlock(&g_gs_vram_mtx);
+	return ok;
+}
+
+static void gs_vram_record(void *ptr, uint64_t bytes)
+{
+	if (!ptr) return;
+	pthread_mutex_lock(&g_gs_vram_mtx);
+	g_gs_vram_bytes += bytes;
+	struct gs_vram_entry e = {ptr, bytes};
+	da_push_back(g_gs_vram_entries, &e);
+	pthread_mutex_unlock(&g_gs_vram_mtx);
+}
+
+static void gs_vram_release(void *ptr)
+{
+	if (!ptr) return;
+	pthread_mutex_lock(&g_gs_vram_mtx);
+	for (size_t i = 0; i < g_gs_vram_entries.num; i++) {
+		if (g_gs_vram_entries.array[i].ptr == ptr) {
+			uint64_t b = g_gs_vram_entries.array[i].bytes;
+			g_gs_vram_bytes = (g_gs_vram_bytes >= b) ? (g_gs_vram_bytes - b) : 0;
+			da_erase(g_gs_vram_entries, i);
+			break;
+		}
+	}
+	pthread_mutex_unlock(&g_gs_vram_mtx);
+}
+
 static inline bool is_pow2(uint32_t size)
 {
 	return size >= 2 && (size & (size - 1)) == 0;
@@ -1408,8 +1457,11 @@ gs_texture_t *gs_texture_create(uint32_t width, uint32_t height, enum gs_color_f
 		levels = 1;
 	}
 
-	return graphics->exports.device_texture_create(graphics->device, width, height, color_format, levels, data,
-						       flags);
+	uint64_t req_bytes = gs_calc_vram_bytes(width, height, color_format);
+	gs_texture_t *tex = graphics->exports.device_texture_create(graphics->device, width, height, color_format, levels, data, flags);
+	if (tex)
+		gs_vram_record(tex, req_bytes);
+	return tex;
 }
 
 #if defined(__linux__) || defined(__FreeBSD__) || defined(__DragonFly__)
@@ -1426,6 +1478,8 @@ gs_texture_t *gs_texture_create_from_dmabuf(unsigned int width, unsigned int hei
 
 bool gs_query_dmabuf_capabilities(enum gs_dmabuf_flags *dmabuf_flags, uint32_t **drm_formats, size_t *n_formats)
 {
+	if (obs_get_vram_limit_mb() > 0 && obs_get_vram_limit_mb() <= 256)
+		return false;
 	graphics_t *graphics = thread_graphics;
 
 	return graphics->exports.device_query_dmabuf_capabilities(graphics->device, dmabuf_flags, drm_formats,
@@ -1563,7 +1617,11 @@ gs_stagesurf_t *gs_stagesurface_create(uint32_t width, uint32_t height, enum gs_
 	if (!gs_valid("gs_stagesurface_create"))
 		return NULL;
 
-	return graphics->exports.device_stagesurface_create(graphics->device, width, height, color_format);
+	uint64_t req_bytes = gs_calc_vram_bytes(width, height, color_format);
+	gs_stagesurf_t *surf = graphics->exports.device_stagesurface_create(graphics->device, width, height, color_format);
+	if (surf)
+		gs_vram_record(surf, req_bytes);
+	return surf;
 }
 
 gs_samplerstate_t *gs_samplerstate_create(const struct gs_sampler_info *info)
@@ -2417,6 +2475,7 @@ void gs_shader_set_next_sampler(gs_sparam_t *param, gs_samplerstate_t *sampler)
 
 void gs_texture_destroy(gs_texture_t *tex)
 {
+	gs_vram_release(tex);
 	graphics_t *graphics = thread_graphics;
 
 	if (!gs_valid("gs_texture_destroy"))
@@ -2586,6 +2645,7 @@ enum gs_color_format gs_voltexture_get_color_format(const gs_texture_t *voltex)
 
 void gs_stagesurface_destroy(gs_stagesurf_t *stagesurf)
 {
+	gs_vram_release(stagesurf);
 	graphics_t *graphics = thread_graphics;
 
 	if (!gs_valid("gs_stagesurface_destroy"))

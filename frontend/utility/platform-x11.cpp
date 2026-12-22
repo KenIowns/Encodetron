@@ -475,8 +475,53 @@ static int ReadStartupCpuThreadModeLinux()
 	return 0;
 }
 
+static void ApplyStartupVramEnvLinux()
+{
+	std::vector<std::string> baseDirs;
+	const char *xdg = getenv("XDG_CONFIG_HOME");
+	const char *home = getenv("HOME");
+	if (xdg && *xdg) baseDirs.push_back(std::string(xdg) + "/obs-studio/basic/profiles");
+	else if (home && *home) baseDirs.push_back(std::string(home) + "/.config/obs-studio/basic/profiles");
+	uint32_t limitMB = 0;
+	for (const auto &bd : baseDirs) {
+		DIR *d = opendir(bd.c_str());
+		if (!d) continue;
+		struct dirent *ent;
+		while ((ent = readdir(d)) != nullptr) {
+			if (ent->d_name[0] == '.') continue;
+			std::string ini = bd + "/" + ent->d_name + "/basic.ini";
+			FILE *f = fopen(ini.c_str(), "r");
+			if (!f) continue;
+			char line[512];
+			while (fgets(line, sizeof(line), f)) {
+				if (strncmp(line, "VRAMLimitMB=", 12) == 0) {
+					uint32_t v = (uint32_t)strtoul(line + 12, nullptr, 10);
+					if (v > 0 && (limitMB == 0 || v < limitMB)) limitMB = v;
+				}
+			}
+			fclose(f);
+		}
+		closedir(d);
+	}
+	if (limitMB > 0 && limitMB <= 256) {
+		setenv("QT_QUICK_BACKEND", "software", 1);
+		if (limitMB <= 192) {
+			setenv("QT_OPENGL", "software", 1);
+			setenv("LIBGL_ALWAYS_SOFTWARE", "1", 1);
+			setenv("MESA_GL_VERSION_OVERRIDE", "3.3", 1);
+			setenv("MESA_GLSL_VERSION_OVERRIDE", "330", 1);
+			setenv("__GLX_VENDOR_LIBRARY_NAME", "mesa", 1);
+			setenv("__EGL_VENDOR_LIBRARY_FILENAMES", "/usr/share/glvnd/egl_vendor.d/50_mesa.json", 1);
+			setenv("CUDA_VISIBLE_DEVICES", "", 1);
+			setenv("VK_ICD_FILENAMES", "/usr/share/vulkan/icd.d/lvp_icd.x86_64.json", 1);
+			setenv("LIBGL_ALWAYS_SOFTWARE", "1", 1);
+		}
+	}
+}
+
 void ApplyStartupCpuIsolation(int argc, char *argv[])
 {
+	ApplyStartupVramEnvLinux();
 	int mode = ReadStartupCpuThreadModeLinux();
 	if (mode < 1 || mode > 4) return;
 	if (getenv("ENCODETRON_CPUS_ISOLATED") != nullptr) { unsetenv("ENCODETRON_CPUS_ISOLATED"); SetCpuThreadMode(mode); return; }

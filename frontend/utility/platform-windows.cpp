@@ -493,8 +493,40 @@ void SetCpuThreadMode(int mode)
 		SetProcessAffinityMask(GetCurrentProcess(), GetTargetCpuMaskWindows(mode, sysMask));
 }
 
+static void ApplyStartupVramEnvWin()
+{
+	wchar_t appData[MAX_PATH] = {0};
+	if (GetEnvironmentVariableW(L"APPDATA", appData, MAX_PATH) == 0) return;
+	std::wstring bd = std::wstring(appData) + L"\\obs-studio\\basic\\profiles";
+	WIN32_FIND_DATAW fd{};
+	HANDLE hFind = FindFirstFileW((bd + L"\\*").c_str(), &fd);
+	if (hFind == INVALID_HANDLE_VALUE) return;
+	uint32_t limitMB = 0;
+	do {
+		if ((fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) && fd.cFileName[0] != L'.') {
+			std::wstring ini = bd + L"\\" + fd.cFileName + L"\\basic.ini";
+			FILE *f = _wfopen(ini.c_str(), L"r");
+			if (!f) continue;
+			char line[512];
+			while (fgets(line, sizeof(line), f)) {
+				if (strncmp(line, "VRAMLimitMB=", 12) == 0) {
+					uint32_t v = (uint32_t)strtoul(line + 12, nullptr, 10);
+					if (v > 0 && (limitMB == 0 || v < limitMB)) limitMB = v;
+				}
+			}
+			fclose(f);
+		}
+	} while (FindNextFileW(hFind, &fd));
+	FindClose(hFind);
+	if (limitMB > 0 && limitMB <= 256) {
+		SetEnvironmentVariableW(L"QT_QUICK_BACKEND", L"software");
+		if (limitMB <= 192) SetEnvironmentVariableW(L"QT_OPENGL", L"software");
+	}
+}
+
 void ApplyStartupCpuIsolation(int argc, char *argv[])
 {
+	ApplyStartupVramEnvWin();
 	(void)argc; (void)argv;
 	std::vector<std::wstring> paths;
 	wchar_t exePath[MAX_PATH] = {0};

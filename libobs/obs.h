@@ -479,6 +479,8 @@ EXPORT bool obs_get_video_info(struct obs_video_info *ovi);
 /** Gets the SDR white level, returns 300.f if no video */
 EXPORT float obs_get_video_sdr_white_level(void);
 EXPORT void obs_set_8bit_hdr_active(bool active);
+EXPORT void obs_set_vram_limit_mb(uint32_t limit_mb);
+EXPORT uint32_t obs_get_vram_limit_mb(void);
 
 /** Gets the HDR nominal peak level, returns 1000.f if no video */
 EXPORT float obs_get_video_hdr_nominal_peak_level(void);

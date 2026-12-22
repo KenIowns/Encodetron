@@ -904,6 +904,12 @@ void OBSBasic::OBSInit()
 	int ret = 0;
 
 	ret = ResetVideo();
+	{
+		uint32_t startupVramLimit = (uint32_t)config_get_uint(Config(), "Video", "VRAMLimitMB");
+		obs_set_vram_limit_mb(startupVramLimit);
+		if (startupVramLimit > 0)
+			DisablePreview();
+	}
 
 	switch (ret) {
 	case OBS_VIDEO_MODULE_NOT_FOUND:
@@ -1394,6 +1400,27 @@ void OBSBasic::toggleMixerLayout()
 
 static inline int AttemptToResetVideo(struct obs_video_info *ovi)
 {
+	uint32_t limitMB = obs_get_vram_limit_mb();
+	if (limitMB > 0 && ovi) {
+		ovi->gpu_conversion = false;
+		if (limitMB <= 256)
+			ovi->output_format = VIDEO_FORMAT_NV12;
+		uint32_t maxW = 0, maxH = 0;
+		if (limitMB <= 16) { maxW = 640; maxH = 360; }
+		else if (limitMB <= 32) { maxW = 854; maxH = 480; }
+		else if (limitMB <= 64) { maxW = 1280; maxH = 720; }
+		else if (limitMB <= 192) { maxW = 1920; maxH = 1080; }
+		if (maxW > 0 && (ovi->base_width > maxW || ovi->base_height > maxH)) {
+			double scale = std::min((double)maxW / (double)ovi->base_width, (double)maxH / (double)ovi->base_height);
+			ovi->base_width = std::max(16u, ((uint32_t)(ovi->base_width * scale)) & ~1u);
+			ovi->base_height = std::max(16u, ((uint32_t)(ovi->base_height * scale)) & ~1u);
+		}
+		if (maxW > 0 && (ovi->output_width > maxW || ovi->output_height > maxH)) {
+			double scale = std::min((double)maxW / (double)ovi->output_width, (double)maxH / (double)ovi->output_height);
+			ovi->output_width = std::max(16u, ((uint32_t)(ovi->output_width * scale)) & ~1u);
+			ovi->output_height = std::max(16u, ((uint32_t)(ovi->output_height * scale)) & ~1u);
+		}
+	}
 	return obs_reset_video(ovi);
 }
 
@@ -1481,6 +1508,8 @@ static inline enum video_colorspace GetVideoColorSpaceFromName(const char *name)
 
 int OBSBasic::ResetVideo()
 {
+	if (Config())
+		obs_set_vram_limit_mb((uint32_t)config_get_uint(Config(), "Video", "VRAMLimitMB"));
 	if (outputHandler && outputHandler->Active()) {
 		return OBS_VIDEO_CURRENTLY_ACTIVE;
 	}

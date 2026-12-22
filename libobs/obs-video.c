@@ -23,6 +23,18 @@
 
 static bool encodetron_8bit_hdr_active = false;
 void obs_set_8bit_hdr_active(bool active) { encodetron_8bit_hdr_active = active; }
+static uint32_t encodetron_vram_limit_mb = 0;
+uint32_t obs_get_vram_limit_mb(void) { return encodetron_vram_limit_mb; }
+void obs_set_vram_limit_mb(uint32_t limit_mb)
+{
+	encodetron_vram_limit_mb = limit_mb;
+	if (!obs || !obs->video.graphics)
+		return;
+	struct obs_core_video *video = &obs->video;
+	gs_enter_context(video->graphics);
+	gs_flush();
+	gs_leave_context();
+}
 #include "graphics/vec4.h"
 #include "media-io/format-conversion.h"
 #include "media-io/video-frame.h"
