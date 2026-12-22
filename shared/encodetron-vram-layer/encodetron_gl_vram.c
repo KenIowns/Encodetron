@@ -15,6 +15,7 @@ static int gtry(uint64_t b){uint64_t l=glim();if(!l)return 1;InitOnceExecuteOnce
 static pthread_mutex_t g_m=PTHREAD_MUTEX_INITIALIZER;static uint64_t u=0;
 static uint64_t glim(void){const char *e=getenv("MESA_OVERRIDE_VRAM_SIZE");return(e&&*e)?strtoull(e,0,10)*1048576ULL:0;}
 static int gtry(uint64_t b){uint64_t l=glim();if(!l)return 1;pthread_mutex_lock(&g_m);if(u+b>l){pthread_mutex_unlock(&g_m);return 0;}u+=b;pthread_mutex_unlock(&g_m);return 1;}
+#endif
 #ifndef _WIN32
 #define GL_API __attribute__((visibility("default")))
 typedef unsigned int GLenum;typedef int GLint;typedef int GLsizei;typedef ptrdiff_t GLsizeiptr;
@@ -27,6 +28,4 @@ GL_API void glRenderbufferStorage(GLenum t,GLenum inf,GLsizei w,GLsizei h){stati
 GL_API void(*glXGetProcAddress(const unsigned char *n))(void){static void*(*f)(const unsigned char*)=0;if(!f)f=dlsym(RTLD_NEXT,"glXGetProcAddress");if(n){void *m=dlsym(RTLD_DEFAULT,(const char*)n);if(m&&(!strcmp((const char*)n,"glBufferData")||!strcmp((const char*)n,"glBufferStorage")||!strcmp((const char*)n,"glTexImage2D")||!strcmp((const char*)n,"glTexStorage2D")||!strcmp((const char*)n,"glTexImage3D")||!strcmp((const char*)n,"glRenderbufferStorage")))return m;}return f?f(n):0;}
 GL_API void(*glXGetProcAddressARB(const unsigned char *n))(void){return glXGetProcAddress(n);}
 GL_API void(*eglGetProcAddress(const char *n))(void){static void*(*f)(const char*)=0;if(!f)f=dlsym(RTLD_NEXT,"eglGetProcAddress");if(n&&(!strcmp(n,"glBufferData")||!strcmp(n,"glBufferStorage")||!strcmp(n,"glTexImage2D")||!strcmp(n,"glTexStorage2D")||!strcmp(n,"glTexImage3D")||!strcmp(n,"glRenderbufferStorage"))){void *m=dlsym(RTLD_DEFAULT,n);if(m)return m;}return f?f(n):0;}
-#else
-__declspec(dllexport) int encodetron_gl_win_ready(void){return glim()>0;}
 #endif
