@@ -583,6 +583,7 @@ static void ApplyEncodetronVramLimit(OBSBasic *mainWin, uint32_t limitMB)
 	} else {
 		QMetaObject::invokeMethod(mainWin, "EnablePreview", Qt::DirectConnection);
 		config_set_bool(mainWin->Config(), "BasicWindow", "PreviewEnabled", true);
+		config_set_bool(App()->GetAppConfig(), "General", "BrowserHWAccel", true);
 	}
 }
 
@@ -1478,6 +1479,26 @@ static void ApplyEncodetronAdvModeUi(OBSBasicSettings *dlg, Ui::OBSBasicSettings
 	ui->label_advOutRecBitDepth->setVisible(isNewAdv);
 	if (ui->label_vramLimitMB) ui->label_vramLimitMB->setVisible(isNewAdv);
 	if (ui->vramLimitMB) ui->vramLimitMB->setVisible(isNewAdv);
+	if (!isNewAdv) {
+		if (ui->vramLimitMB && ui->vramLimitMB->currentIndex() != 0)
+			ui->vramLimitMB->setCurrentIndex(0);
+		if (ui->cpuThreadMode && ui->cpuThreadMode->currentIndex() != 0)
+			ui->cpuThreadMode->setCurrentIndex(0);
+		if (ui->advOutBitDepth && ui->advOutBitDepth->count() > 0)
+			ui->advOutBitDepth->setCurrentIndex(0);
+		if (ui->advOutRecBitDepth && ui->advOutRecBitDepth->count() > 0)
+			ui->advOutRecBitDepth->setCurrentIndex(0);
+		if (ui->colorFormat)
+			SetComboByValue(ui->colorFormat, "NV12");
+		if (ui->renderPrecision)
+			SetComboByValue(ui->renderPrecision, "16");
+		if (ui->dynamicRange)
+			SetComboByValue(ui->dynamicRange, "SDR");
+		if (ui->colorSpace)
+			SetComboByValue(ui->colorSpace, "709");
+		if (ui->colorRange)
+			SetComboByValue(ui->colorRange, "Partial");
+	}
 	if (ui->formLayout_27) {
 		for (int r = 4; r < ui->formLayout_27->rowCount(); ++r) {
 			if (QLayoutItem *li = ui->formLayout_27->itemAt(r, QFormLayout::LabelRole)) {
@@ -3937,6 +3958,7 @@ void OBSBasicSettings::SaveAdvancedSettings()
 			parsedVramMB = txt.trimmed().toUInt();
 		}
 	}
+	if (ui->outputMode->currentIndex() != 1) parsedVramMB = 0;
 	config_set_uint(main->Config(), "Video", "VRAMLimitMB", parsedVramMB);
 	ApplyEncodetronVramLimit(main, parsedVramMB);
 	if (obs_audio_monitoring_available()) {
