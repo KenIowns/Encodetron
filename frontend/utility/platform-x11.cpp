@@ -1,3 +1,4 @@
+#include <sys/stat.h>
 /******************************************************************************
     Copyright (C) 2023 by Lain Bailey <lain@obsproject.com>
     Copyright (C) 2014 by Zachary Lund <admin@computerquip.com>
