@@ -629,9 +629,29 @@ void gs_device::InitDevice(uint32_t adapterIdx)
 		driverVersion = umd.QuadPart;
 	}
 
-	hr = D3D11CreateDevice(adapter, D3D_DRIVER_TYPE_UNKNOWN, NULL, createFlags, featureLevels,
-			       sizeof(featureLevels) / sizeof(D3D_FEATURE_LEVEL), D3D11_SDK_VERSION, device.Assign(),
-			       &levelUsed, context.Assign());
+	uint32_t vramLimitMB = 0;
+        {
+                char vbuf[32] = {0};
+                if (GetEnvironmentVariableA("ENCODETRON_VRAM_LIMIT_MB", vbuf, sizeof(vbuf)) > 0)
+                        vramLimitMB = (uint32_t)strtoul(vbuf, nullptr, 10);
+        }
+        hr = E_FAIL;
+        if (vramLimitMB > 0 && vramLimitMB <= 192) {
+                hr = D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_WARP, NULL, createFlags, featureLevels,
+                                       sizeof(featureLevels) / sizeof(D3D_FEATURE_LEVEL), D3D11_SDK_VERSION, device.Assign(),
+                                       &levelUsed, context.Assign());
+        }
+        if (FAILED(hr)) {
+                hr = D3D11CreateDevice(adapter, D3D_DRIVER_TYPE_UNKNOWN, NULL, createFlags, featureLevels,
+                                       sizeof(featureLevels) / sizeof(D3D_FEATURE_LEVEL), D3D11_SDK_VERSION, device.Assign(),
+                                       &levelUsed, context.Assign());
+        }
+        if (SUCCEEDED(hr) && vramLimitMB > 0 && adapter) {
+                ComPtr<IDXGIAdapter3> adapter3;
+                if (SUCCEEDED(adapter->QueryInterface(__uuidof(IDXGIAdapter3), (void **)&adapter3))) {
+                        adapter3->SetVideoMemoryReservation(0, DXGI_MEMORY_SEGMENT_GROUP_LOCAL, (UINT64)vramLimitMB * 1024ULL * 1024ULL);
+                }
+        }
 	if (FAILED(hr)) {
 		throw UnsupportedHWError("Failed to create device", hr);
 	}

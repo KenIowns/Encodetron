@@ -28,6 +28,13 @@ uint32_t obs_get_vram_limit_mb(void) { return encodetron_vram_limit_mb; }
 void obs_set_vram_limit_mb(uint32_t limit_mb)
 {
 	encodetron_vram_limit_mb = limit_mb;
+	char vbuf[32];
+	snprintf(vbuf, sizeof(vbuf), "%u", limit_mb);
+#ifdef _WIN32
+	_putenv_s("ENCODETRON_VRAM_LIMIT_MB", vbuf);
+#else
+	setenv("ENCODETRON_VRAM_LIMIT_MB", vbuf, 1);
+#endif
 	if (!obs || !obs->video.graphics)
 		return;
 	struct obs_core_video *video = &obs->video;

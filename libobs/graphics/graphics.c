@@ -1389,17 +1389,6 @@ static uint64_t gs_calc_vram_bytes(uint32_t w, uint32_t h, enum gs_color_format 
 	return ((uint64_t)w * (uint64_t)h * (uint64_t)bpp + 7ULL) / 8ULL;
 }
 
-static bool gs_vram_try_reserve(uint64_t bytes)
-{
-	uint32_t limit_mb = obs_get_vram_limit_mb();
-	if (limit_mb == 0) return true;
-	uint64_t max_bytes = (uint64_t)limit_mb * 1024ULL * 1024ULL;
-	pthread_mutex_lock(&g_gs_vram_mtx);
-	bool ok = (g_gs_vram_bytes + bytes <= max_bytes);
-	pthread_mutex_unlock(&g_gs_vram_mtx);
-	return ok;
-}
-
 static void gs_vram_record(void *ptr, uint64_t bytes)
 {
 	if (!ptr) return;

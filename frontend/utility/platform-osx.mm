@@ -399,8 +399,45 @@ static void ApplyMacThreadPolicy(int mode)
 	}
 }
 
+#include <dirent.h>
+static void ApplyStartupVramEnvMac()
+{
+	const char *home = getenv("HOME");
+	if (!home || !*home) return;
+	std::string bd = std::string(home) + "/Library/Application Support/obs-studio/basic/profiles";
+	DIR *d = opendir(bd.c_str());
+	if (!d) return;
+	uint32_t limitMB = 0;
+	struct dirent *ent;
+	while ((ent = readdir(d)) != nullptr) {
+		if (ent->d_name[0] == '.') continue;
+		std::string ini = bd + "/" + ent->d_name + "/basic.ini";
+		FILE *f = fopen(ini.c_str(), "r");
+		if (!f) continue;
+		char line[512];
+		while (fgets(line, sizeof(line), f)) {
+			if (strncmp(line, "VRAMLimitMB=", 12) == 0) {
+				uint32_t v = (uint32_t)strtoul(line + 12, nullptr, 10);
+				if (v > 0 && (limitMB == 0 || v < limitMB)) limitMB = v;
+			}
+		}
+		fclose(f);
+	}
+	closedir(d);
+	if (limitMB > 0) {
+		char vbuf[32];
+		snprintf(vbuf, sizeof(vbuf), "%u", limitMB);
+		setenv("ENCODETRON_VRAM_LIMIT_MB", vbuf, 1);
+		if (limitMB <= 256) {
+			setenv("QT_QUICK_BACKEND", "software", 1);
+			setenv("QSG_RHI_BACKEND", "software", 1);
+		}
+	}
+}
+
 void ApplyStartupCpuIsolation(int argc, char *argv[])
 {
+	ApplyStartupVramEnvMac();
 	(void)argc; (void)argv;
 	const char *home = getenv("HOME");
 	if (!home || !*home) return;
