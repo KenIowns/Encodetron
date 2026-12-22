@@ -550,7 +550,7 @@ static std::vector<std::string> SplitArgsSimple(const std::string &args)
 	return out;
 }
 
-bool LaunchProgramOnOppositeCores(const std::string &program, const std::string &args, int encodetronThreadMode)
+bool LaunchProgramOnOppositeCores(const std::string &program, const std::string &args, int encodetronThreadMode, uint32_t programVramLimitMB)
 {
 	if (program.empty()) return false;
 	int targetMode = (encodetronThreadMode == 1) ? 2 : ((encodetronThreadMode == 2) ? 1 : ((encodetronThreadMode == 3) ? 4 : ((encodetronThreadMode == 4) ? 3 : 0)));
@@ -564,6 +564,26 @@ bool LaunchProgramOnOppositeCores(const std::string &program, const std::string 
 	if (pid < 0) return false;
 	if (pid == 0) {
 		setsid(); unsetenv("ENCODETRON_CPUS_ISOLATED");
+		for (const char *v : {"ENCODETRON_VRAM_LIMIT_MB", "LIBGL_ALWAYS_SOFTWARE", "MESA_GL_VERSION_OVERRIDE", "MESA_GLSL_VERSION_OVERRIDE", "__GLX_VENDOR_LIBRARY_NAME", "__EGL_VENDOR_LIBRARY_FILENAMES", "CUDA_VISIBLE_DEVICES", "VK_ICD_FILENAMES", "QT_QUICK_BACKEND", "QSG_RHI_BACKEND", "QT_OPENGL", "QT_SCALE_FACTOR", "QT_WAYLAND_DISABLE_WINDOWDECORATION"})
+			unsetenv(v);
+		if (programVramLimitMB == 0) { if (const char *h = getenv("HOME")) unlink((std::string(h) + "/.config/dxvk.conf").c_str()); }
+		if (programVramLimitMB > 0) {
+			std::string mbStr = std::to_string(programVramLimitMB);
+			std::string dxvkCfg = "dxgi.maxDeviceMemory = " + mbStr + ", dxgi.maxSharedMemory = 0, dxvk.enableMemoryDefrag = True, dxgi.maxMemoryBudget = " + mbStr;
+			setenv("MESA_OVERRIDE_VRAM_SIZE", mbStr.c_str(), 1);
+			setenv("__GL_VidMemLimit", mbStr.c_str(), 1);
+			setenv("DXVK_CONFIG", dxvkCfg.c_str(), 1);
+			const char *homeDir = getenv("HOME");
+			std::string cfgPath = (homeDir && *homeDir) ? (std::string(homeDir) + "/.config/dxvk.conf") : "/tmp/dxvk.conf";
+			if (FILE *df = fopen(cfgPath.c_str(), "w")) {
+				fprintf(df, "dxgi.maxDeviceMemory = %u\ndxgi.maxMemoryBudget = %u\ndxgi.maxSharedMemory = 0\ndxvk.enableMemoryDefrag = True\n", programVramLimitMB, programVramLimitMB);
+				fclose(df);
+				setenv("DXVK_CONFIG_FILE", cfgPath.c_str(), 1);
+			}
+			setenv("VKD3D_CONFIG", "no_upload_hvv", 1);
+			setenv("ENCODETRON_PROGRAM_VRAM_LIMIT_MB", mbStr.c_str(), 1);
+			if(const char *h=getenv("HOME")){std::string d=std::string(h)+"/.local/share/vulkan/implicit_layer.d";system(("mkdir -p "+d).c_str());if(FILE *jf=fopen((d+"/encodetron_vram.json").c_str(),"w")){fprintf(jf,"{\"file_format_version\":\"1.0.0\",\"layer\":{\"name\":\"VK_LAYER_ENCODETRON_vram_limit\",\"type\":\"GLOBAL\",\"library_path\":\"libVkLayer_encodetron_vram.so\",\"api_version\":\"1.3.0\",\"implementation_version\":\"1\",\"description\":\"Encodetron VRAM Cap\",\"functions\":{\"vkGetInstanceProcAddr\":\"my_gipa\",\"vkGetDeviceProcAddr\":\"my_gdpa\"}}}");fclose(jf);}}
+		}
 		if (!cpuList.empty()) {
 			std::string prop = "AllowedCPUs=" + cpuList;
 			std::vector<char *> sArgs = {const_cast<char *>("systemd-run"), const_cast<char *>("--user"), const_cast<char *>("--scope"), const_cast<char *>("-p"), const_cast<char *>(prop.c_str())};

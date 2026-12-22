@@ -459,7 +459,7 @@ void SetCpuThreadMode(int mode)
 }
 
 #include <unistd.h>
-bool LaunchProgramOnOppositeCores(const std::string &program, const std::string &args, int encodetronThreadMode)
+bool LaunchProgramOnOppositeCores(const std::string &program, const std::string &args, int encodetronThreadMode, uint32_t programVramLimitMB)
 {
 	if (program.empty()) return false;
 	int targetMode = (encodetronThreadMode == 1) ? 2 : ((encodetronThreadMode == 2) ? 1 : ((encodetronThreadMode == 3) ? 4 : ((encodetronThreadMode == 4) ? 3 : 0)));
@@ -468,6 +468,14 @@ bool LaunchProgramOnOppositeCores(const std::string &program, const std::string 
 	if (pid < 0) return false;
 	if (pid == 0) {
 		setsid();
+		if (programVramLimitMB > 0) {
+			std::string mbStr = std::to_string(programVramLimitMB);
+			std::string dxvkCfg = "dxgi.maxDeviceMemory = " + mbStr + "; dxgi.maxSharedMemory = 0";
+			setenv("DXVK_CONFIG", dxvkCfg.c_str(), 1);
+			setenv("ENCODETRON_PROGRAM_VRAM_LIMIT_MB", mbStr.c_str(), 1);
+			setenv("MESA_OVERRIDE_VRAM_SIZE", mbStr.c_str(), 1);
+			setenv("DYLD_INSERT_LIBRARIES","libencodetron_metal_vram.dylib",1);system("mkdir -p ~/.local/share/vulkan/implicit_layer.d");if(const char *h=getenv("HOME")){std::string jp=std::string(h)+"/.local/share/vulkan/implicit_layer.d/encodetron_vram.json";if(FILE *jf=fopen(jp.c_str(),"w")){fprintf(jf,"{\"file_format_version\":\"1.0.0\",\"layer\":{\"name\":\"VK_LAYER_ENCODETRON_vram_limit\",\"type\":\"GLOBAL\",\"library_path\":\"libVkLayer_encodetron_vram.dylib\",\"api_version\":\"1.3.0\",\"implementation_version\":\"1\",\"description\":\"Encodetron VRAM Cap\",\"functions\":{\"vkGetInstanceProcAddr\":\"my_gipa\",\"vkGetDeviceProcAddr\":\"my_gdpa\"}}}");fclose(jf);}}
+		}
 		std::vector<std::string> tokens;
 		if (targetMode == 2 || targetMode == 4) { tokens.push_back("taskpolicy"); tokens.push_back("-b"); }
 		else if (targetMode == 3) { tokens.push_back("taskpolicy"); tokens.push_back("-B"); }

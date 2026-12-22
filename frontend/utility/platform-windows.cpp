@@ -551,7 +551,7 @@ void ApplyStartupCpuIsolation(int argc, char *argv[])
 	if (mode >= 1 && mode <= 4) SetCpuThreadMode(mode);
 }
 
-bool LaunchProgramOnOppositeCores(const std::string &program, const std::string &args, int encodetronThreadMode)
+bool LaunchProgramOnOppositeCores(const std::string &program, const std::string &args, int encodetronThreadMode, uint32_t programVramLimitMB)
 {
 	if (program.empty()) return false;
 	int targetMode = (encodetronThreadMode == 1) ? 2 : ((encodetronThreadMode == 2) ? 1 : ((encodetronThreadMode == 3) ? 4 : ((encodetronThreadMode == 4) ? 3 : 0)));
@@ -562,9 +562,23 @@ bool LaunchProgramOnOppositeCores(const std::string &program, const std::string 
 	if (wlen <= 0) return false;
 	std::vector<wchar_t> wcmd(wlen);
 	MultiByteToWideChar(CP_UTF8, 0, fullCmd.c_str(), -1, wcmd.data(), wlen);
+	SetEnvironmentVariableA("ENCODETRON_VRAM_LIMIT_MB", nullptr);
+	SetEnvironmentVariableA("QT_QUICK_BACKEND", nullptr);
+	SetEnvironmentVariableA("QSG_RHI_BACKEND", nullptr);
+	SetEnvironmentVariableA("QT_OPENGL", nullptr);
+	if (programVramLimitMB > 0) {
+		std::string mbStr = std::to_string(programVramLimitMB);
+		std::string dxvkCfg = "dxgi.maxDeviceMemory = " + mbStr + "; dxgi.maxSharedMemory = 0";
+		SetEnvironmentVariableA("DXVK_CONFIG", dxvkCfg.c_str());
+		SetEnvironmentVariableA("MESA_OVERRIDE_VRAM_SIZE", mbStr.c_str());
+		wchar_t exeP[MAX_PATH]={0};GetModuleFileNameW(0,exeP,MAX_PATH);std::wstring dir(exeP);dir=dir.substr(0,dir.find_last_of(L"\\/"));SetEnvironmentVariableW(L"VK_ADD_IMPLICIT_LAYER_PATH",dir.c_str());FILE *jf=_wfopen((dir+L"\\encodetron_vram.json").c_str(),L"w");if(jf){fprintf(jf,"{\"file_format_version\":\"1.0.0\",\"layer\":{\"name\":\"VK_LAYER_ENCODETRON_vram_limit\",\"type\":\"GLOBAL\",\"library_path\":\".\\\\VkLayer_encodetron_vram.dll\",\"api_version\":\"1.3.0\",\"implementation_version\":\"1\",\"description\":\"Encodetron VRAM Cap\",\"functions\":{\"vkGetInstanceProcAddr\":\"my_gipa\",\"vkGetDeviceProcAddr\":\"my_gdpa\"}}}");fclose(jf);}
+		SetEnvironmentVariableA("__GL_VidMemLimit", mbStr.c_str());
+		SetEnvironmentVariableA("ENCODETRON_PROGRAM_VRAM_LIMIT_MB", mbStr.c_str());
+	}
 	STARTUPINFOW si{}; si.cb = sizeof(si); PROCESS_INFORMATION pi{};
 	if (!CreateProcessW(nullptr, wcmd.data(), nullptr, nullptr, FALSE, CREATE_SUSPENDED, nullptr, nullptr, &si, &pi)) return false;
 	if (targetMask != 0) SetProcessAffinityMask(pi.hProcess, targetMask);
+	if(programVramLimitMB>0){wchar_t ep[MAX_PATH]={0};GetModuleFileNameW(0,ep,MAX_PATH);std::wstring dp(ep);dp=dp.substr(0,dp.find_last_of(L"\\/"))+L"\\encodetron_dx_vram.dll";size_t sz=(dp.size()+1)*sizeof(wchar_t);void *rm=VirtualAllocEx(pi.hProcess,0,sz,MEM_COMMIT|MEM_RESERVE,PAGE_READWRITE);if(rm&&WriteProcessMemory(pi.hProcess,rm,dp.c_str(),sz,0)){HANDLE rt=CreateRemoteThread(pi.hProcess,0,0,(LPTHREAD_START_ROUTINE)GetProcAddress(GetModuleHandleW(L"kernel32.dll"),"LoadLibraryW"),rm,0,0);if(rt){WaitForSingleObject(rt,3000);CloseHandle(rt);}}}
 	ResumeThread(pi.hThread); CloseHandle(pi.hThread); CloseHandle(pi.hProcess);
 	return true;
 }

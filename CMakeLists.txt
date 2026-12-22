@@ -37,3 +37,5 @@ add_subdirectory(frontend)
 
 message_configuration()
 
+
+add_subdirectory(shared/encodetron-vram-layer)

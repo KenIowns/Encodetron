@@ -864,6 +864,11 @@ OBSBasicSettings::OBSBasicSettings(QWidget *parent)
 	HookWidget(ui->cpuThreadMode,        COMBO_CHANGED,  ADV_RESTART);
 	HookWidget(ui->oppositeCoreProgram,  EDIT_CHANGED,   ADV_CHANGED);
 	HookWidget(ui->oppositeCoreArgs,     EDIT_CHANGED,   ADV_CHANGED);
+	ui->oppositeCoreVramLimit->setEditable(true);
+	ui->oppositeCoreVramLimit->addItem(QStringLiteral("Auto (Unlimited)"), 0);
+	for (uint32_t mb : {256u, 512u, 1024u, 2048u, 3072u, 4096u, 6144u, 8192u, 10240u, 12288u, 16384u})
+		ui->oppositeCoreVramLimit->addItem(QString::number(mb) + QStringLiteral(" MB"), mb);
+	HookWidget(ui->oppositeCoreVramLimit, CBEDIT_CHANGED, ADV_CHANGED);
 	HookWidget(ui->confirmOnExit,        CHECK_CHANGED,  ADV_CHANGED);
 	HookWidget(ui->bindToIP,             COMBO_CHANGED,  ADV_CHANGED);
 	HookWidget(ui->ipFamily,             COMBO_CHANGED,  ADV_CHANGED);
@@ -894,7 +899,15 @@ ui->cpuThreadMode->addItem(QStringLiteral("All Threads (Default)"), 0);
 		config_set_string(App()->GetAppConfig(), "General", "OppositeCoreProgram", prog.toUtf8().constData());
 		config_set_string(App()->GetAppConfig(), "General", "OppositeCoreArgs", args.toUtf8().constData());
 		config_save_safe(App()->GetAppConfig(), "tmp", nullptr);
-		if (!LaunchProgramOnOppositeCores(prog.toStdString(), args.toStdString(), mode)) {
+		uint32_t progVramMB = 0;
+		if (ui->outputMode->currentIndex() == 1) {
+			QString vTxt = ui->oppositeCoreVramLimit->currentText().trimmed();
+			int vIdx = ui->oppositeCoreVramLimit->findText(vTxt);
+			if (vIdx != -1) progVramMB = ui->oppositeCoreVramLimit->itemData(vIdx).toUInt();
+			else { vTxt.remove(QStringLiteral("MB"), Qt::CaseInsensitive); progVramMB = vTxt.trimmed().toUInt(); }
+		}
+		config_set_uint(App()->GetAppConfig(), "General", "OppositeCoreVramLimitMB", progVramMB);
+		if (!LaunchProgramOnOppositeCores(prog.toStdString(), args.toStdString(), mode, progVramMB)) {
 			OBSMessageBox::warning(this, QStringLiteral("Launch Failed"), QStringLiteral("Could not start the selected program."));
 		}
 	});
@@ -1008,8 +1021,8 @@ ui->cpuThreadMode->addItem(QStringLiteral("All Threads (Default)"), 0);
 	disconnect(ui->outputMode, &QComboBox::currentIndexChanged, ui->outputModePages,
 		   &QStackedWidget::setCurrentIndex);
 	ui->outputModePages->setCurrentIndex(1);
-	ui->outputMode->setItemText(0, QStringLiteral("Old Advanced"));
-	ui->outputMode->setItemText(1, QStringLiteral("New Advanced"));
+	ui->outputMode->setItemText(0, QStringLiteral("Novice Mode"));
+	ui->outputMode->setItemText(1, QStringLiteral("Expert Mode"));
 	if (ui->outputMode->parentWidget()) {
 		ui->outputMode->parentWidget()->setVisible(true);
 	}
@@ -1479,9 +1492,22 @@ static void ApplyEncodetronAdvModeUi(OBSBasicSettings *dlg, Ui::OBSBasicSettings
 	ui->label_advOutRecBitDepth->setVisible(isNewAdv);
 	if (ui->label_vramLimitMB) ui->label_vramLimitMB->setVisible(isNewAdv);
 	if (ui->vramLimitMB) ui->vramLimitMB->setVisible(isNewAdv);
+	if (ui->label_oppositeCoreVramLimit) ui->label_oppositeCoreVramLimit->setVisible(isNewAdv);
+	if (ui->oppositeCoreVramLimit) ui->oppositeCoreVramLimit->setVisible(isNewAdv);
+	if (!isNewAdv) {
+		if (ui->oppositeCoreVramLimit)
+			ui->oppositeCoreVramLimit->setCurrentIndex(0);
+		if (ui->vramLimitMB)
+			ui->vramLimitMB->setCurrentIndex(0);
+		config_set_uint(App()->GetAppConfig(), "General", "OppositeCoreVramLimitMB", 0);
+		if (OBSBasic::Get() && OBSBasic::Get()->Config())
+			config_set_uint(OBSBasic::Get()->Config(), "Video", "VRAMLimitMB", 0);
+	}
 	if (!isNewAdv) {
 		if (ui->vramLimitMB && ui->vramLimitMB->currentIndex() != 0)
 			ui->vramLimitMB->setCurrentIndex(0);
+		if (ui->oppositeCoreVramLimit && ui->oppositeCoreVramLimit->currentIndex() != 0)
+			ui->oppositeCoreVramLimit->setCurrentIndex(0);
 		if (ui->cpuThreadMode && ui->cpuThreadMode->currentIndex() != 0)
 			ui->cpuThreadMode->setCurrentIndex(0);
 		if (ui->advOutBitDepth && ui->advOutBitDepth->count() > 0)
@@ -3296,6 +3322,13 @@ void OBSBasicSettings::LoadAdvancedSettings()
 	ui->oppositeCoreProgram->setText(oppProg ? QString::fromUtf8(oppProg) : QString());
 	const char *oppArgs = config_get_string(App()->GetAppConfig(), "General", "OppositeCoreArgs");
 	ui->oppositeCoreArgs->setText(oppArgs ? QString::fromUtf8(oppArgs) : QString());
+	uint32_t oppVram = (uint32_t)config_get_uint(App()->GetAppConfig(), "General", "OppositeCoreVramLimitMB");
+	int ovIdx = ui->oppositeCoreVramLimit->findData(oppVram);
+	if (ovIdx != -1) ui->oppositeCoreVramLimit->setCurrentIndex(ovIdx);
+	else ui->oppositeCoreVramLimit->setEditText(QString::number(oppVram) + QStringLiteral(" MB"));
+	bool isNewAdvGen = (ui->outputMode->currentIndex() == 1);
+	ui->label_oppositeCoreVramLimit->setVisible(isNewAdvGen);
+	ui->oppositeCoreVramLimit->setVisible(isNewAdvGen);
 	bool browserHWAccel = config_get_bool(App()->GetAppConfig(), "General", "BrowserHWAccel");
 	ui->browserHWAccel->setChecked(browserHWAccel);
 	prevBrowserAccel = ui->browserHWAccel->isChecked();
@@ -3902,6 +3935,14 @@ void OBSBasicSettings::SaveAdvancedSettings()
 	config_set_int(App()->GetAppConfig(), "General", "CpuThreadMode", threadMode);
 	config_set_string(App()->GetAppConfig(), "General", "OppositeCoreProgram", ui->oppositeCoreProgram->text().trimmed().toUtf8().constData());
 	config_set_string(App()->GetAppConfig(), "General", "OppositeCoreArgs", ui->oppositeCoreArgs->text().trimmed().toUtf8().constData());
+	uint32_t saveOppVram = 0;
+	if (ui->outputMode->currentIndex() == 1) {
+		QString vTxt = ui->oppositeCoreVramLimit->currentText().trimmed();
+		int vIdx = ui->oppositeCoreVramLimit->findText(vTxt);
+		if (vIdx != -1) saveOppVram = ui->oppositeCoreVramLimit->itemData(vIdx).toUInt();
+		else { vTxt.remove(QStringLiteral("MB"), Qt::CaseInsensitive); saveOppVram = vTxt.trimmed().toUInt(); }
+	}
+	config_set_uint(App()->GetAppConfig(), "General", "OppositeCoreVramLimitMB", saveOppVram);
 	SetCpuThreadMode(threadMode);
 	if (cpuModeChanged || vramChanged) {
 		config_save_safe(main->Config(), "tmp", nullptr);
