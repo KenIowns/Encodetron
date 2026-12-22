@@ -1,3 +1,4 @@
+include(GNUInstallDirs)
 add_library(VkLayer_encodetron_vram MODULE encodetron_vram_layer.c)
 if(WIN32)
   set_target_properties(VkLayer_encodetron_vram PROPERTIES PREFIX "")
