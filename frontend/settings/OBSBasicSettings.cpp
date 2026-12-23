@@ -875,7 +875,12 @@ OBSBasicSettings::OBSBasicSettings(QWidget *parent)
 	vramCalcLbl->setTextFormat(Qt::RichText);
 	vramCalcLbl->setWordWrap(true);
 	vramCalcLbl->setStyleSheet(QStringLiteral("padding: 6px 8px; border-radius: 4px; background: rgba(128, 128, 128, 0.14); font-size: 11px;"));
-	if (auto *lay = qobject_cast<QBoxLayout *>(ui->offloadToRam->parentWidget()->layout())) lay->addWidget(vramCalcLbl);
+	if (auto *fl = qobject_cast<QFormLayout *>(ui->advancedVideoContainer->layout())) {
+		int row = -1; QFormLayout::ItemRole role;
+		fl->getWidgetPosition(ui->offloadToRam->parentWidget(), &row, &role);
+		if (row >= 0) fl->insertRow(row + 1, QString(), vramCalcLbl);
+		else fl->addRow(QString(), vramCalcLbl);
+	} else if (auto *lay = qobject_cast<QBoxLayout *>(ui->offloadToRam->parentWidget()->layout())) lay->addWidget(vramCalcLbl);
 	auto updateVramCalc = [this, vramCalcLbl]() {
 		bool isExp = (ui->outputMode->currentIndex() == 1);
 		vramCalcLbl->setVisible(isExp);
@@ -897,7 +902,7 @@ OBSBasicSettings::OBSBasicSettings(QWidget *parent)
 		uint32_t limMB = (vIdx != -1) ? ui->vramLimitMB->itemData(vIdx).toUInt() : vTxt.remove("MB", Qt::CaseInsensitive).trimmed().toUInt();
 		QString tgt = ui->offloadToRam->isChecked() ? QStringLiteral("System RAM (0 MB GPU VRAM)") : QStringLiteral("GPU VRAM");
 		QString st = (limMB == 0) ? QStringLiteral("Unlimited") : ((pipeMB <= (double)limMB) ? QStringLiteral("OK (passt in %1 MB)").arg(limMB) : QStringLiteral("Knapp / über %1 MB Limit").arg(limMB));
-		QString fpsStr = QString::number(fps, 'f', fps == (int)fps ? 0 : 2);
+		auto *vmPtr = findChild<QComboBox *>(QStringLiteral("encodetronVfrMode")); auto *vsPtr = findChild<QSpinBox *>(QStringLiteral("encodetronVfrMinSpin")); bool vfrOn = vmPtr && vmPtr->currentIndex() == 1; QString fpsStr = vfrOn && vsPtr ? QStringLiteral("%1-%2").arg(vsPtr->value()).arg(fps, 0, 'f', fps == (int)fps ? 0 : 2) : QString::number(fps, 'f', fps == (int)fps ? 0 : 2);
 		vramCalcLbl->setText(QStringLiteral("<b>Empfohlener %1: ~%2 MB</b> &nbsp;(1 Frame: %3 MB = Canvas %4 MB + %5 %6 MB) &nbsp;[%7]<br><b>Formel:</b> BytesProPx (BPP) &times; Frames Pro Sekunde (FPS) &times; Aufl&ouml;sung (Resolution)<br><table cellspacing='0' cellpadding='2' style='margin-top:3px;'><tr><th align='left' style='padding-right:16px;'>BytesProPx (BPP)</th><th align='left' style='padding-right:16px;'>Frames Pro Sekunde (FPS)</th><th align='left' style='padding-right:16px;'>Aufl&ouml;sung (Resolution)</th><th align='left'>Durchsatz</th></tr><tr><td style='padding-right:16px;'>%8 B/px (RGBA%9)</td><td style='padding-right:16px;'>%10 FPS</td><td style='padding-right:16px;'>%11 &times; %12</td><td>%13 MB/s</td></tr></table>").arg(tgt).arg(pipeMB, 0, 'f', 0).arg(oneMB, 0, 'f', 1).arg(canvasMB, 0, 'f', 1).arg(cf).arg(yuvMB, 0, 'f', 1).arg(st).arg((int)canvasBpp).arg(rp).arg(fpsStr).arg(w).arg(h).arg(canvasMB * fps, 0, 'f', 1));
 	};
 	connect(ui->outputResolution, &QComboBox::currentTextChanged, this, updateVramCalc);
@@ -909,7 +914,7 @@ OBSBasicSettings::OBSBasicSettings(QWidget *parent)
 	connect(ui->renderPrecision, &QComboBox::currentIndexChanged, this, updateVramCalc);
 	connect(ui->colorFormat, &QComboBox::currentIndexChanged, this, updateVramCalc);
 	connect(ui->vramLimitMB, &QComboBox::currentTextChanged, this, updateVramCalc);
-	connect(ui->offloadToRam, &QCheckBox::toggled, this, updateVramCalc);
+	connect(ui->offloadToRam, &QCheckBox::toggled, this, updateVramCalc); if (auto *vm = findChild<QComboBox *>(QStringLiteral("encodetronVfrMode"))) connect(vm, &QComboBox::currentIndexChanged, this, updateVramCalc); if (auto *vs = findChild<QSpinBox *>(QStringLiteral("encodetronVfrMinSpin"))) connect(vs, &QSpinBox::valueChanged, this, updateVramCalc);
 	QTimer::singleShot(0, this, updateVramCalc);
 	HookWidget(ui->disableOSXVSync,      CHECK_CHANGED,  ADV_CHANGED);
 	HookWidget(ui->resetOSXVSync,        CHECK_CHANGED,  ADV_CHANGED);
