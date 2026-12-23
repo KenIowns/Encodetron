@@ -708,10 +708,10 @@ static int run_program(fstream &logFile, int argc, char *argv[])
 		(void)!system(cmd.c_str());
 		_exit(ret);
 #elif defined(_WIN32)
-		const char *exe = (argc > 0 && argv && argv[0]) ? argv[0] : "encodetron.exe";
+		char modBuf[MAX_PATH] = {0}; const char *exe = (GetModuleFileNameA(nullptr, modBuf, MAX_PATH) > 0) ? modBuf : ((argc > 0 && argv && argv[0]) ? argv[0] : "encodetron.exe");
 		std::string cmd = std::string("cmd.exe /c ping -n 2 127.0.0.1 >nul & start \"\" \"") + exe + "\"";
 		STARTUPINFOA si = {sizeof(si)}; PROCESS_INFORMATION pi = {0};
-		if (CreateProcessA(nullptr, const_cast<char *>(cmd.c_str()), nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, nullptr, &si, &pi)) { CloseHandle(pi.hProcess); CloseHandle(pi.hThread); }
+		if (CreateProcessA(nullptr, const_cast<char *>(cmd.c_str()), nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, nullptr, &si, &pi)) { CloseHandle(pi.hProcess); CloseHandle(pi.hThread); } _exit(ret);
 #endif
 	}
 

@@ -433,6 +433,7 @@ static void ApplyStartupVramEnvMac()
 		if (limitMB <= 256) {
 			setenv("QT_QUICK_BACKEND", "software", 1);
 			setenv("QSG_RHI_BACKEND", "software", 1);
+			if (limitMB <= 192) setenv("LIBGL_ALWAYS_SOFTWARE", "1", 1);
 		}
 	}
 }
