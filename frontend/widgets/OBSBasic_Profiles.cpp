@@ -726,6 +726,25 @@ void OBSBasic::ActivateProfile(const OBSProfile &profile, bool reset)
 
 	OnEvent(OBS_FRONTEND_EVENT_PROFILE_CHANGED);
 
+	const char *profOutMode = config_get_string(activeConfiguration, "Output", "Mode");
+	if (!profOutMode || astrcmpi(profOutMode, "Simple") == 0) {
+		bool hadOffload = config_get_bool(App()->GetAppConfig(), "General", "EncodetronOffloadToRam");
+		int hadCpu = (int)config_get_int(App()->GetAppConfig(), "General", "CpuThreadMode");
+		uint64_t hadVram = config_get_uint(activeConfiguration, "Video", "VRAMLimitMB");
+		uint64_t hadProgVram = config_get_uint(App()->GetAppConfig(), "General", "OppositeCoreVramLimitMB");
+		config_set_bool(App()->GetAppConfig(), "General", "EncodetronOffloadToRam", false);
+		config_set_int(App()->GetAppConfig(), "General", "CpuThreadMode", 0);
+		config_set_uint(App()->GetAppConfig(), "General", "OppositeCoreVramLimitMB", 0);
+		config_set_bool(App()->GetAppConfig(), "General", "OppositeCoreVramSpillover", false);
+		config_set_uint(activeConfiguration, "Video", "VRAMLimitMB", 0);
+		config_set_string(activeConfiguration, "Video", "ColorFormat", "NV12");
+		config_set_uint(activeConfiguration, "Video", "RenderPrecision", 16);
+		SetCpuThreadMode(0);
+		config_save_safe(App()->GetAppConfig(), "tmp", nullptr);
+		activeConfiguration.SaveSafe("tmp");
+		if (hadOffload || hadCpu != 0 || hadVram != 0 || hadProgVram != 0)
+			restartRequirements.emplace_back("Novice Mode (Reset Expert GPU/CPU Overrides)");
+	}
 	if (!restartRequirements.empty()) {
 		std::string requirements = std::accumulate(
 			std::next(restartRequirements.begin()), restartRequirements.end(), restartRequirements[0],
