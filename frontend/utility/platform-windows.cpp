@@ -518,7 +518,7 @@ static void ApplyStartupVramEnvWin()
 		}
 	} while (FindNextFileW(hFind, &fd));
 	FindClose(hFind);
-	if (FILE *gf = _wfopen((std::wstring(appData) + L"\\obs-studio\\global.ini").c_str(), L"r")) { char ln[256]; while (fgets(ln, sizeof(ln), gf)) if (strncmp(ln, "EncodetronOffloadToRam=true", 27) == 0) limitMB = 1; fclose(gf); }
+	for (const wchar_t *fn : {L"\\obs-studio\\user.ini", L"\\obs-studio\\global.ini"}) if (FILE *gf = _wfopen((std::wstring(appData) + fn).c_str(), L"r")) { char ln[256]; while (fgets(ln, sizeof(ln), gf)) if (strncmp(ln, "EncodetronOffloadToRam=true", 27) == 0) limitMB = 1; fclose(gf); }
 	if (limitMB > 0 && limitMB <= 256) {
 		SetEnvironmentVariableW(L"QT_QUICK_BACKEND", L"software");
 		if (limitMB <= 192) SetEnvironmentVariableW(L"QT_OPENGL", L"software");
