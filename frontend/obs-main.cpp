@@ -701,15 +701,15 @@ static int run_program(fstream &logFile, int argc, char *argv[])
 	}
 
 	if (restart || restart_safe) {
-		auto executable = arguments.takeFirst();
 #if defined(__linux__) || defined(__APPLE__)
-		if (const char *ai = getenv("APPIMAGE"); ai && *ai)
-			executable = QString::fromUtf8(ai);
-		QStringList shArgs = {"-c", "sleep 0.4; exec \"$0\" \"$@\"", executable};
-		shArgs.append(arguments);
-		QProcess::startDetached("/bin/sh", shArgs);
+		const char *ai = getenv("APPIMAGE");
+		const char *exe = (ai && *ai) ? ai : ((argc > 0 && argv && argv[0]) ? argv[0] : "encodetron");
+		if (fork() == 0) { setsid(); usleep(400000); execlp(exe, exe, (char *)nullptr); _exit(127); }
 #elif defined(_WIN32)
-		QProcess::startDetached("cmd.exe", {"/c", "ping -n 2 127.0.0.1 >nul & start \"\" \"" + executable + "\""});
+		const char *exe = (argc > 0 && argv && argv[0]) ? argv[0] : "encodetron.exe";
+		std::string cmd = std::string("cmd.exe /c ping -n 2 127.0.0.1 >nul & start \"\" \"") + exe + "\"";
+		STARTUPINFOA si = {sizeof(si)}; PROCESS_INFORMATION pi = {0};
+		if (CreateProcessA(nullptr, const_cast<char *>(cmd.c_str()), nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, nullptr, &si, &pi)) { CloseHandle(pi.hProcess); CloseHandle(pi.hThread); }
 #endif
 	}
 
