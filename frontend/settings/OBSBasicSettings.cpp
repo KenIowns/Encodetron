@@ -846,7 +846,7 @@ OBSBasicSettings::OBSBasicSettings(QWidget *parent)
 	auto syncVfrUi = [this, vfrLbl, vfrMode, vfrMinLbl, vfrMinSpin]() {
 		bool exp = (ui->outputMode->currentIndex() == 1);
 		bool isVfr = exp && (vfrMode->currentIndex() == 1);
-		vfrLbl->setVisible(exp); vfrMode->setVisible(exp); vfrMinLbl->setVisible(isVfr); vfrMinSpin->setVisible(isVfr);
+		vfrLbl->setVisible(exp); vfrMode->setVisible(exp); vfrMinLbl->setVisible(isVfr); vfrMinSpin->setVisible(isVfr); qputenv("ENCODETRON_VFR", isVfr ? "1" : "0");
 	};
 	HookWidget(vfrMode, COMBO_CHANGED, VIDEO_CHANGED);
 	HookWidget(vfrMinSpin, SCROLL_CHANGED, VIDEO_CHANGED);
@@ -3988,6 +3988,14 @@ void OBSBasicSettings::SaveVideoSettings()
 	SaveSpinBox(ui->fpsNumerator, "Video", "FPSNum");
 	SaveSpinBox(ui->fpsDenominator, "Video", "FPSDen");
 	SaveComboData(ui->downscaleFilter, "Video", "ScaleType");
+	bool isExpSave = (ui->outputMode->currentIndex() == 1);
+	int vfrIdx = 0, vfrMin = 5;
+	if (auto *vm = findChild<QComboBox *>(QStringLiteral("encodetronVfrMode"))) vfrIdx = isExpSave ? vm->currentIndex() : 0;
+	if (auto *vs = findChild<QSpinBox *>(QStringLiteral("encodetronVfrMinSpin"))) vfrMin = vs->value();
+	config_set_int(main->Config(), "Video", "EncodetronFrameRateMode", vfrIdx);
+	config_set_int(main->Config(), "Video", "EncodetronVFRMinFPS", vfrMin);
+	qputenv("ENCODETRON_VFR", vfrIdx == 1 ? "1" : "0");
+	qputenv("ENCODETRON_VFR_MIN_FPS", QByteArray::number(vfrMin));
 }
 
 void OBSBasicSettings::SaveAdvancedSettings()
