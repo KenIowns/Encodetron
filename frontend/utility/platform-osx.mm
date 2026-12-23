@@ -425,7 +425,9 @@ static void ApplyStartupVramEnvMac()
 		fclose(f);
 	}
 	closedir(d);
-	for (const char *fn : {"/Library/Application Support/obs-studio/user.ini", "/Library/Application Support/obs-studio/global.ini"}) if (FILE *gf = fopen((std::string(home) + fn).c_str(), "r")) { char ln[256]; while (fgets(ln, sizeof(ln), gf)) if (strncmp(ln, "EncodetronOffloadToRam=true", 27) == 0) limitMB = 1; fclose(gf); }
+	bool offloadToRam = false;
+	for (const char *fn : {"/Library/Application Support/obs-studio/user.ini", "/Library/Application Support/obs-studio/global.ini"}) if (FILE *gf = fopen((std::string(home) + fn).c_str(), "r")) { char ln[256]; while (fgets(ln, sizeof(ln), gf)) if (strncmp(ln, "EncodetronOffloadToRam=true", 27) == 0) offloadToRam = true; fclose(gf); }
+	if (offloadToRam) { limitMB = 0; unsetenv("ENCODETRON_VRAM_LIMIT_MB"); setenv("QT_QUICK_BACKEND", "software", 1); setenv("QSG_RHI_BACKEND", "software", 1); setenv("LIBGL_ALWAYS_SOFTWARE", "1", 1); }
 	if (limitMB > 0) {
 		char vbuf[32];
 		snprintf(vbuf, sizeof(vbuf), "%u", limitMB);

@@ -841,6 +841,7 @@ OBSBasicSettings::OBSBasicSettings(QWidget *parent)
 		ui->vramLimitMB->addItem(QString::number(mb) + QStringLiteral(" MB"), mb);
 	HookWidget(ui->vramLimitMB,          CBEDIT_CHANGED, ADV_RESTART);
 	HookWidget(ui->offloadToRam,         CHECK_CHANGED,  ADV_RESTART);
+	connect(ui->offloadToRam, &QCheckBox::toggled, this, [this](bool on) { if (ui->vramLimitMB) ui->vramLimitMB->setEnabled(!on); if (ui->label_vramLimitMB) ui->label_vramLimitMB->setEnabled(!on); });
 	HookWidget(ui->disableOSXVSync,      CHECK_CHANGED,  ADV_CHANGED);
 	HookWidget(ui->resetOSXVSync,        CHECK_CHANGED,  ADV_CHANGED);
 	if (obs_audio_monitoring_available())
@@ -3279,7 +3280,10 @@ void OBSBasicSettings::LoadAdvancedSettings()
 	bool isNewAdvCur = (ui->outputMode->currentIndex() == 1);
 	ui->label_vramLimitMB->setVisible(isNewAdvCur);
 	ui->vramLimitMB->setVisible(isNewAdvCur);
-	ui->offloadToRam->setChecked(config_get_bool(App()->GetAppConfig(), "General", "EncodetronOffloadToRam"));
+	bool offRam = config_get_bool(App()->GetAppConfig(), "General", "EncodetronOffloadToRam");
+	ui->offloadToRam->setChecked(offRam);
+	if (ui->vramLimitMB) ui->vramLimitMB->setEnabled(!offRam);
+	if (ui->label_vramLimitMB) ui->label_vramLimitMB->setEnabled(!offRam);
 	ui->offloadToRam->setVisible(isNewAdvCur);
 
 	SetComboByValue(ui->ipFamily, ipFamily);

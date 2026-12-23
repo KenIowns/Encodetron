@@ -504,10 +504,12 @@ static void ApplyStartupVramEnvLinux()
 		}
 		closedir(d);
 	}
-	for (const auto &b : baseDirs) for (const char *fn : {"/obs-studio/user.ini", "/obs-studio/global.ini"}) if (FILE *gf = fopen((b + fn).c_str(), "r")) { char ln[256]; while (fgets(ln, sizeof(ln), gf)) if (strncmp(ln, "EncodetronOffloadToRam=true", 27) == 0) limitMB = 1; fclose(gf); }
-	if (limitMB > 0 && limitMB <= 256) {
+	bool offloadToRam = false;
+	for (const auto &b : baseDirs) for (const char *fn : {"/obs-studio/user.ini", "/obs-studio/global.ini"}) if (FILE *gf = fopen((b + fn).c_str(), "r")) { char ln[256]; while (fgets(ln, sizeof(ln), gf)) if (strncmp(ln, "EncodetronOffloadToRam=true", 27) == 0) offloadToRam = true; fclose(gf); }
+	if (offloadToRam) { limitMB = 0; unsetenv("ENCODETRON_VRAM_LIMIT_MB"); }
+	if (offloadToRam || (limitMB > 0 && limitMB <= 256)) {
 		setenv("QT_QUICK_BACKEND", "software", 1);
-		if (limitMB <= 192) {
+		if (offloadToRam || limitMB <= 192) {
 			setenv("QT_OPENGL", "software", 1);
 			setenv("LIBGL_ALWAYS_SOFTWARE", "1", 1);
 			setenv("MESA_GL_VERSION_OVERRIDE", "3.3", 1);
