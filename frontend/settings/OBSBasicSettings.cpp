@@ -840,8 +840,48 @@ OBSBasicSettings::OBSBasicSettings(QWidget *parent)
 	for (uint32_t mb : {8u, 16u, 32u, 64u, 128u, 192u, 256u, 512u, 1024u, 2048u, 4096u, 8192u, 16384u})
 		ui->vramLimitMB->addItem(QString::number(mb) + QStringLiteral(" MB"), mb);
 	HookWidget(ui->vramLimitMB,          CBEDIT_CHANGED, ADV_RESTART);
-	HookWidget(ui->offloadToRam,         CHECK_CHANGED,  ADV_RESTART);
-	connect(ui->offloadToRam, &QCheckBox::toggled, this, [this](bool on) { if (ui->vramLimitMB) { if (on) ui->vramLimitMB->setCurrentIndex(0); ui->vramLimitMB->setEnabled(!on); } if (ui->label_vramLimitMB) ui->label_vramLimitMB->setEnabled(!on); });
+		HookWidget(ui->offloadToRam,         CHECK_CHANGED,  ADV_RESTART);
+	auto *vramCalcLbl = new QLabel(this);
+	vramCalcLbl->setObjectName(QStringLiteral("encodetronVramCalcLabel"));
+	vramCalcLbl->setTextFormat(Qt::RichText);
+	vramCalcLbl->setWordWrap(true);
+	vramCalcLbl->setStyleSheet(QStringLiteral("padding: 6px 8px; border-radius: 4px; background: rgba(128, 128, 128, 0.14); font-size: 11px;"));
+	if (auto *lay = qobject_cast<QBoxLayout *>(ui->offloadToRam->parentWidget()->layout())) lay->addWidget(vramCalcLbl);
+	auto updateVramCalc = [this, vramCalcLbl]() {
+		bool isExp = (ui->outputMode->currentIndex() == 1);
+		vramCalcLbl->setVisible(isExp);
+		if (!isExp) return;
+		QStringList parts = ui->outputResolution->currentText().trimmed().split(QChar('x'), Qt::SkipEmptyParts);
+		uint64_t w = parts.size() >= 2 ? parts[0].trimmed().toULongLong() : 1920; if (!w) w = 1920;
+		uint64_t h = parts.size() >= 2 ? parts[1].trimmed().toULongLong() : 1080; if (!h) h = 1080;
+		double fps = 60.0; int fType = ui->fpsType->currentIndex();
+		if (fType == 0) { QString fc = ui->fpsCommon->currentText(); if (fc.contains("29.97")) fps = 29.97; else if (fc.contains("59.94")) fps = 59.94; else { double v = fc.section(QChar(' '), 0, 0).toDouble(); if (v > 0.0) fps = v; } }
+		else if (fType == 1) fps = (double)ui->fpsInteger->value();
+		else if (fType == 2 && ui->fpsDenominator->value() > 0) fps = (double)ui->fpsNumerator->value() / (double)ui->fpsDenominator->value();
+		int rp = ui->renderPrecision->currentData().toInt();
+		double canvasBpp = (rp == 32) ? 16.0 : ((rp == 16) ? 8.0 : 4.0);
+		QString cf = ui->colorFormat->currentData().toString();
+		double yuvBpp = (cf == "I422") ? 2.0 : ((cf == "P010" || cf == "I010" || cf == "I444") ? 3.0 : ((cf == "P216" || cf == "I216") ? 4.0 : ((cf == "P416" || cf == "B416" || cf == "RGBA") ? 6.0 : 1.5)));
+		double px = (double)(w * h), canvasMB = (px * canvasBpp) / 1048576.0, yuvMB = (px * yuvBpp) / 1048576.0, oneMB = canvasMB + yuvMB;
+		double pipeMB = oneMB * ((fps > 60.0) ? (6.0 + (fps / 60.0) * 2.0) : 6.0) + 48.0;
+		QString vTxt = ui->vramLimitMB->currentText().trimmed(); int vIdx = ui->vramLimitMB->findText(vTxt);
+		uint32_t limMB = (vIdx != -1) ? ui->vramLimitMB->itemData(vIdx).toUInt() : vTxt.remove("MB", Qt::CaseInsensitive).trimmed().toUInt();
+		QString tgt = ui->offloadToRam->isChecked() ? QStringLiteral("System RAM (0 MB GPU VRAM)") : QStringLiteral("GPU VRAM");
+		QString st = (limMB == 0) ? QStringLiteral("Unlimited") : ((pipeMB <= (double)limMB) ? QStringLiteral("OK (passt in %1 MB)").arg(limMB) : QStringLiteral("Knapp / über %1 MB Limit").arg(limMB));
+		QString fpsStr = QString::number(fps, 'f', fps == (int)fps ? 0 : 2);
+		vramCalcLbl->setText(QStringLiteral("<b>Empfohlener %1: ~%2 MB</b> &nbsp;(1 Frame: %3 MB = Canvas %4 MB + %5 %6 MB) &nbsp;[%7]<br><b>Formel:</b> BytesProPx (BPP) &times; Frames Pro Sekunde (FPS) &times; Aufl&ouml;sung (Resolution)<br><table cellspacing='0' cellpadding='2' style='margin-top:3px;'><tr><th align='left' style='padding-right:16px;'>BytesProPx (BPP)</th><th align='left' style='padding-right:16px;'>Frames Pro Sekunde (FPS)</th><th align='left' style='padding-right:16px;'>Aufl&ouml;sung (Resolution)</th><th align='left'>Durchsatz</th></tr><tr><td style='padding-right:16px;'>%8 B/px (RGBA%9)</td><td style='padding-right:16px;'>%10 FPS</td><td style='padding-right:16px;'>%11 &times; %12</td><td>%13 MB/s</td></tr></table>").arg(tgt).arg(pipeMB, 0, 'f', 0).arg(oneMB, 0, 'f', 1).arg(canvasMB, 0, 'f', 1).arg(cf).arg(yuvMB, 0, 'f', 1).arg(st).arg((int)canvasBpp).arg(rp).arg(fpsStr).arg(w).arg(h).arg(canvasMB * fps, 0, 'f', 1));
+	};
+	connect(ui->outputResolution, &QComboBox::currentTextChanged, this, updateVramCalc);
+	connect(ui->fpsType, &QComboBox::currentIndexChanged, this, updateVramCalc);
+	connect(ui->fpsCommon, &QComboBox::currentIndexChanged, this, updateVramCalc);
+	connect(ui->fpsInteger, &QSpinBox::valueChanged, this, updateVramCalc);
+	connect(ui->fpsNumerator, &QSpinBox::valueChanged, this, updateVramCalc);
+	connect(ui->fpsDenominator, &QSpinBox::valueChanged, this, updateVramCalc);
+	connect(ui->renderPrecision, &QComboBox::currentIndexChanged, this, updateVramCalc);
+	connect(ui->colorFormat, &QComboBox::currentIndexChanged, this, updateVramCalc);
+	connect(ui->vramLimitMB, &QComboBox::currentTextChanged, this, updateVramCalc);
+	connect(ui->offloadToRam, &QCheckBox::toggled, this, updateVramCalc);
+	QTimer::singleShot(0, this, updateVramCalc);
 	HookWidget(ui->disableOSXVSync,      CHECK_CHANGED,  ADV_CHANGED);
 	HookWidget(ui->resetOSXVSync,        CHECK_CHANGED,  ADV_CHANGED);
 	if (obs_audio_monitoring_available())
@@ -3282,9 +3322,7 @@ void OBSBasicSettings::LoadAdvancedSettings()
 	ui->vramLimitMB->setVisible(isNewAdvCur);
 	bool offRam = config_get_bool(App()->GetAppConfig(), "General", "EncodetronOffloadToRam");
 	ui->offloadToRam->setChecked(offRam);
-	if (offRam && ui->vramLimitMB) ui->vramLimitMB->setCurrentIndex(0);
-	if (ui->vramLimitMB) ui->vramLimitMB->setEnabled(!offRam);
-	if (ui->label_vramLimitMB) ui->label_vramLimitMB->setEnabled(!offRam);
+	
 	ui->offloadToRam->setVisible(isNewAdvCur);
 
 	SetComboByValue(ui->ipFamily, ipFamily);
@@ -3941,7 +3979,7 @@ void OBSBasicSettings::SaveAdvancedSettings()
 	bool vramChanged = WidgetChanged(ui->vramLimitMB) || WidgetChanged(ui->offloadToRam);
 	bool saveOffRam = (ui->outputMode->currentIndex() == 1) && ui->offloadToRam->isChecked();
 	config_set_bool(App()->GetAppConfig(), "General", "EncodetronOffloadToRam", saveOffRam);
-	if (saveOffRam && main && main->Config()) config_set_uint(main->Config(), "Video", "VRAMLimitMB", 0);
+	
 	bool cpuModeChanged = WidgetChanged(ui->cpuThreadMode);
 	int threadMode = ui->cpuThreadMode->currentData().toInt();
 	config_set_int(App()->GetAppConfig(), "General", "CpuThreadMode", threadMode);
