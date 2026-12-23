@@ -1,3 +1,4 @@
+#include <cstdlib>
 /******************************************************************************
     Copyright (C) 2023 by Lain Bailey <lain@obsproject.com>
 
@@ -706,12 +707,12 @@ static int run_program(fstream &logFile, int argc, char *argv[])
 		const char *exe = (ai && *ai) ? ai : ((argc > 0 && argv && argv[0]) ? argv[0] : "encodetron");
 		std::string cmd = std::string("(sleep 0.4; exec \"") + exe + "\") >/dev/null 2>&1 &";
 		(void)!system(cmd.c_str());
-		_exit(ret);
+		std::_Exit(ret);
 #elif defined(_WIN32)
 		char modBuf[MAX_PATH] = {0}; const char *exe = (GetModuleFileNameA(nullptr, modBuf, MAX_PATH) > 0) ? modBuf : ((argc > 0 && argv && argv[0]) ? argv[0] : "encodetron.exe");
 		std::string cmd = std::string("cmd.exe /c ping -n 2 127.0.0.1 >nul & start \"\" \"") + exe + "\"";
 		STARTUPINFOA si = {sizeof(si)}; PROCESS_INFORMATION pi = {0};
-		if (CreateProcessA(nullptr, const_cast<char *>(cmd.c_str()), nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, nullptr, &si, &pi)) { CloseHandle(pi.hProcess); CloseHandle(pi.hThread); } _exit(ret);
+		if (CreateProcessA(nullptr, const_cast<char *>(cmd.c_str()), nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, nullptr, &si, &pi)) { CloseHandle(pi.hProcess); CloseHandle(pi.hThread); } std::_Exit(ret);
 #endif
 	}
 
