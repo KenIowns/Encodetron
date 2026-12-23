@@ -1503,15 +1503,9 @@ static void ApplyEncodetronAdvModeUi(OBSBasicSettings *dlg, Ui::OBSBasicSettings
 	if (ui->oppositeCoreVramSpillover) ui->oppositeCoreVramSpillover->setVisible(isNewAdv);
 	if (!isNewAdv && ui->oppositeCoreVramSpillover) ui->oppositeCoreVramSpillover->setChecked(false);
 	if (!isNewAdv) {
-		if (ui->oppositeCoreVramLimit)
-			ui->oppositeCoreVramLimit->setCurrentIndex(0);
-		if (ui->vramLimitMB)
-			ui->vramLimitMB->setCurrentIndex(0);
 		config_set_uint(App()->GetAppConfig(), "General", "OppositeCoreVramLimitMB", 0);
 		if (OBSBasic::Get() && OBSBasic::Get()->Config())
 			config_set_uint(OBSBasic::Get()->Config(), "Video", "VRAMLimitMB", 0);
-	}
-	if (!isNewAdv) {
 		if (ui->vramLimitMB && ui->vramLimitMB->currentIndex() != 0) { ui->vramLimitMB->setCurrentIndex(0); }
 		if (ui->oppositeCoreVramLimit && ui->oppositeCoreVramLimit->currentIndex() != 0)
 			ui->oppositeCoreVramLimit->setCurrentIndex(0);
