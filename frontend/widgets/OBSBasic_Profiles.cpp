@@ -726,7 +726,7 @@ void OBSBasic::ActivateProfile(const OBSProfile &profile, bool reset)
 
 	OnEvent(OBS_FRONTEND_EVENT_PROFILE_CHANGED);
 
-	if (obs_initialized()) {
+	static bool s_firstBootLoad = true; bool isBoot = s_firstBootLoad; s_firstBootLoad = false; if (!isBoot) {
 	const char *profAdvMode = config_get_string(activeConfiguration, "Output", "AdvMode");
 	if (profAdvMode && astrcmpi(profAdvMode, "OldAdvanced") == 0) {
 		bool hadOffload = config_get_bool(App()->GetAppConfig(), "General", "EncodetronOffloadToRam");
