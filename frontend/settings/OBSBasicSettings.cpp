@@ -1497,7 +1497,7 @@ static void ApplyEncodetronAdvModeUi(OBSBasicSettings *dlg, Ui::OBSBasicSettings
 	if (ui->label_vramLimitMB) ui->label_vramLimitMB->setVisible(isNewAdv);
 	if (ui->vramLimitMB) ui->vramLimitMB->setVisible(isNewAdv);
 	if (ui->offloadToRam) ui->offloadToRam->setVisible(isNewAdv);
-	if (!isNewAdv && ui->offloadToRam) { if (ui->offloadToRam->isChecked()) if (dlg) dlg->restartNeeded = true; ui->offloadToRam->setChecked(false); config_set_bool(App()->GetAppConfig(), "General", "EncodetronOffloadToRam", false); }
+	if (!isNewAdv && ui->offloadToRam) { if (ui->offloadToRam->isChecked()) ui->offloadToRam->setChecked(false); config_set_bool(App()->GetAppConfig(), "General", "EncodetronOffloadToRam", false); }
 	if (ui->label_oppositeCoreVramLimit) ui->label_oppositeCoreVramLimit->setVisible(isNewAdv);
 	if (ui->oppositeCoreVramLimit) ui->oppositeCoreVramLimit->setVisible(isNewAdv);
 	if (ui->oppositeCoreVramSpillover) ui->oppositeCoreVramSpillover->setVisible(isNewAdv);
@@ -1512,10 +1512,10 @@ static void ApplyEncodetronAdvModeUi(OBSBasicSettings *dlg, Ui::OBSBasicSettings
 			config_set_uint(OBSBasic::Get()->Config(), "Video", "VRAMLimitMB", 0);
 	}
 	if (!isNewAdv) {
-		if (ui->vramLimitMB && ui->vramLimitMB->currentIndex() != 0) { if (dlg) dlg->restartNeeded = true; ui->vramLimitMB->setCurrentIndex(0); }
+		if (ui->vramLimitMB && ui->vramLimitMB->currentIndex() != 0) { ui->vramLimitMB->setCurrentIndex(0); }
 		if (ui->oppositeCoreVramLimit && ui->oppositeCoreVramLimit->currentIndex() != 0)
 			ui->oppositeCoreVramLimit->setCurrentIndex(0);
-		if (ui->cpuThreadMode && ui->cpuThreadMode->currentIndex() != 0) { if (dlg) dlg->restartNeeded = true; ui->cpuThreadMode->setCurrentIndex(0); }
+		if (ui->cpuThreadMode && ui->cpuThreadMode->currentIndex() != 0) { ui->cpuThreadMode->setCurrentIndex(0); }
 		if (ui->advOutBitDepth && ui->advOutBitDepth->count() > 0)
 			ui->advOutBitDepth->setCurrentIndex(0);
 		if (ui->advOutRecBitDepth && ui->advOutRecBitDepth->count() > 0)
