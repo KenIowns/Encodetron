@@ -8022,7 +8022,7 @@
                    </item>
                    <item row="6" column="0">
                     <widget class="QLabel" name="label_oppositeCoreVramLimit">
-                     <property name="text"><string>Program VRAM Limit (Expert Mode)</string></property>
+                     <property name="text"><string>Program VRAM Limit</string></property>
                      <property name="buddy"><cstring>oppositeCoreVramLimit</cstring></property>
                     </widget>
                    </item>
@@ -8243,7 +8243,7 @@
                      <item>
                       <widget class="QLabel" name="label_vramLimitMB">
                        <property name="text">
-                        <string>VRAM Limit (Expert Mode)</string>
+                        <string>VRAM Limit</string>
                        </property>
                        <property name="buddy">
                         <cstring>vramLimitMB</cstring>
