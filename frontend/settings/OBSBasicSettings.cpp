@@ -840,6 +840,7 @@ OBSBasicSettings::OBSBasicSettings(QWidget *parent)
 	for (uint32_t mb : {8u, 16u, 32u, 64u, 128u, 192u, 256u, 512u, 1024u, 2048u, 4096u, 8192u, 16384u})
 		ui->vramLimitMB->addItem(QString::number(mb) + QStringLiteral(" MB"), mb);
 	HookWidget(ui->vramLimitMB,          CBEDIT_CHANGED, ADV_RESTART);
+	HookWidget(ui->offloadToRam,         CHECK_CHANGED,  ADV_RESTART);
 	HookWidget(ui->disableOSXVSync,      CHECK_CHANGED,  ADV_CHANGED);
 	HookWidget(ui->resetOSXVSync,        CHECK_CHANGED,  ADV_CHANGED);
 	if (obs_audio_monitoring_available())
@@ -1495,6 +1496,8 @@ static void ApplyEncodetronAdvModeUi(OBSBasicSettings *dlg, Ui::OBSBasicSettings
 	ui->label_advOutRecBitDepth->setVisible(isNewAdv);
 	if (ui->label_vramLimitMB) ui->label_vramLimitMB->setVisible(isNewAdv);
 	if (ui->vramLimitMB) ui->vramLimitMB->setVisible(isNewAdv);
+	if (ui->offloadToRam) ui->offloadToRam->setVisible(isNewAdv);
+	if (!isNewAdv && ui->offloadToRam) { ui->offloadToRam->setChecked(false); config_set_bool(App()->GetAppConfig(), "General", "EncodetronOffloadToRam", false); }
 	if (ui->label_oppositeCoreVramLimit) ui->label_oppositeCoreVramLimit->setVisible(isNewAdv);
 	if (ui->oppositeCoreVramLimit) ui->oppositeCoreVramLimit->setVisible(isNewAdv);
 	if (ui->oppositeCoreVramSpillover) ui->oppositeCoreVramSpillover->setVisible(isNewAdv);
@@ -3284,6 +3287,8 @@ void OBSBasicSettings::LoadAdvancedSettings()
 	bool isNewAdvCur = (ui->outputMode->currentIndex() == 1);
 	ui->label_vramLimitMB->setVisible(isNewAdvCur);
 	ui->vramLimitMB->setVisible(isNewAdvCur);
+	ui->offloadToRam->setChecked(config_get_bool(App()->GetAppConfig(), "General", "EncodetronOffloadToRam"));
+	ui->offloadToRam->setVisible(isNewAdvCur);
 
 	SetComboByValue(ui->ipFamily, ipFamily);
 	if (!SetComboByValue(ui->bindToIP, bindIP)) {
@@ -3936,7 +3941,8 @@ void OBSBasicSettings::SaveAdvancedSettings()
 	SaveCheckBox(ui->enableLowLatencyMode, "Output", "LowLatencyEnable");
 #endif
 #if defined(_WIN32) || defined(__APPLE__) || defined(__linux__)
-	bool vramChanged = WidgetChanged(ui->vramLimitMB);
+	bool vramChanged = WidgetChanged(ui->vramLimitMB) || WidgetChanged(ui->offloadToRam);
+	config_set_bool(App()->GetAppConfig(), "General", "EncodetronOffloadToRam", (ui->outputMode->currentIndex() == 1) && ui->offloadToRam->isChecked());
 	bool cpuModeChanged = WidgetChanged(ui->cpuThreadMode);
 	int threadMode = ui->cpuThreadMode->currentData().toInt();
 	config_set_int(App()->GetAppConfig(), "General", "CpuThreadMode", threadMode);

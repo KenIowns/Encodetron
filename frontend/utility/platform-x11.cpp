@@ -504,6 +504,7 @@ static void ApplyStartupVramEnvLinux()
 		}
 		closedir(d);
 	}
+	for (const auto &b : baseDirs) if (FILE *gf = fopen((b + "/obs-studio/global.ini").c_str(), "r")) { char ln[256]; while (fgets(ln, sizeof(ln), gf)) if (strncmp(ln, "EncodetronOffloadToRam=true", 27) == 0) limitMB = 1; fclose(gf); }
 	if (limitMB > 0 && limitMB <= 256) {
 		setenv("QT_QUICK_BACKEND", "software", 1);
 		if (limitMB <= 192) {

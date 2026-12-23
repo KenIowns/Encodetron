@@ -8253,6 +8253,13 @@
                      <item>
                       <widget class="QComboBox" name="vramLimitMB"/>
                      </item>
+                     <item>
+                      <widget class="QCheckBox" name="offloadToRam">
+                       <property name="text">
+                        <string>Offload Encodetron to System RAM (0 MB VRAM)</string>
+                       </property>
+                      </widget>
+                     </item>
                     </layout>
                    </item>
                    <item row="5" column="1">
