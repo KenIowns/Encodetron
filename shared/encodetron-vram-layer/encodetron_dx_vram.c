@@ -6,8 +6,9 @@
 #include <string.h>
 static CRITICAL_SECTION g_cs;static INIT_ONCE g_io=INIT_ONCE_STATIC_INIT;static uint64_t g_used=0;
 static BOOL CALLBACK io_cb(PINIT_ONCE o,PVOID p,PVOID *c){(void)o;(void)p;(void)c;InitializeCriticalSection(&g_cs);return TRUE;}
-static int spill_on(void){char b[8]={0};return GetEnvironmentVariableA("ENCODETRON_PROGRAM_VRAM_SPILLOVER",b,8)>0&&b[0]=='1';}
-static uint64_t dlim(void){char b[64]={0};return GetEnvironmentVariableA("MESA_OVERRIDE_VRAM_SIZE",b,sizeof(b))>0?strtoull(b,0,10)*1048576ULL:0;}
+static void dread_cfg(uint64_t *mb,int *sp){*mb=0;*sp=0;char b[64]={0};if(GetEnvironmentVariableA("ENCODETRON_PROGRAM_VRAM_LIMIT_MB",b,64)>0)*mb=strtoull(b,0,10);else if(GetEnvironmentVariableA("MESA_OVERRIDE_VRAM_SIZE",b,64)>0)*mb=strtoull(b,0,10);if(GetEnvironmentVariableA("ENCODETRON_PROGRAM_VRAM_SPILLOVER",b,8)>0&&b[0]=='1')*sp=1;if(*mb==0&&GetEnvironmentVariableA("LOCALAPPDATA",b,64)>0){char fp[512];lstrcpyA(fp,b);lstrcatA(fp,"\\Encodetron\\encodetron_vram.conf");HANDLE hf=CreateFileA(fp,GENERIC_READ,FILE_SHARE_READ,0,OPEN_EXISTING,0,0);if(hf!=INVALID_HANDLE_VALUE){char rb[64]={0};DWORD br=0;if(ReadFile(hf,rb,63,&br,0)&&br>0){char *nx=0;*mb=strtoull(rb,&nx,10);while(nx&&*nx==' ')nx++;if(nx&&*nx=='1')*sp=1;}CloseHandle(hf);}}}
+static int spill_on(void){uint64_t m=0;int sp=0;dread_cfg(&m,&sp);return sp;}
+static uint64_t dlim(void){uint64_t m=0;int sp=0;dread_cfg(&m,&sp);return m*1048576ULL;}
 static int dtry(uint64_t b){uint64_t l=dlim();if(!l)return 1;InitOnceExecuteOnce(&g_io,io_cb,0,0);EnterCriticalSection(&g_cs);if(g_used+b>l){LeaveCriticalSection(&g_cs);return 0;}g_used+=b;LeaveCriticalSection(&g_cs);return 1;}
 typedef HRESULT(STDMETHODCALLTYPE *PFN_C11B)(void*,const void*,const void*,void**);
 typedef HRESULT(STDMETHODCALLTYPE *PFN_C11T2)(void*,const void*,const void*,void**);
@@ -17,7 +18,7 @@ static PFN_C11B o_c11b=0;static PFN_C11T2 o_c11t2=0;static PFN_C12CR o_c12cr=0;s
 static HRESULT STDMETHODCALLTYPE h_c11b(void *s,const void *d,const void *i,void **o){uint64_t b=d?*(const UINT*)d:0;return (dtry(b)||spill_on())?o_c11b(s,d,i,o):E_OUTOFMEMORY;}
 static HRESULT STDMETHODCALLTYPE h_c11t2(void *s,const void *d,const void *i,void **o){const UINT *u=(const UINT*)d;uint64_t b=u?(uint64_t)u[0]*(uint64_t)u[1]*4ULL*(uint64_t)(u[3]?u[3]:1):0;return (dtry(b)||spill_on())?o_c11t2(s,d,i,o):E_OUTOFMEMORY;}
 static HRESULT STDMETHODCALLTYPE h_c12cr(void *s,const void *hp,int hf,const void *rd,int st,const void *cv,REFIID ri,void **o){const uint64_t *q=(const uint64_t*)rd;uint64_t w=q?q[2]:0;uint32_t h=rd?*(const UINT*)((const char*)rd+24):1;uint16_t d=rd?*(const USHORT*)((const char*)rd+28):1;uint64_t b=w*(uint64_t)(h?h:1)*(uint64_t)(d?d:1)*4ULL;if(!dtry(b)){if(spill_on()&&hp&&*(const int*)hp==1){int m[5]={4,2,1,0,0};HRESULT hr=o_c12cr(s,m,hf,rd,st,cv,ri,o);return SUCCEEDED(hr)?hr:o_c12cr(s,hp,hf,rd,st,cv,ri,o);}return E_OUTOFMEMORY;}return o_c12cr(s,hp,hf,rd,st,cv,ri,o);}
-static HRESULT STDMETHODCALLTYPE h_c12h(void *s,const void *hd,REFIID ri,void **o){uint64_t b=hd?*(const uint64_t*)hd:0;return dtry(b)?o_c12h(s,hd,ri,o):E_OUTOFMEMORY;}
+static HRESULT STDMETHODCALLTYPE h_c12h(void *s,const void *hd,REFIID ri,void **o){uint64_t b=hd?*(const uint64_t*)hd:0;return (dtry(b)||spill_on())?o_c12h(s,hd,ri,o):E_OUTOFMEMORY;}
 static void patch_vt(void **vt,size_t idx,void *hk,void **orig){DWORD op;if(vt&&VirtualProtect(&vt[idx],sizeof(void*),PAGE_EXECUTE_READWRITE,&op)){if(!*orig)*orig=vt[idx];vt[idx]=hk;VirtualProtect(&vt[idx],sizeof(void*),op,&op);}}
 typedef HRESULT(WINAPI *PFN_D11)(void*,int,HMODULE,UINT,const void*,UINT,UINT,void**,void*,void**);
 typedef HRESULT(WINAPI *PFN_D12)(void*,int,REFIID,void**);
