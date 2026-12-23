@@ -12,7 +12,7 @@
     GNU General Public License for more details.
 
     You should have received a copy of the GNU General Public License
-    along with this program.  If not, see <http://www.gnu.org/licenses/>.
+    along with this program.  If not, see <http://gnu.org>.
 ******************************************************************************/
 
 #include "gl-subsystem.h"
@@ -29,7 +29,7 @@ static bool create_pixel_pack_buffer(struct gs_stage_surface *surf)
 		return false;
 
 	size = surf->width * surf->bytes_per_pixel;
-	size = (size + 3) & 0xFFFFFFFC; /* align width to 4-byte boundary */
+	size = (size + 3) & 0xFFFFFFFC;
 	size *= surf->height;
 
 	glBufferData(GL_PIXEL_PACK_BUFFER, size, 0, GL_STREAM_READ);
@@ -68,8 +68,6 @@ gs_stagesurf_t *device_stagesurface_create(gs_device_t *device, uint32_t width, 
 void gs_stagesurface_destroy(gs_stagesurf_t *stagesurf)
 {
 	if (stagesurf) {
-		if (stagesurf->cpu_buf)
-			bfree(stagesurf->cpu_buf);
 		if (stagesurf->pack_buffer)
 			gl_delete_buffers(1, &stagesurf->pack_buffer);
 
@@ -100,53 +98,35 @@ static bool can_stage(struct gs_stage_surface *dst, struct gs_texture_2d *src)
 	}
 
 	if (src->width != dst->width || src->height != dst->height) {
-		blog(LOG_ERROR, "Source and destination must have the same "
-				"dimensions");
+		blog(LOG_ERROR, "Source and destination must have the same dimensions");
 		return false;
 	}
 
 	return true;
 }
 
-#ifdef __APPLE__
-
-/* Apparently for mac, PBOs won't do an asynchronous transfer unless you use
- * FBOs along with glReadPixels, which is really dumb. */
-void device_stage_texture(gs_device_t *device, gs_stagesurf_t *dst, gs_texture_t *src)
+static void stage_via_fbo_readpixels(gs_stagesurf_t *dst, gs_texture_t *src)
 {
-	struct gs_texture_2d *tex2d = (struct gs_texture_2d *)src;
 	struct fbo_info *fbo;
-	GLint last_fbo;
+	GLint last_fbo = 0;
 	bool success = false;
-
-	if (!can_stage(dst, tex2d))
-		goto failed;
-
-	if (getenv("LIBGL_ALWAYS_SOFTWARE") || getenv("ENCODETRON_VRAM_LIMIT_MB")) {
-		if (!dst->cpu_buf)
-			dst->cpu_buf = bmalloc((size_t)dst->width * dst->height * dst->bytes_per_pixel);
-		gl_bind_buffer(GL_PIXEL_PACK_BUFFER, 0);
-		if (!gl_bind_texture(GL_TEXTURE_2D, tex2d->base.texture))
-			goto failed;
-		glFinish();
-		glPixelStorei(GL_PACK_ALIGNMENT, 1);
-		glGetTexImage(GL_TEXTURE_2D, 0, dst->gl_format, dst->gl_type, dst->cpu_buf);
-		glPixelStorei(GL_PACK_ALIGNMENT, 4);
-		gl_bind_texture(GL_TEXTURE_2D, 0);
-		return;
-	}
 
 	if (!gl_bind_buffer(GL_PIXEL_PACK_BUFFER, dst->pack_buffer))
 		goto failed;
 
+	GLsizeiptr orphan_size = ((GLsizeiptr)dst->width * dst->bytes_per_pixel + 3) & ~((GLsizeiptr)3);
+	glBufferData(GL_PIXEL_PACK_BUFFER, orphan_size * dst->height, NULL, GL_STREAM_READ);
+
 	fbo = get_fbo(src, dst->width, dst->height);
+	if (!fbo)
+		goto failed_unbind_buffer;
 
 	if (!gl_get_integer_v(GL_READ_FRAMEBUFFER_BINDING, &last_fbo))
 		goto failed_unbind_buffer;
 	if (!gl_bind_framebuffer(GL_READ_FRAMEBUFFER, fbo->fbo))
 		goto failed_unbind_buffer;
 
-	glFramebufferTexture2D(GL_READ_FRAMEBUFFER, GL_COLOR_ATTACHMENT0 + 0, src->gl_target, src->texture, 0);
+	glFramebufferTexture2D(GL_READ_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, src->gl_target, src->texture, 0);
 	if (!gl_success("glFrameBufferTexture2D"))
 		goto failed_unbind_all;
 
@@ -166,38 +146,23 @@ failed_unbind_buffer:
 
 failed:
 	if (!success)
-		blog(LOG_ERROR, "device_stage_texture (GL) failed");
-
-	UNUSED_PARAMETER(device);
+		blog(LOG_ERROR, "device_stage_texture (GL FBO) failed");
 }
-
-#else
 
 void device_stage_texture(gs_device_t *device, gs_stagesurf_t *dst, gs_texture_t *src)
 {
 	struct gs_texture_2d *tex2d = (struct gs_texture_2d *)src;
-	if (!can_stage(dst, tex2d))
-		goto failed;
+	if (!can_stage(dst, tex2d)) {
+		blog(LOG_ERROR, "device_stage_texture (GL) failed");
+		return;
+	}
+
+#ifdef __APPLE__
+	stage_via_fbo_readpixels(dst, src);
+#else
 	if (getenv("LIBGL_ALWAYS_SOFTWARE") || getenv("ENCODETRON_VRAM_LIMIT_MB")) {
-		struct fbo_info *fbo = get_fbo(src, dst->width, dst->height);
-		GLint last_fbo = 0;
-		if (!fbo)
-			goto failed;
-		if (!gl_bind_buffer(GL_PIXEL_PACK_BUFFER, dst->pack_buffer))
-			goto failed;
-		GLsizeiptr orphan_size = ((GLsizeiptr)dst->width * dst->bytes_per_pixel + 3) & ~((GLsizeiptr)3);
-		glBufferData(GL_PIXEL_PACK_BUFFER, orphan_size * dst->height, NULL, GL_STREAM_READ);
-		gl_get_integer_v(GL_READ_FRAMEBUFFER_BINDING, &last_fbo);
-		if (!gl_bind_framebuffer(GL_READ_FRAMEBUFFER, fbo->fbo)) {
-			gl_bind_buffer(GL_PIXEL_PACK_BUFFER, 0);
-			goto failed;
-		}
-		glFramebufferTexture2D(GL_READ_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, src->gl_target, src->texture, 0);
-		glPixelStorei(GL_PACK_ALIGNMENT, 1);
-		glReadPixels(0, 0, dst->width, dst->height, dst->gl_format, dst->gl_type, 0);
-		glPixelStorei(GL_PACK_ALIGNMENT, 4);
-		gl_bind_framebuffer(GL_READ_FRAMEBUFFER, last_fbo);
-		gl_bind_buffer(GL_PIXEL_PACK_BUFFER, 0);
+		stage_via_fbo_readpixels(dst, src);
+		UNUSED_PARAMETER(device);
 		return;
 	}
 
@@ -208,11 +173,7 @@ void device_stage_texture(gs_device_t *device, gs_stagesurf_t *dst, gs_texture_t
 	if (!gl_bind_texture(GL_TEXTURE_2D, tex2d->base.texture))
 		goto failed;
 
-	if (getenv("LIBGL_ALWAYS_SOFTWARE") || getenv("ENCODETRON_VRAM_LIMIT_MB"))
-		glFinish();
-	glPixelStorei(GL_PACK_ALIGNMENT, 1);
 	glGetTexImage(GL_TEXTURE_2D, 0, dst->gl_format, dst->gl_type, 0);
-	glPixelStorei(GL_PACK_ALIGNMENT, 4);
 	if (!gl_success("glGetTexImage"))
 		goto failed;
 
@@ -224,11 +185,9 @@ failed:
 	gl_bind_buffer(GL_PIXEL_PACK_BUFFER, 0);
 	gl_bind_texture(GL_TEXTURE_2D, 0);
 	blog(LOG_ERROR, "device_stage_texture (GL) failed");
-
+#endif
 	UNUSED_PARAMETER(device);
 }
-
-#endif
 
 uint32_t gs_stagesurface_get_width(const gs_stagesurf_t *stagesurf)
 {
@@ -247,12 +206,6 @@ enum gs_color_format gs_stagesurface_get_color_format(const gs_stagesurf_t *stag
 
 bool gs_stagesurface_map(gs_stagesurf_t *stagesurf, uint8_t **data, uint32_t *linesize)
 {
-	if (stagesurf->cpu_buf) {
-		*data = stagesurf->cpu_buf;
-		*linesize = stagesurf->bytes_per_pixel * stagesurf->width;
-		return true;
-	}
-
 	if (!gl_bind_buffer(GL_PIXEL_PACK_BUFFER, stagesurf->pack_buffer))
 		goto fail;
 
@@ -272,9 +225,6 @@ fail:
 
 void gs_stagesurface_unmap(gs_stagesurf_t *stagesurf)
 {
-	if (stagesurf->cpu_buf)
-		return;
-
 	if (!gl_bind_buffer(GL_PIXEL_PACK_BUFFER, stagesurf->pack_buffer))
 		return;
 
