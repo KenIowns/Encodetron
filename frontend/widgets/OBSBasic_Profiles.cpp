@@ -726,8 +726,8 @@ void OBSBasic::ActivateProfile(const OBSProfile &profile, bool reset)
 
 	OnEvent(OBS_FRONTEND_EVENT_PROFILE_CHANGED);
 
-	const char *profOutMode = config_get_string(activeConfiguration, "Output", "Mode");
-	if (!profOutMode || astrcmpi(profOutMode, "Simple") == 0) {
+	const char *profAdvMode = config_get_string(activeConfiguration, "Output", "AdvMode");
+	if (profAdvMode && astrcmpi(profAdvMode, "OldAdvanced") == 0) {
 		bool hadOffload = config_get_bool(App()->GetAppConfig(), "General", "EncodetronOffloadToRam");
 		int hadCpu = (int)config_get_int(App()->GetAppConfig(), "General", "CpuThreadMode");
 		uint64_t hadVram = config_get_uint(activeConfiguration, "Video", "VRAMLimitMB");
@@ -744,6 +744,8 @@ void OBSBasic::ActivateProfile(const OBSProfile &profile, bool reset)
 		activeConfiguration.SaveSafe("tmp");
 		if (hadOffload || hadCpu != 0 || hadVram != 0 || hadProgVram != 0)
 			restartRequirements.emplace_back("Novice Mode (Reset Expert GPU/CPU Overrides)");
+	} else if (config_get_uint(activeConfiguration, "Video", "VRAMLimitMB") != 0) {
+		restartRequirements.emplace_back("VRAM Limit (Expert Mode)");
 	}
 	if (!restartRequirements.empty()) {
 		std::string requirements = std::accumulate(
