@@ -571,14 +571,14 @@ bool LaunchProgramOnOppositeCores(const std::string &program, const std::string 
 		setenv("ENCODETRON_PROGRAM_VRAM_SPILLOVER", (programVramLimitMB > 0 && programVramSpillover) ? "1" : "0", 1);
 	if (programVramLimitMB > 0) {
 			std::string mbStr = std::to_string(programVramLimitMB);
-			std::string dxvkCfg = "dxgi.maxDeviceMemory = " + mbStr + ", dxgi.maxSharedMemory = 0, dxvk.enableMemoryDefrag = True, dxgi.maxMemoryBudget = " + mbStr;
+			std::string dxvkCfg = "dxgi.maxDeviceMemory = " + mbStr + (programVramSpillover ? ", dxvk.enableMemoryDefrag = True" : ", dxgi.maxSharedMemory = 0, dxvk.enableMemoryDefrag = True, dxgi.maxMemoryBudget = " + mbStr);
 			setenv("MESA_OVERRIDE_VRAM_SIZE", mbStr.c_str(), 1);
 			setenv("__GL_VidMemLimit", mbStr.c_str(), 1);
 			setenv("DXVK_CONFIG", dxvkCfg.c_str(), 1);
 			const char *homeDir = getenv("HOME");
 			std::string cfgPath = (homeDir && *homeDir) ? (std::string(homeDir) + "/.config/dxvk.conf") : "/tmp/dxvk.conf";
 			if (FILE *df = fopen(cfgPath.c_str(), "w")) {
-				fprintf(df, "dxgi.maxDeviceMemory = %u\ndxgi.maxMemoryBudget = %u\ndxgi.maxSharedMemory = 0\ndxvk.enableMemoryDefrag = True\n", programVramLimitMB, programVramLimitMB);
+				if (programVramSpillover) fprintf(df, "dxgi.maxDeviceMemory = %u\ndxvk.enableMemoryDefrag = True\n", programVramLimitMB); else fprintf(df, "dxgi.maxDeviceMemory = %u\ndxgi.maxMemoryBudget = %u\ndxgi.maxSharedMemory = 0\ndxvk.enableMemoryDefrag = True\n", programVramLimitMB, programVramLimitMB);
 				fclose(df);
 				setenv("DXVK_CONFIG_FILE", cfgPath.c_str(), 1);
 			}
