@@ -701,13 +701,16 @@ static int run_program(fstream &logFile, int argc, char *argv[])
 	}
 
 	if (restart || restart_safe) {
-		arguments = qApp->arguments();
-
-		if (restart_safe) {
-			arguments.append("--safe-mode");
-		} else {
-			arguments.removeAll("--safe-mode");
-		}
+		auto executable = arguments.takeFirst();
+#if defined(__linux__) || defined(__APPLE__)
+		if (const char *ai = getenv("APPIMAGE"); ai && *ai)
+			executable = QString::fromUtf8(ai);
+		QStringList shArgs = {"-c", "sleep 0.4; exec \"$0\" \"$@\"", executable};
+		shArgs.append(arguments);
+		QProcess::startDetached("/bin/sh", shArgs);
+#elif defined(_WIN32)
+		QProcess::startDetached("cmd.exe", {"/c", "ping -n 2 127.0.0.1 >nul & start \"\" \"" + executable + "\""});
+#endif
 	}
 
 	return ret;
