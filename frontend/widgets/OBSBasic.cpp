@@ -1402,7 +1402,6 @@ static inline int AttemptToResetVideo(struct obs_video_info *ovi)
 {
 	uint32_t limitMB = obs_get_vram_limit_mb();
 	if (limitMB > 0 && ovi) {
-		ovi->gpu_conversion = false;
 		if (limitMB <= 256)
 			ovi->output_format = VIDEO_FORMAT_NV12;
 		uint32_t maxW = 0, maxH = 0;
