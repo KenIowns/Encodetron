@@ -869,6 +869,7 @@ OBSBasicSettings::OBSBasicSettings(QWidget *parent)
 	for (uint32_t mb : {256u, 512u, 1024u, 2048u, 3072u, 4096u, 6144u, 8192u, 10240u, 12288u, 16384u})
 		ui->oppositeCoreVramLimit->addItem(QString::number(mb) + QStringLiteral(" MB"), mb);
 	HookWidget(ui->oppositeCoreVramLimit, CBEDIT_CHANGED, ADV_CHANGED);
+	HookWidget(ui->oppositeCoreVramSpillover, CHECK_CHANGED, ADV_CHANGED);
 	HookWidget(ui->confirmOnExit,        CHECK_CHANGED,  ADV_CHANGED);
 	HookWidget(ui->bindToIP,             COMBO_CHANGED,  ADV_CHANGED);
 	HookWidget(ui->ipFamily,             COMBO_CHANGED,  ADV_CHANGED);
@@ -907,7 +908,9 @@ ui->cpuThreadMode->addItem(QStringLiteral("All Threads (Default)"), 0);
 			else { vTxt.remove(QStringLiteral("MB"), Qt::CaseInsensitive); progVramMB = vTxt.trimmed().toUInt(); }
 		}
 		config_set_uint(App()->GetAppConfig(), "General", "OppositeCoreVramLimitMB", progVramMB);
-		if (!LaunchProgramOnOppositeCores(prog.toStdString(), args.toStdString(), mode, progVramMB)) {
+		bool progVramSpill = (ui->outputMode->currentIndex() == 1) && ui->oppositeCoreVramSpillover->isChecked();
+		config_set_bool(App()->GetAppConfig(), "General", "OppositeCoreVramSpillover", progVramSpill);
+		if (!LaunchProgramOnOppositeCores(prog.toStdString(), args.toStdString(), mode, progVramMB, progVramSpill)) {
 			OBSMessageBox::warning(this, QStringLiteral("Launch Failed"), QStringLiteral("Could not start the selected program."));
 		}
 	});
@@ -1494,6 +1497,8 @@ static void ApplyEncodetronAdvModeUi(OBSBasicSettings *dlg, Ui::OBSBasicSettings
 	if (ui->vramLimitMB) ui->vramLimitMB->setVisible(isNewAdv);
 	if (ui->label_oppositeCoreVramLimit) ui->label_oppositeCoreVramLimit->setVisible(isNewAdv);
 	if (ui->oppositeCoreVramLimit) ui->oppositeCoreVramLimit->setVisible(isNewAdv);
+	if (ui->oppositeCoreVramSpillover) ui->oppositeCoreVramSpillover->setVisible(isNewAdv);
+	if (!isNewAdv && ui->oppositeCoreVramSpillover) ui->oppositeCoreVramSpillover->setChecked(false);
 	if (!isNewAdv) {
 		if (ui->oppositeCoreVramLimit)
 			ui->oppositeCoreVramLimit->setCurrentIndex(0);
@@ -3329,6 +3334,8 @@ void OBSBasicSettings::LoadAdvancedSettings()
 	bool isNewAdvGen = (ui->outputMode->currentIndex() == 1);
 	ui->label_oppositeCoreVramLimit->setVisible(isNewAdvGen);
 	ui->oppositeCoreVramLimit->setVisible(isNewAdvGen);
+	ui->oppositeCoreVramSpillover->setChecked(config_get_bool(App()->GetAppConfig(), "General", "OppositeCoreVramSpillover"));
+	ui->oppositeCoreVramSpillover->setVisible(isNewAdvGen);
 	bool browserHWAccel = config_get_bool(App()->GetAppConfig(), "General", "BrowserHWAccel");
 	ui->browserHWAccel->setChecked(browserHWAccel);
 	prevBrowserAccel = ui->browserHWAccel->isChecked();
@@ -3943,6 +3950,7 @@ void OBSBasicSettings::SaveAdvancedSettings()
 		else { vTxt.remove(QStringLiteral("MB"), Qt::CaseInsensitive); saveOppVram = vTxt.trimmed().toUInt(); }
 	}
 	config_set_uint(App()->GetAppConfig(), "General", "OppositeCoreVramLimitMB", saveOppVram);
+	config_set_bool(App()->GetAppConfig(), "General", "OppositeCoreVramSpillover", (ui->outputMode->currentIndex() == 1) && ui->oppositeCoreVramSpillover->isChecked());
 	SetCpuThreadMode(threadMode);
 	if (cpuModeChanged || vramChanged) {
 		config_save_safe(main->Config(), "tmp", nullptr);

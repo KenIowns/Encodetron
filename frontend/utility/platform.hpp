@@ -48,7 +48,7 @@ void TaskbarOverlayInit();
 void TaskbarOverlaySetStatus(TaskbarOverlayStatus status);
 void SetCpuThreadMode(int mode);
 void ApplyStartupCpuIsolation(int argc, char *argv[]);
-bool LaunchProgramOnOppositeCores(const std::string &program, const std::string &args, int encodetronThreadMode, uint32_t programVramLimitMB = 0);
+bool LaunchProgramOnOppositeCores(const std::string &program, const std::string &args, int encodetronThreadMode, uint32_t programVramLimitMB = 0, bool programVramSpillover = false);
 
 #ifdef _WIN32
 class RunOnceMutex;

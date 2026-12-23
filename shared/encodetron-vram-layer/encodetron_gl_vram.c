@@ -8,7 +8,7 @@
 static CRITICAL_SECTION g_m;static INIT_ONCE g_o=INIT_ONCE_STATIC_INIT;
 static BOOL CALLBACK ic(PINIT_ONCE o,PVOID p,PVOID *c){(void)o;(void)p;(void)c;InitializeCriticalSection(&g_m);return TRUE;}
 static uint64_t glim(void){char b[64]={0};return GetEnvironmentVariableA("MESA_OVERRIDE_VRAM_SIZE",b,sizeof(b))>0?strtoull(b,0,10)*1048576ULL:0;}
-static int gtry(uint64_t b){uint64_t l=glim();if(!l)return 1;InitOnceExecuteOnce(&g_o,ic,0,0);EnterCriticalSection(&g_m);static uint64_t u=0;if(u+b>l){LeaveCriticalSection(&g_m);return 0;}u+=b;LeaveCriticalSection(&g_m);return 1;}
+static int gtry(uint64_t b){const char *sp=getenv("ENCODETRON_PROGRAM_VRAM_SPILLOVER");if(sp&&sp[0]=='1')return 1;uint64_t l=glim();if(!l)return 1;InitOnceExecuteOnce(&g_o,ic,0,0);EnterCriticalSection(&g_m);static uint64_t u=0;if(u+b>l){LeaveCriticalSection(&g_m);return 0;}u+=b;LeaveCriticalSection(&g_m);return 1;}
 #else
 #include <dlfcn.h>
 #include <pthread.h>

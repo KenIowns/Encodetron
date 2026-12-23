@@ -460,7 +460,7 @@ void SetCpuThreadMode(int mode)
 }
 
 #include <unistd.h>
-bool LaunchProgramOnOppositeCores(const std::string &program, const std::string &args, int encodetronThreadMode, uint32_t programVramLimitMB)
+bool LaunchProgramOnOppositeCores(const std::string &program, const std::string &args, int encodetronThreadMode, uint32_t programVramLimitMB, bool programVramSpillover)
 {
 	if (program.empty()) return false;
 	int targetMode = (encodetronThreadMode == 1) ? 2 : ((encodetronThreadMode == 2) ? 1 : ((encodetronThreadMode == 3) ? 4 : ((encodetronThreadMode == 4) ? 3 : 0)));
@@ -469,7 +469,8 @@ bool LaunchProgramOnOppositeCores(const std::string &program, const std::string 
 	if (pid < 0) return false;
 	if (pid == 0) {
 		setsid();
-		if (programVramLimitMB > 0) {
+		setenv("ENCODETRON_PROGRAM_VRAM_SPILLOVER", (programVramLimitMB > 0 && programVramSpillover) ? "1" : "0", 1);
+	if (programVramLimitMB > 0) {
 			std::string mbStr = std::to_string(programVramLimitMB);
 			std::string dxvkCfg = "dxgi.maxDeviceMemory = " + mbStr + "; dxgi.maxSharedMemory = 0";
 			setenv("DXVK_CONFIG", dxvkCfg.c_str(), 1);
