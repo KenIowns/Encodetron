@@ -823,7 +823,35 @@ OBSBasicSettings::OBSBasicSettings(QWidget *parent)
 	HookWidget(ui->fpsCommon,            COMBO_CHANGED,  VIDEO_CHANGED);
 	HookWidget(ui->fpsInteger,           SCROLL_CHANGED, VIDEO_CHANGED);
 	HookWidget(ui->fpsNumerator,         SCROLL_CHANGED, VIDEO_CHANGED);
-	HookWidget(ui->fpsDenominator,       SCROLL_CHANGED, VIDEO_CHANGED);
+		HookWidget(ui->fpsDenominator,       SCROLL_CHANGED, VIDEO_CHANGED);
+	ui->fpsInteger->setRange(1, 1000);
+	ui->fpsNumerator->setRange(1, 1000);
+	ui->fpsDenominator->setRange(1, 1000);
+	connect(ui->fpsDenominator, &QSpinBox::valueChanged, this, [this](int den) { if (ui->fpsNumerator->value() < den) ui->fpsNumerator->setValue(den); });
+	connect(ui->fpsNumerator, &QSpinBox::valueChanged, this, [this](int num) { if (ui->fpsDenominator->value() > num) ui->fpsDenominator->setValue(num); });
+	auto *vfrRow = new QHBoxLayout();
+	auto *vfrMode = new QComboBox(this); vfrMode->setObjectName(QStringLiteral("encodetronVfrMode"));
+	vfrMode->addItem(QStringLiteral("Constant Frame Rate (CFR)"), 0);
+	vfrMode->addItem(QStringLiteral("Variable Frame Rate (VFR)"), 1);
+	auto *vfrMinLbl = new QLabel(QStringLiteral("Min FPS:"), this); vfrMinLbl->setObjectName(QStringLiteral("encodetronVfrMinLbl"));
+	auto *vfrMinSpin = new QSpinBox(this); vfrMinSpin->setObjectName(QStringLiteral("encodetronVfrMinSpin"));
+	vfrMinSpin->setRange(1, 1000); vfrMinSpin->setValue(5);
+	vfrRow->addWidget(vfrMode); vfrRow->addWidget(vfrMinLbl); vfrRow->addWidget(vfrMinSpin);
+	auto *vfrLbl = new QLabel(QStringLiteral("Frame Rate Mode"), this); vfrLbl->setObjectName(QStringLiteral("encodetronVfrLbl"));
+	if (auto *gl = qobject_cast<QGridLayout *>(ui->fpsType->parentWidget()->layout())) {
+		int r = gl->rowCount(); gl->addWidget(vfrLbl, r, 0); gl->addLayout(vfrRow, r, 1);
+	} else if (auto *fl = qobject_cast<QFormLayout *>(ui->fpsType->parentWidget()->layout())) {
+		fl->addRow(vfrLbl, vfrRow);
+	}
+	auto syncVfrUi = [this, vfrLbl, vfrMode, vfrMinLbl, vfrMinSpin]() {
+		bool exp = (ui->outputMode->currentIndex() == 1);
+		bool isVfr = exp && (vfrMode->currentIndex() == 1);
+		vfrLbl->setVisible(exp); vfrMode->setVisible(exp); vfrMinLbl->setVisible(isVfr); vfrMinSpin->setVisible(isVfr);
+	};
+	connect(vfrMode, &QComboBox::currentIndexChanged, this, [this, syncVfrUi]() { syncVfrUi(); EnableApplyButton(true); });
+	connect(vfrMinSpin, &QSpinBox::valueChanged, this, [this]() { EnableApplyButton(true); });
+	connect(ui->outputMode, &QComboBox::currentIndexChanged, this, syncVfrUi);
+	QTimer::singleShot(0, this, syncVfrUi);
 	HookWidget(ui->colorsGroupBox,       GROUP_CHANGED,  A11Y_CHANGED);
 	HookWidget(ui->colorPreset,          COMBO_CHANGED,  A11Y_CHANGED);
 	HookWidget(ui->renderer,             COMBO_CHANGED,  ADV_RESTART);
