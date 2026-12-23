@@ -585,7 +585,6 @@ struct gs_stage_surface {
 
 	uint32_t bytes_per_pixel;
 	uint8_t *cpu_buf;
-	uint8_t *cpu_buf;
 	GLenum gl_format;
 	GLint gl_internal_format;
 	GLenum gl_type;
