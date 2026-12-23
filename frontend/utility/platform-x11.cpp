@@ -567,13 +567,12 @@ bool LaunchProgramOnOppositeCores(const std::string &program, const std::string 
 		setsid(); unsetenv("ENCODETRON_CPUS_ISOLATED");
 		for (const char *v : {"ENCODETRON_VRAM_LIMIT_MB", "LIBGL_ALWAYS_SOFTWARE", "MESA_GL_VERSION_OVERRIDE", "MESA_GLSL_VERSION_OVERRIDE", "__GLX_VENDOR_LIBRARY_NAME", "__EGL_VENDOR_LIBRARY_FILENAMES", "CUDA_VISIBLE_DEVICES", "VK_ICD_FILENAMES", "QT_QUICK_BACKEND", "QSG_RHI_BACKEND", "QT_OPENGL", "QT_SCALE_FACTOR", "QT_WAYLAND_DISABLE_WINDOWDECORATION"})
 			unsetenv(v);
-		if (programVramLimitMB == 0) { if (const char *h = getenv("HOME")) unlink((std::string(h) + "/.config/dxvk.conf").c_str()); }
+		if (const char *h = getenv("HOME")) { if (FILE *ef = fopen((std::string(h) + "/.config/encodetron_vram.conf").c_str(), "w")) { fprintf(ef, "%u %d\n", programVramLimitMB, programVramSpillover ? 1 : 0); fclose(ef); } if (programVramLimitMB == 0) unlink((std::string(h) + "/.config/dxvk.conf").c_str()); }
 		setenv("ENCODETRON_PROGRAM_VRAM_SPILLOVER", (programVramLimitMB > 0 && programVramSpillover) ? "1" : "0", 1);
 	if (programVramLimitMB > 0) {
 			std::string mbStr = std::to_string(programVramLimitMB);
-			std::string dxvkCfg = "dxgi.maxDeviceMemory = " + mbStr + (programVramSpillover ? ", dxvk.enableMemoryDefrag = True" : ", dxgi.maxSharedMemory = 0, dxvk.enableMemoryDefrag = True, dxgi.maxMemoryBudget = " + mbStr);
-			setenv("MESA_OVERRIDE_VRAM_SIZE", mbStr.c_str(), 1);
-			setenv("__GL_VidMemLimit", mbStr.c_str(), 1);
+			std::string dxvkCfg = programVramSpillover ? ("dxgi.maxDeviceMemory = " + mbStr + ", dxvk.enableMemoryDefrag = True") : ("dxgi.maxDeviceMemory = " + mbStr + ", dxgi.maxSharedMemory = 0, dxvk.enableMemoryDefrag = True, dxgi.maxMemoryBudget = " + mbStr);
+			if (!programVramSpillover) { setenv("MESA_OVERRIDE_VRAM_SIZE", mbStr.c_str(), 1); setenv("__GL_VidMemLimit", mbStr.c_str(), 1); }
 			setenv("DXVK_CONFIG", dxvkCfg.c_str(), 1);
 			const char *homeDir = getenv("HOME");
 			std::string cfgPath = (homeDir && *homeDir) ? (std::string(homeDir) + "/.config/dxvk.conf") : "/tmp/dxvk.conf";
@@ -583,11 +582,11 @@ bool LaunchProgramOnOppositeCores(const std::string &program, const std::string 
 				setenv("DXVK_CONFIG_FILE", cfgPath.c_str(), 1);
 			}
 			setenv("VKD3D_CONFIG", "no_upload_hvv", 1);
-			setenv("LD_PRELOAD", "libencodetron_gl_vram.so", 1);
-			if (const char *h = getenv("HOME")) { std::string d = std::string(h) + "/.local/share/vulkan/implicit_layer.d"; mkdir(d.c_str(), 0755); if (FILE *jf = fopen((d + "/encodetron_vram.json").c_str(), "w")) { fprintf(jf, "{\"file_format_version\":\"1.0.0\",\"layer\":{\"name\":\"VK_LAYER_ENCODETRON_vram_limit\",\"type\":\"GLOBAL\",\"library_path\":\"libVkLayer_encodetron_vram.so\",\"api_version\":\"1.3.0\",\"implementation_version\":\"1\",\"description\":\"Encodetron VRAM Cap\",\"functions\":{\"vkGetInstanceProcAddr\":\"my_gipa\",\"vkGetDeviceProcAddr\":\"my_gdpa\"}}}"); fclose(jf); } }
-			setenv("LD_PRELOAD", "libencodetron_gl_vram.so", 1);
+			if (!programVramSpillover) setenv("LD_PRELOAD", "libencodetron_gl_vram.so", 1);
+			if (const char *h = getenv("HOME")) { std::string d = std::string(h) + "/.local/share/vulkan/implicit_layer.d"; mkdir((std::string(h)+"/.local").c_str(),0755);mkdir((std::string(h)+"/.local/share").c_str(),0755);mkdir((std::string(h)+"/.local/share/vulkan").c_str(),0755);mkdir(d.c_str(),0755);setenv("VK_ADD_IMPLICIT_LAYER_PATH",d.c_str(),1); if (FILE *jf = fopen((d + "/encodetron_vram.json").c_str(), "w")) { fprintf(jf, "{\"file_format_version\":\"1.0.0\",\"layer\":{\"name\":\"VK_LAYER_ENCODETRON_vram_limit\",\"type\":\"GLOBAL\",\"library_path\":\"libVkLayer_encodetron_vram.so\",\"api_version\":\"1.3.0\",\"implementation_version\":\"1\",\"description\":\"Encodetron VRAM Cap\",\"disable_environment\":{\"DISABLE_ENCODETRON_VRAM\":\"1\"},\"functions\":{\"vkGetInstanceProcAddr\":\"my_gipa\",\"vkGetDeviceProcAddr\":\"my_gdpa\"}}}"); fclose(jf); } }
+			if (!programVramSpillover) setenv("LD_PRELOAD", "libencodetron_gl_vram.so", 1);
 			setenv("ENCODETRON_PROGRAM_VRAM_LIMIT_MB", mbStr.c_str(), 1);
-			if(const char *h=getenv("HOME")){std::string d=std::string(h)+"/.local/share/vulkan/implicit_layer.d";mkdir(d.c_str(), 0755);if(FILE *jf=fopen((d+"/encodetron_vram.json").c_str(),"w")){fprintf(jf,"{\"file_format_version\":\"1.0.0\",\"layer\":{\"name\":\"VK_LAYER_ENCODETRON_vram_limit\",\"type\":\"GLOBAL\",\"library_path\":\"libVkLayer_encodetron_vram.so\",\"api_version\":\"1.3.0\",\"implementation_version\":\"1\",\"description\":\"Encodetron VRAM Cap\",\"functions\":{\"vkGetInstanceProcAddr\":\"my_gipa\",\"vkGetDeviceProcAddr\":\"my_gdpa\"}}}");fclose(jf);}}
+			if(const char *h=getenv("HOME")){std::string d=std::string(h)+"/.local/share/vulkan/implicit_layer.d";mkdir((std::string(h)+"/.local").c_str(),0755);mkdir((std::string(h)+"/.local/share").c_str(),0755);mkdir((std::string(h)+"/.local/share/vulkan").c_str(),0755);mkdir(d.c_str(),0755);setenv("VK_ADD_IMPLICIT_LAYER_PATH",d.c_str(),1);if(FILE *jf=fopen((d+"/encodetron_vram.json").c_str(),"w")){fprintf(jf,"{\"file_format_version\":\"1.0.0\",\"layer\":{\"name\":\"VK_LAYER_ENCODETRON_vram_limit\",\"type\":\"GLOBAL\",\"library_path\":\"libVkLayer_encodetron_vram.so\",\"api_version\":\"1.3.0\",\"implementation_version\":\"1\",\"description\":\"Encodetron VRAM Cap\",\"disable_environment\":{\"DISABLE_ENCODETRON_VRAM\":\"1\"},\"functions\":{\"vkGetInstanceProcAddr\":\"my_gipa\",\"vkGetDeviceProcAddr\":\"my_gdpa\"}}}");fclose(jf);}}
 		}
 		if (!cpuList.empty()) {
 			std::string prop = "AllowedCPUs=" + cpuList;
