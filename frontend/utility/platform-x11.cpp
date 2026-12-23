@@ -506,7 +506,7 @@ static void ApplyStartupVramEnvLinux()
 	}
 	bool offloadToRam = false;
 	for (const auto &b : baseDirs) for (const char *fn : {"/obs-studio/user.ini", "/obs-studio/global.ini"}) if (FILE *gf = fopen((b + fn).c_str(), "r")) { char ln[256]; while (fgets(ln, sizeof(ln), gf)) if (strncmp(ln, "EncodetronOffloadToRam=true", 27) == 0) offloadToRam = true; fclose(gf); }
-	if (offloadToRam) { limitMB = 0; unsetenv("ENCODETRON_VRAM_LIMIT_MB"); }
+	if (offloadToRam) { limitMB = 0; unsetenv("ENCODETRON_VRAM_LIMIT_MB"); unsetenv("LD_PRELOAD"); }
 	if (offloadToRam || (limitMB > 0 && limitMB <= 256)) {
 		setenv("QT_QUICK_BACKEND", "software", 1);
 		if (offloadToRam || limitMB <= 192) {

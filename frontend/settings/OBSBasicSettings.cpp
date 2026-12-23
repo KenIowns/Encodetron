@@ -841,7 +841,7 @@ OBSBasicSettings::OBSBasicSettings(QWidget *parent)
 		ui->vramLimitMB->addItem(QString::number(mb) + QStringLiteral(" MB"), mb);
 	HookWidget(ui->vramLimitMB,          CBEDIT_CHANGED, ADV_RESTART);
 	HookWidget(ui->offloadToRam,         CHECK_CHANGED,  ADV_RESTART);
-	connect(ui->offloadToRam, &QCheckBox::toggled, this, [this](bool on) { if (ui->vramLimitMB) ui->vramLimitMB->setEnabled(!on); if (ui->label_vramLimitMB) ui->label_vramLimitMB->setEnabled(!on); });
+	connect(ui->offloadToRam, &QCheckBox::toggled, this, [this](bool on) { if (ui->vramLimitMB) { if (on) ui->vramLimitMB->setCurrentIndex(0); ui->vramLimitMB->setEnabled(!on); } if (ui->label_vramLimitMB) ui->label_vramLimitMB->setEnabled(!on); });
 	HookWidget(ui->disableOSXVSync,      CHECK_CHANGED,  ADV_CHANGED);
 	HookWidget(ui->resetOSXVSync,        CHECK_CHANGED,  ADV_CHANGED);
 	if (obs_audio_monitoring_available())
@@ -3282,6 +3282,7 @@ void OBSBasicSettings::LoadAdvancedSettings()
 	ui->vramLimitMB->setVisible(isNewAdvCur);
 	bool offRam = config_get_bool(App()->GetAppConfig(), "General", "EncodetronOffloadToRam");
 	ui->offloadToRam->setChecked(offRam);
+	if (offRam && ui->vramLimitMB) ui->vramLimitMB->setCurrentIndex(0);
 	if (ui->vramLimitMB) ui->vramLimitMB->setEnabled(!offRam);
 	if (ui->label_vramLimitMB) ui->label_vramLimitMB->setEnabled(!offRam);
 	ui->offloadToRam->setVisible(isNewAdvCur);
@@ -3938,7 +3939,9 @@ void OBSBasicSettings::SaveAdvancedSettings()
 #endif
 #if defined(_WIN32) || defined(__APPLE__) || defined(__linux__)
 	bool vramChanged = WidgetChanged(ui->vramLimitMB) || WidgetChanged(ui->offloadToRam);
-	config_set_bool(App()->GetAppConfig(), "General", "EncodetronOffloadToRam", (ui->outputMode->currentIndex() == 1) && ui->offloadToRam->isChecked());
+	bool saveOffRam = (ui->outputMode->currentIndex() == 1) && ui->offloadToRam->isChecked();
+	config_set_bool(App()->GetAppConfig(), "General", "EncodetronOffloadToRam", saveOffRam);
+	if (saveOffRam && main && main->Config()) config_set_uint(main->Config(), "Video", "VRAMLimitMB", 0);
 	bool cpuModeChanged = WidgetChanged(ui->cpuThreadMode);
 	int threadMode = ui->cpuThreadMode->currentData().toInt();
 	config_set_int(App()->GetAppConfig(), "General", "CpuThreadMode", threadMode);
