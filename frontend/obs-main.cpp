@@ -704,7 +704,9 @@ static int run_program(fstream &logFile, int argc, char *argv[])
 #if defined(__linux__) || defined(__APPLE__)
 		const char *ai = getenv("APPIMAGE");
 		const char *exe = (ai && *ai) ? ai : ((argc > 0 && argv && argv[0]) ? argv[0] : "encodetron");
-		if (fork() == 0) { setsid(); usleep(400000); execlp(exe, exe, (char *)nullptr); _exit(127); }
+		std::string cmd = std::string("(sleep 0.4; exec \"") + exe + "\") >/dev/null 2>&1 &";
+		(void)!system(cmd.c_str());
+		_exit(ret);
 #elif defined(_WIN32)
 		const char *exe = (argc > 0 && argv && argv[0]) ? argv[0] : "encodetron.exe";
 		std::string cmd = std::string("cmd.exe /c ping -n 2 127.0.0.1 >nul & start \"\" \"") + exe + "\"";
