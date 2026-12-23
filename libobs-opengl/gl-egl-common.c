@@ -245,6 +245,8 @@ struct gs_texture *gl_egl_create_dmabuf_image(EGLDisplay egl_display, unsigned i
 					      const int *fds, const uint32_t *strides, const uint32_t *offsets,
 					      const uint64_t *modifiers)
 {
+	if (getenv("LIBGL_ALWAYS_SOFTWARE") || getenv("ENCODETRON_VRAM_LIMIT_MB"))
+		return NULL;
 	struct gs_texture *texture = NULL;
 	EGLImage egl_image;
 
@@ -329,6 +331,11 @@ static inline bool query_dmabuf_formats(EGLDisplay egl_display, EGLint **formats
 bool gl_egl_query_dmabuf_capabilities(EGLDisplay egl_display, enum gs_dmabuf_flags *dmabuf_flags, uint32_t **formats,
 				      size_t *n_formats)
 {
+	if (getenv("LIBGL_ALWAYS_SOFTWARE") || getenv("ENCODETRON_VRAM_LIMIT_MB")) {
+		*n_formats = 0;
+		*formats = NULL;
+		return false;
+	}
 	bool ret = false;
 
 	if (is_implicit_dmabuf_modifiers_supported()) {
