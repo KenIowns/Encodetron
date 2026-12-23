@@ -2340,6 +2340,13 @@ void OBSBasicSettings::LoadFPSData()
 	LoadFPSCommon(main, ui.get());
 	LoadFPSInteger(main, ui.get());
 	LoadFPSFraction(main, ui.get());
+	int savedVfr = (int)config_get_int(main->Config(), "Video", "EncodetronFrameRateMode");
+	int savedMin = (int)config_get_int(main->Config(), "Video", "EncodetronVFRMinFPS");
+	if (savedMin < 1 || savedMin > 1000) savedMin = 5;
+	if (auto *vm = findChild<QComboBox *>(QStringLiteral("encodetronVfrMode"))) vm->setCurrentIndex(savedVfr == 1 ? 1 : 0);
+	if (auto *vs = findChild<QSpinBox *>(QStringLiteral("encodetronVfrMinSpin"))) vs->setValue(savedMin);
+	qputenv("ENCODETRON_VFR", (ui->outputMode->currentIndex() == 1 && savedVfr == 1) ? "1" : "0");
+	qputenv("ENCODETRON_VFR_MIN_FPS", QByteArray::number(savedMin));
 
 	uint32_t fpsType = config_get_uint(main->Config(), "Video", "FPSType");
 	if (fpsType > 2) {

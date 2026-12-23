@@ -1238,7 +1238,28 @@ bool obs_graphics_thread_loop(struct obs_graphics_context *context)
 
 	profile_reenable_thread();
 
-	video_sleep(&obs->video, &obs->video.video_time, context->interval);
+	uint64_t eff_interval = context->interval;
+	const char *vfr_env = getenv("ENCODETRON_VFR");
+	if (vfr_env && vfr_env[0] == '1') {
+		const char *mf_env = getenv("ENCODETRON_VFR_MIN_FPS");
+		uint64_t min_fps = (mf_env && *mf_env) ? strtoull(mf_env, NULL, 10) : 5ULL;
+		if (min_fps < 1ULL) min_fps = 1ULL;
+		if (min_fps > 1000ULL) min_fps = 1000ULL;
+		uint64_t max_interval = 1000000000ULL / min_fps;
+		if (max_interval < context->interval) max_interval = context->interval;
+		static uint64_t dyn_interval = 0;
+		if (dyn_interval < context->interval || dyn_interval > max_interval) dyn_interval = context->interval;
+		if (frame_time_ns > (context->interval * 65ULL) / 100ULL) {
+			uint64_t target = frame_time_ns * 2ULL;
+			dyn_interval = (target > dyn_interval) ? target : (dyn_interval + context->interval / 2ULL);
+			if (dyn_interval > max_interval) dyn_interval = max_interval;
+		} else if (dyn_interval > context->interval) {
+			uint64_t step = context->interval / 2ULL;
+			dyn_interval = (dyn_interval > context->interval + step) ? (dyn_interval - step) : context->interval;
+		}
+		eff_interval = dyn_interval;
+	}
+	video_sleep(&obs->video, &obs->video.video_time, eff_interval);
 
 	context->frame_time_total_ns += frame_time_ns;
 	context->fps_total_ns += (obs->video.video_time - context->last_time);
