@@ -134,7 +134,9 @@ void device_stage_texture(gs_device_t *device, gs_stagesurf_t *dst, gs_texture_t
 	if (!gl_success("glFrameBufferTexture2D"))
 		goto failed_unbind_all;
 
+	glPixelStorei(GL_PACK_ALIGNMENT, 1);
 	glReadPixels(0, 0, dst->width, dst->height, dst->gl_format, dst->gl_type, 0);
+	glPixelStorei(GL_PACK_ALIGNMENT, 4);
 	if (!gl_success("glReadPixels"))
 		goto failed_unbind_all;
 
@@ -168,7 +170,11 @@ void device_stage_texture(gs_device_t *device, gs_stagesurf_t *dst, gs_texture_t
 	if (!gl_bind_texture(GL_TEXTURE_2D, tex2d->base.texture))
 		goto failed;
 
+	if (getenv("LIBGL_ALWAYS_SOFTWARE") || getenv("ENCODETRON_VRAM_LIMIT_MB"))
+		glFinish();
+	glPixelStorei(GL_PACK_ALIGNMENT, 1);
 	glGetTexImage(GL_TEXTURE_2D, 0, dst->gl_format, dst->gl_type, 0);
+	glPixelStorei(GL_PACK_ALIGNMENT, 4);
 	if (!gl_success("glGetTexImage"))
 		goto failed;
 
