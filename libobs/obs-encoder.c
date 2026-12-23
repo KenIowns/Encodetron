@@ -1631,10 +1631,18 @@ static void receive_video(void *param, struct video_data *frame)
 		encoder->start_ts = frame->timestamp;
 
 	enc_frame.frames = 1;
+	int64_t step = (int64_t)encoder->timebase_num * (int64_t)encoder->frame_rate_divisor;
+	const char *vfr_e = getenv("ENCODETRON_VFR");
+	if (vfr_e && vfr_e[0] == '1' && encoder->timebase_den > 0 && frame->timestamp > encoder->start_ts) {
+		uint64_t elapsed_ns = frame->timestamp - encoder->start_ts;
+		int64_t real_pts = (int64_t)util_mul_div64(elapsed_ns, encoder->timebase_den, 1000000000ULL);
+		if (step > 1) real_pts = (real_pts / step) * step;
+		if (real_pts >= encoder->cur_pts) encoder->cur_pts = real_pts;
+	}
 	enc_frame.pts = encoder->cur_pts;
 
 	if (do_encode(encoder, &enc_frame, &frame->timestamp))
-		encoder->cur_pts += encoder->timebase_num * encoder->frame_rate_divisor;
+		encoder->cur_pts += step;
 
 wait_for_audio:
 	profile_end(receive_video_name);
