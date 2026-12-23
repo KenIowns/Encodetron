@@ -50,7 +50,7 @@ typedef VkResult(VKAPI_CALL *PFN_cd)(VkPhysicalDevice,const VkGenericHeader*,con
 static uint64_t g_used=0;static uint32_t g_dmask=0xFFFFFFFFu;static int g_sidx=-1;
 static void read_cfg(uint64_t *mb,int *sp){*mb=0;*sp=0;
 #ifdef _WIN32
-char b[64]={0};if(GetEnvironmentVariableA("ENCODETRON_PROGRAM_VRAM_LIMIT_MB",b,64)>0)*mb=strtoull(b,0,10);else if(GetEnvironmentVariableA("MESA_OVERRIDE_VRAM_SIZE",b,64)>0)*mb=strtoull(b,0,10);if(GetEnvironmentVariableA("ENCODETRON_PROGRAM_VRAM_SPILLOVER",b,8)>0&&b[0]=='1')*sp=1;
+char b[64]={0};if(GetEnvironmentVariableA("ENCODETRON_PROGRAM_VRAM_LIMIT_MB",b,64)>0)*mb=strtoull(b,0,10);else if(GetEnvironmentVariableA("MESA_OVERRIDE_VRAM_SIZE",b,64)>0)*mb=strtoull(b,0,10);if(GetEnvironmentVariableA("ENCODETRON_PROGRAM_VRAM_SPILLOVER",b,8)>0&&b[0]=='1')*sp=1;if(*mb==0&&GetEnvironmentVariableA("LOCALAPPDATA",b,64)>0){char fp[512];snprintf(fp,sizeof(fp),"%s\\Encodetron\\encodetron_vram.conf",b);FILE *f=fopen(fp,"r");if(f){unsigned long long m2=0;int sp2=0;if(fscanf(f,"%llu %d",&m2,&sp2)>=1){*mb=m2;*sp=sp2;}fclose(f);}}
 #else
 const char *e=getenv("ENCODETRON_PROGRAM_VRAM_LIMIT_MB"),*m=getenv("MESA_OVERRIDE_VRAM_SIZE"),*s2=getenv("ENCODETRON_PROGRAM_VRAM_SPILLOVER");if(e&&*e){*mb=strtoull(e,0,10);if(s2&&s2[0]=='1')*sp=1;}else if(m&&*m){*mb=strtoull(m,0,10);if(s2&&s2[0]=='1')*sp=1;}else if(const char *h=getenv("HOME")){char fp[512];snprintf(fp,sizeof(fp),"%s/.config/encodetron_vram.conf",h);FILE *f=fopen(fp,"r");if(f){unsigned long long m2=0;int sp2=0;if(fscanf(f,"%llu %d",&m2,&sp2)>=1){*mb=m2;*sp=sp2;}fclose(f);}}
 #endif

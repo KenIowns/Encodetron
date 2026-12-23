@@ -571,7 +571,8 @@ bool LaunchProgramOnOppositeCores(const std::string &program, const std::string 
 		std::string mbStr = std::to_string(programVramLimitMB);
 		std::string dxvkCfg = "dxgi.maxDeviceMemory = " + mbStr + (programVramSpillover ? "" : "; dxgi.maxSharedMemory = 0");
 		SetEnvironmentVariableA("DXVK_CONFIG", dxvkCfg.c_str());
-		SetEnvironmentVariableA("MESA_OVERRIDE_VRAM_SIZE", mbStr.c_str());
+		if (!programVramSpillover) SetEnvironmentVariableA("MESA_OVERRIDE_VRAM_SIZE", mbStr.c_str());
+		char la[MAX_PATH]={0};if(GetEnvironmentVariableA("LOCALAPPDATA",la,MAX_PATH)>0){std::string ed=std::string(la)+"\\Encodetron";CreateDirectoryA(ed.c_str(),0);if(FILE *ef=fopen((ed+"\\encodetron_vram.conf").c_str(),"w")){fprintf(ef,"%u %d\n",programVramLimitMB,programVramSpillover?1:0);fclose(ef);}}
 		wchar_t exeP[MAX_PATH]={0};GetModuleFileNameW(0,exeP,MAX_PATH);std::wstring dir(exeP);dir=dir.substr(0,dir.find_last_of(L"\\/"));SetEnvironmentVariableW(L"VK_ADD_IMPLICIT_LAYER_PATH",dir.c_str());HANDLE hf=CreateFileW((dir+L"\\encodetron_vram.json").c_str(),GENERIC_WRITE,0,0,CREATE_ALWAYS,FILE_ATTRIBUTE_NORMAL,0);if(hf!=INVALID_HANDLE_VALUE){const char *js="{\"file_format_version\":\"1.0.0\",\"layer\":{\"name\":\"VK_LAYER_ENCODETRON_vram_limit\",\"type\":\"GLOBAL\",\"library_path\":\".\\\\VkLayer_encodetron_vram.dll\",\"api_version\":\"1.3.0\",\"implementation_version\":\"1\",\"description\":\"Encodetron VRAM Cap\",\"disable_environment\":{\"DISABLE_ENCODETRON_VRAM\":\"1\"},\"functions\":{\"vkGetInstanceProcAddr\":\"my_gipa\",\"vkGetDeviceProcAddr\":\"my_gdpa\"}}}";DWORD bw=0;WriteFile(hf,js,(DWORD)strlen(js),&bw,0);CloseHandle(hf);}
 		SetEnvironmentVariableA("__GL_VidMemLimit", mbStr.c_str());
 		SetEnvironmentVariableA("ENCODETRON_PROGRAM_VRAM_LIMIT_MB", mbStr.c_str());
