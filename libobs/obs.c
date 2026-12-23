@@ -859,7 +859,7 @@ static int obs_init_video_mix(struct obs_video_info *ovi, struct obs_core_video_
 	}
 	pthread_mutex_unlock(&obs->video.mixes_mutex);
 
-	video->gpu_conversion = ovi->gpu_conversion && !getenv("LIBGL_ALWAYS_SOFTWARE") && !getenv("ENCODETRON_VRAM_LIMIT_MB");
+	video->gpu_conversion = ovi->gpu_conversion;
 	video->gpu_was_active = false;
 	video->raw_was_active = false;
 	video->was_active = false;
