@@ -105,66 +105,11 @@ static bool can_stage(struct gs_stage_surface *dst, struct gs_texture_2d *src)
 	return true;
 }
 
-static void stage_via_fbo_readpixels(gs_stagesurf_t *dst, gs_texture_t *src)
-{
-	struct fbo_info *fbo;
-	GLint last_fbo = 0;
-	bool success = false;
-
-	if (!gl_bind_buffer(GL_PIXEL_PACK_BUFFER, dst->pack_buffer))
-		goto failed;
-
-	GLsizeiptr orphan_size = ((GLsizeiptr)dst->width * dst->bytes_per_pixel + 3) & ~((GLsizeiptr)3);
-	glBufferData(GL_PIXEL_PACK_BUFFER, orphan_size * dst->height, NULL, GL_STREAM_READ);
-
-	fbo = get_fbo(src, dst->width, dst->height);
-	if (!fbo)
-		goto failed_unbind_buffer;
-
-	if (!gl_get_integer_v(GL_READ_FRAMEBUFFER_BINDING, &last_fbo))
-		goto failed_unbind_buffer;
-	if (!gl_bind_framebuffer(GL_READ_FRAMEBUFFER, fbo->fbo))
-		goto failed_unbind_buffer;
-
-	glFramebufferTexture2D(GL_READ_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, src->gl_target, src->texture, 0);
-	if (!gl_success("glFrameBufferTexture2D"))
-		goto failed_unbind_all;
-
-	glPixelStorei(GL_PACK_ALIGNMENT, 1);
-	glReadPixels(0, 0, dst->width, dst->height, dst->gl_format, dst->gl_type, 0);
-	glPixelStorei(GL_PACK_ALIGNMENT, 4);
-	if (!gl_success("glReadPixels"))
-		goto failed_unbind_all;
-
-	success = true;
-
-failed_unbind_all:
-	gl_bind_framebuffer(GL_READ_FRAMEBUFFER, last_fbo);
-
-failed_unbind_buffer:
-	gl_bind_buffer(GL_PIXEL_PACK_BUFFER, 0);
-
-failed:
-	if (!success)
-		blog(LOG_ERROR, "device_stage_texture (GL FBO) failed");
-}
-
 void device_stage_texture(gs_device_t *device, gs_stagesurf_t *dst, gs_texture_t *src)
 {
 	struct gs_texture_2d *tex2d = (struct gs_texture_2d *)src;
-	if (!can_stage(dst, tex2d)) {
-		blog(LOG_ERROR, "device_stage_texture (GL) failed");
-		return;
-	}
-
-#ifdef __APPLE__
-	stage_via_fbo_readpixels(dst, src);
-#else
-	if (getenv("LIBGL_ALWAYS_SOFTWARE") || getenv("ENCODETRON_VRAM_LIMIT_MB")) {
-		stage_via_fbo_readpixels(dst, src);
-		UNUSED_PARAMETER(device);
-		return;
-	}
+	if (!can_stage(dst, tex2d))
+		goto failed;
 
 	if (!gl_bind_buffer(GL_PIXEL_PACK_BUFFER, dst->pack_buffer))
 		goto failed;
@@ -173,7 +118,9 @@ void device_stage_texture(gs_device_t *device, gs_stagesurf_t *dst, gs_texture_t
 	if (!gl_bind_texture(GL_TEXTURE_2D, tex2d->base.texture))
 		goto failed;
 
+	glPixelStorei(GL_PACK_ALIGNMENT, 1);
 	glGetTexImage(GL_TEXTURE_2D, 0, dst->gl_format, dst->gl_type, 0);
+	glPixelStorei(GL_PACK_ALIGNMENT, 4);
 	if (!gl_success("glGetTexImage"))
 		goto failed;
 
@@ -185,7 +132,7 @@ failed:
 	gl_bind_buffer(GL_PIXEL_PACK_BUFFER, 0);
 	gl_bind_texture(GL_TEXTURE_2D, 0);
 	blog(LOG_ERROR, "device_stage_texture (GL) failed");
-#endif
+
 	UNUSED_PARAMETER(device);
 }
 
