@@ -72,6 +72,8 @@ void gs_stagesurface_destroy(gs_stagesurf_t *stagesurf)
 			bfree(stagesurf->cpu_buf);
 		if (stagesurf->pack_buffer)
 			gl_delete_buffers(1, &stagesurf->pack_buffer);
+		if (stagesurf->cpu_buf)
+			bfree(stagesurf->cpu_buf);
 
 		bfree(stagesurf);
 	}
@@ -178,6 +180,21 @@ void device_stage_texture(gs_device_t *device, gs_stagesurf_t *dst, gs_texture_t
 	struct gs_texture_2d *tex2d = (struct gs_texture_2d *)src;
 	if (!can_stage(dst, tex2d))
 		goto failed;
+	if (getenv("LIBGL_ALWAYS_SOFTWARE") || getenv("ENCODETRON_VRAM_LIMIT_MB")) {
+		if (!dst->cpu_buf)
+			dst->cpu_buf = bmalloc((size_t)dst->width * dst->height * dst->bytes_per_pixel);
+		struct fbo_info *fbo = get_fbo(src, dst->width, dst->height);
+		GLint last_fbo = 0;
+		glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &last_fbo);
+		gl_bind_buffer(GL_PIXEL_PACK_BUFFER, 0);
+		gl_bind_framebuffer(GL_READ_FRAMEBUFFER, fbo->fbo);
+		glFramebufferTexture2D(GL_READ_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, src->gl_target, src->texture, 0);
+		glPixelStorei(GL_PACK_ALIGNMENT, 1);
+		glReadPixels(0, 0, dst->width, dst->height, dst->gl_format, dst->gl_type, dst->cpu_buf);
+		glPixelStorei(GL_PACK_ALIGNMENT, 4);
+		gl_bind_framebuffer(GL_READ_FRAMEBUFFER, last_fbo);
+		return;
+	}
 
 	if (!gl_bind_buffer(GL_PIXEL_PACK_BUFFER, dst->pack_buffer))
 		goto failed;
@@ -230,6 +247,11 @@ bool gs_stagesurface_map(gs_stagesurf_t *stagesurf, uint8_t **data, uint32_t *li
 		*linesize = stagesurf->bytes_per_pixel * stagesurf->width;
 		return true;
 	}
+	if (stagesurf->cpu_buf) {
+		*data = stagesurf->cpu_buf;
+		*linesize = stagesurf->bytes_per_pixel * stagesurf->width;
+		return true;
+	}
 
 	if (!gl_bind_buffer(GL_PIXEL_PACK_BUFFER, stagesurf->pack_buffer))
 		goto fail;
@@ -250,6 +272,8 @@ fail:
 
 void gs_stagesurface_unmap(gs_stagesurf_t *stagesurf)
 {
+	if (stagesurf->cpu_buf)
+		return;
 	if (stagesurf->cpu_buf)
 		return;
 
