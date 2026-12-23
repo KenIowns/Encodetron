@@ -848,8 +848,9 @@ OBSBasicSettings::OBSBasicSettings(QWidget *parent)
 		bool isVfr = exp && (vfrMode->currentIndex() == 1);
 		vfrLbl->setVisible(exp); vfrMode->setVisible(exp); vfrMinLbl->setVisible(isVfr); vfrMinSpin->setVisible(isVfr);
 	};
-	connect(vfrMode, &QComboBox::currentIndexChanged, this, [this, syncVfrUi]() { syncVfrUi(); EnableApplyButton(true); });
-	connect(vfrMinSpin, &QSpinBox::valueChanged, this, [this]() { EnableApplyButton(true); });
+	HookWidget(vfrMode, COMBO_CHANGED, VIDEO_CHANGED);
+	HookWidget(vfrMinSpin, SCROLL_CHANGED, VIDEO_CHANGED);
+	connect(vfrMode, &QComboBox::currentIndexChanged, this, syncVfrUi);
 	connect(ui->outputMode, &QComboBox::currentIndexChanged, this, syncVfrUi);
 	QTimer::singleShot(0, this, syncVfrUi);
 	HookWidget(ui->colorsGroupBox,       GROUP_CHANGED,  A11Y_CHANGED);
