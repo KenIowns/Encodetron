@@ -33,7 +33,7 @@ function(_handle_qt_cross_compile architecture)
   if(config_has_buildabi)
     string(
       REGEX REPLACE
-      "host_build {\n[ \t]+QT_ARCH = (x86_64|arm64)\n.+[ \t]+QT_TARGET_ARCH = (x86_64|arm64)\n.+}.+"
+      "host_build {\n[ \t]+QT_ARCH = (x86_64|arm64|x86|i386)\n.+[ \t]+QT_TARGET_ARCH = (x86_64|arm64|x86|i386)\n.+}.+"
       "\\1;\\2"
       host_build_tuple
       "${qt_arch_config}"
@@ -42,7 +42,7 @@ function(_handle_qt_cross_compile architecture)
     list(GET host_build_tuple 1 qt_target_arch)
     set(qt_cross_compiled TRUE)
   else()
-    string(REGEX REPLACE ".*QT_ARCH = (x86_64|arm64)\n.+" "\\1" build_arch "${qt_arch_config}")
+    string(REGEX REPLACE ".*QT_ARCH = (x86_64|arm64|x86|i386)\n.+" "\\1" build_arch "${qt_arch_config}")
     set(qt_build_arch "${build_arch}")
     set(qt_target_arch "${build_arch}")
   endif()
@@ -53,6 +53,7 @@ function(_handle_qt_cross_compile architecture)
 
   string(REPLACE "x86_64" "x64" qt_build_arch "${qt_build_arch}")
   string(REPLACE "x86_64" "x64" qt_target_arch "${qt_target_arch}")
+  string(REPLACE "x86" "Win32" qt_target_arch "${qt_target_arch}")
   string(REPLACE "AMD64" "x64" architecture "${architecture}")
   string(REPLACE "ARM64" "arm64" architecture "${architecture}")
 
