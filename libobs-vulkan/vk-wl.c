@@ -1,6 +1,6 @@
 #define _GNU_SOURCE
 #include "vk-internal.h"
-#if defined(ENABLE_WAYLAND) && (defined(__linux__) || defined(__FreeBSD__) || defined(__OpenBSD__) || defined(__NetBSD__) || defined(__DragonFly__))
+#if defined(__linux__) || defined(__FreeBSD__) || defined(__OpenBSD__) || defined(__NetBSD__) || defined(__DragonFly__)
 #include <unistd.h>
 #include <fcntl.h>
 #include <sys/mman.h>
