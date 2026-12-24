@@ -522,72 +522,22 @@ static void ApplyStartupVramEnvLinux()
 	}
 }
 
-static bool ReadStartupVramCompressLinux()
-{
-	std::vector<std::string> baseDirs;
-	if (const char *xdg = getenv("XDG_CONFIG_HOME"); xdg && *xdg) baseDirs.push_back(xdg);
-	if (const char *home = getenv("HOME"); home && *home) baseDirs.push_back(std::string(home) + "/.config");
-	bool comp = false, isAdv = false;
-	for (const auto &b : baseDirs) for (const char *fn : {"/obs-studio/user.ini", "/obs-studio/global.ini"}) {
-		if (FILE *f = fopen((b + fn).c_str(), "r")) {
-			char ln[256];
-			while (fgets(ln, sizeof(ln), f)) if (strncmp(ln, "EncodetronVramCompress=true", 27) == 0) comp = true;
-			fclose(f);
-		}
-	}
-	for (const auto &b : baseDirs) {
-		if (DIR *pd = opendir((b + "/obs-studio/basic/profiles").c_str())) {
-			while (struct dirent *pe = readdir(pd)) {
-				if (pe->d_name[0] == 46) continue;
-				if (FILE *bf = fopen((b + "/obs-studio/basic/profiles/" + pe->d_name + "/basic.ini").c_str(), "r")) {
-					char ln[256];
-					while (fgets(ln, sizeof(ln), bf)) if (strncmp(ln, "Mode=Advanced", 13) == 0) isAdv = true;
-					fclose(bf);
-				}
-			}
-			closedir(pd);
-		}
-	}
-	return comp || !isAdv;
-}
-
 void ApplyStartupCpuIsolation(int argc, char *argv[])
 {
 	ApplyStartupVramEnvLinux();
 	int mode = ReadStartupCpuThreadModeLinux();
-	bool comp = ReadStartupVramCompressLinux();
-	if (comp) setenv("ENCODETRON_VRAM_COMPRESS", "1", 1);
-	bool needCpu = (mode >= 1 && mode <= 4);
-	bool needMem = comp;
-	if (!needCpu && !needMem) return;
-	if (getenv("ENCODETRON_SCOPE_WRAPPED") != nullptr) {
-		unsetenv("ENCODETRON_SCOPE_WRAPPED");
-		if (needCpu) SetCpuThreadMode(mode);
-		return;
-	}
-	std::vector<std::string> props;
-	if (needCpu) {
-		std::string cpuList;
-		for (int c : GetTargetCpuSetLinux(mode)) { if (!cpuList.empty()) cpuList += ","; cpuList += std::to_string(c); }
-		if (!cpuList.empty()) props.push_back("AllowedCPUs=" + cpuList);
-	}
-	if (needMem) {
-		long pages = sysconf(_SC_PHYS_PAGES), psz = sysconf(_SC_PAGESIZE);
-		uint64_t maxMB = (pages > 0 && psz > 0) ? (((uint64_t)pages * (uint64_t)psz) / 1048576ULL * 85ULL) / 100ULL : 12288ULL;
-		if (maxMB < 3072ULL) maxMB = 3072ULL;
-		setenv("ENCODETRON_MEM_CAP_MB", std::to_string(maxMB).c_str(), 1);
-		props.push_back("MemoryHigh=" + std::to_string(maxMB * 9ULL / 10ULL) + "M");
-		props.push_back("MemoryMax=" + std::to_string(maxMB) + "M");
-		props.push_back("MemorySwapMax=0");
-	}
-	if (props.empty()) return;
-	setenv("ENCODETRON_SCOPE_WRAPPED", "1", 1);
-	std::vector<char *> args = {const_cast<char *>("systemd-run"), const_cast<char *>("--user"), const_cast<char *>("--scope")};
-	for (const auto &pr : props) { args.push_back(const_cast<char *>("-p")); args.push_back(const_cast<char *>(pr.c_str())); }
+	if (mode < 1 || mode > 4) return;
+	if (getenv("ENCODETRON_CPUS_ISOLATED") != nullptr) { unsetenv("ENCODETRON_CPUS_ISOLATED"); SetCpuThreadMode(mode); return; }
+	std::string cpuList;
+	for (int c : GetTargetCpuSetLinux(mode)) { if (!cpuList.empty()) cpuList += ","; cpuList += std::to_string(c); }
+	if (cpuList.empty()) return;
+	setenv("ENCODETRON_CPUS_ISOLATED", "1", 1);
+	std::string prop = "AllowedCPUs=" + cpuList;
+	std::vector<char *> args = {const_cast<char *>("systemd-run"), const_cast<char *>("--user"), const_cast<char *>("--scope"), const_cast<char *>("-p"), const_cast<char *>(prop.c_str())};
 	for (int i = 0; i < argc; i++) args.push_back(argv[i]);
 	args.push_back(nullptr);
 	execvp("systemd-run", args.data());
-	if (needCpu) SetCpuThreadMode(mode);
+	SetCpuThreadMode(mode);
 }
 
 static std::vector<std::string> SplitArgsSimple(const std::string &args)

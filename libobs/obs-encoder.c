@@ -3,12 +3,6 @@
 #elif defined(__APPLE__)
 #include <sys/mman.h>
 #endif
-#ifndef _WIN32
-#include <malloc.h>
-#endif
-#ifndef _WIN32
-#include <sys/mman.h>
-#endif
 /******************************************************************************
     Copyright (C) 2023 by Lain Bailey <lain@obsproject.com>
 
@@ -1660,41 +1654,8 @@ static void receive_video(void *param, struct video_data *frame)
 	}
 	enc_frame.pts = encoder->cur_pts;
 
-	if (do_encode(encoder, &enc_frame, &frame->timestamp)) {
-#ifdef _WIN32
-		const char *vc_w = getenv("ENCODETRON_VRAM_COMPRESS");
-		if (vc_w && vc_w[0] == '1') {
-			static uint32_t w_cnt = 0;
-			if ((++w_cnt % 120) == 0) SetProcessWorkingSetSize(GetCurrentProcess(), (SIZE_T)-1, (SIZE_T)-1);
-		}
-#endif
+	if (do_encode(encoder, &enc_frame, &frame->timestamp))
 		encoder->cur_pts += step;
-#ifndef _WIN32
-		const char *vc2 = getenv("ENCODETRON_VRAM_COMPRESS");
-		if (vc2 && vc2[0] == '1') {
-			for (int pl = 0; pl < 3; pl++) {
-				if (frame->data[pl] && frame->linesize[pl] >= 1920)
-					madvise((void *)((uintptr_t)frame->data[pl] & ~(uintptr_t)4095), (size_t)frame->linesize[pl] * 1080, MADV_DONTNEED);
-			}
-			static uint32_t trim_cnt = 0;
-			if ((++trim_cnt % 60) == 0) malloc_trim(0);
-		}
-#elif defined(__APPLE__)
-		const char *vc2 = getenv("ENCODETRON_VRAM_COMPRESS");
-		if (vc2 && vc2[0] == '1') {
-			for (int pl = 0; pl < 3; pl++) {
-				if (frame->data[pl] && frame->linesize[pl] >= 1920)
-					madvise((void *)((uintptr_t)frame->data[pl] & ~(uintptr_t)4095), (size_t)frame->linesize[pl] * 1080, MADV_FREE_REUSABLE);
-			}
-		}
-#elif defined(_WIN32)
-		const char *vc2 = getenv("ENCODETRON_VRAM_COMPRESS");
-		if (vc2 && vc2[0] == '1') {
-			static uint32_t win_trim = 0;
-			if ((++win_trim % 60) == 0) SetProcessWorkingSetSize(GetCurrentProcess(), (SIZE_T)-1, (SIZE_T)-1);
-		}
-#endif
-	}
 
 wait_for_audio:
 	profile_end(receive_video_name);
