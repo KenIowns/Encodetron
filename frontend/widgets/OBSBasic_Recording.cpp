@@ -1,3 +1,8 @@
+#include <thread>
+#include <chrono>
+#include <string>
+#include <cstdio>
+#include <cstring>
 #include "EncodetronRoiEditor.hpp"
 /******************************************************************************
     Copyright (C) 2023 by Lain Bailey <lain@obsproject.com>
@@ -275,8 +280,30 @@ void OBSBasic::RecordStopping()
 	OnEvent(OBS_FRONTEND_EVENT_RECORDING_STOPPING);
 }
 
+static void BoostMemoryHighForFlush()
+{
+#ifdef __linux__
+	FILE *f = fopen("/proc/self/cgroup", "r");
+	if (!f) return;
+	char ln[512]; std::string cg;
+	while (fgets(ln, sizeof(ln), f)) { if (strncmp(ln, "0::", 3) == 0) { cg = ln + 3; while (!cg.empty() && (cg.back() == '\n' || cg.back() == '\r')) cg.pop_back(); break; } }
+	fclose(f);
+	if (cg.empty()) return;
+	std::string path = "/sys/fs/cgroup" + cg + "/memory.high";
+	std::string prev = "max";
+	if (FILE *rf = fopen(path.c_str(), "r")) { char b[64]; if (fgets(b, sizeof(b), rf)) { prev = b; while (!prev.empty() && (prev.back() == '\n' || prev.back() == '\r')) prev.pop_back(); } fclose(rf); }
+	if (prev == "max") return;
+	if (FILE *wf = fopen(path.c_str(), "w")) { fputs("max\n", wf); fclose(wf); }
+	std::thread([path, prev]() {
+		std::this_thread::sleep_for(std::chrono::seconds(6));
+		if (FILE *wf = fopen(path.c_str(), "w")) { fputs((prev + "\n").c_str(), wf); fclose(wf); }
+	}).detach();
+#endif
+}
+
 void OBSBasic::StopRecording()
 {
+	BoostMemoryHighForFlush();
 	SaveProject();
 
 	if (outputHandler->RecordingActive()) {
