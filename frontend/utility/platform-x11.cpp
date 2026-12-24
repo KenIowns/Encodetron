@@ -561,7 +561,7 @@ void ApplyStartupCpuIsolation(int argc, char *argv[])
 	if (needMem) {
 		long pages = sysconf(_SC_PHYS_PAGES), psz = sysconf(_SC_PAGESIZE);
 		uint64_t totalGB = (pages > 0 && psz > 0) ? ((uint64_t)pages * (uint64_t)psz) / (1024ULL * 1024ULL * 1024ULL) : 16ULL;
-		uint64_t highGB = (totalGB * 3ULL) / 4ULL; if (highGB > 52ULL) highGB = 52ULL; if (highGB < 4ULL) highGB = 4ULL; if (highGB > 24ULL) highGB = 24ULL;
+		uint64_t highGB = totalGB / 4ULL; if (highGB < 4ULL) highGB = 4ULL; if (highGB > 24ULL) highGB = 24ULL;
 		props.push_back("MemoryHigh=" + std::to_string(highGB) + "G");
 	}
 	if (props.empty()) return;
