@@ -2106,14 +2106,44 @@ void OBSBasicSettings::LoadRendererList()
 	if (void *dx11 = os_dlopen("d3d11.dll")) { os_dlclose(dx11); if (void *m = os_dlopen(DL_D3D11)) { os_dlclose(m); ui->renderer->addItem(QString("Direct3D 11"), QString("Direct3D 11")); } }
 	if (void *dx12 = os_dlopen("d3d12.dll")) { os_dlclose(dx12); if (void *m = os_dlopen("libobs-d3d12.dll")) { os_dlclose(m); ui->renderer->addItem(QString("Direct3D 12 (Experimental)"), QString("Direct3D 12")); } }
 	ui->renderer->addItem(QString("OpenGL"), QString("OpenGL"));
-	if (void *vkm = os_dlopen(DL_VULKAN)) { typedef bool (*PFN_vkSup)(void); PFN_vkSup sup = (PFN_vkSup)os_dlsym(vkm, "device_is_supported"); if (!sup || sup()) ui->renderer->addItem(QString("Vulkan (Experimental)"), QString("Vulkan")); os_dlclose(vkm); }
+	{ bool vk_ok = false;
+#if defined(_WIN32)
+	if (void *vl = os_dlopen("vulkan-1.dll")) { vk_ok = os_dlsym(vl, "vkCreateInstance") != nullptr; os_dlclose(vl); }
+#elif defined(__APPLE__)
+	void *vl = os_dlopen("libMoltenVK.dylib"); if (!vl) vl = os_dlopen("libvulkan.1.dylib");
+	if (vl) { vk_ok = os_dlsym(vl, "vkCreateInstance") != nullptr; os_dlclose(vl); }
+#else
+	void *vl = os_dlopen("libvulkan.so.1"); if (!vl) vl = os_dlopen("libvulkan.so");
+	if (vl) { vk_ok = os_dlsym(vl, "vkCreateInstance") != nullptr; os_dlclose(vl); }
+#endif
+	if (vk_ok) ui->renderer->addItem(QString("Vulkan (Experimental)"), QString("Vulkan")); }
 #elif defined(__APPLE__)
 	ui->renderer->addItem(QString("OpenGL"), QString("OpenGL"));
-	if (void *vkm = os_dlopen(DL_VULKAN)) { typedef bool (*PFN_vkSup)(void); PFN_vkSup sup = (PFN_vkSup)os_dlsym(vkm, "device_is_supported"); if (!sup || sup()) ui->renderer->addItem(QString("Vulkan (Experimental)"), QString("Vulkan")); os_dlclose(vkm); }
+	{ bool vk_ok = false;
+#if defined(_WIN32)
+	if (void *vl = os_dlopen("vulkan-1.dll")) { vk_ok = os_dlsym(vl, "vkCreateInstance") != nullptr; os_dlclose(vl); }
+#elif defined(__APPLE__)
+	void *vl = os_dlopen("libMoltenVK.dylib"); if (!vl) vl = os_dlopen("libvulkan.1.dylib");
+	if (vl) { vk_ok = os_dlsym(vl, "vkCreateInstance") != nullptr; os_dlclose(vl); }
+#else
+	void *vl = os_dlopen("libvulkan.so.1"); if (!vl) vl = os_dlopen("libvulkan.so");
+	if (vl) { vk_ok = os_dlsym(vl, "vkCreateInstance") != nullptr; os_dlclose(vl); }
+#endif
+	if (vk_ok) ui->renderer->addItem(QString("Vulkan (Experimental)"), QString("Vulkan")); }
 	if (void *m = os_dlopen(DL_METAL)) { os_dlclose(m); ui->renderer->addItem(QTStr("Basic.Settings.Video.Renderer.Experimental").arg("Metal"), QString("Metal")); }
 #else
 	ui->renderer->addItem(QString("OpenGL"), QString("OpenGL"));
-	if (void *vkm = os_dlopen(DL_VULKAN)) { typedef bool (*PFN_vkSup)(void); PFN_vkSup sup = (PFN_vkSup)os_dlsym(vkm, "device_is_supported"); if (!sup || sup()) ui->renderer->addItem(QString("Vulkan (Experimental)"), QString("Vulkan")); os_dlclose(vkm); }
+	{ bool vk_ok = false;
+#if defined(_WIN32)
+	if (void *vl = os_dlopen("vulkan-1.dll")) { vk_ok = os_dlsym(vl, "vkCreateInstance") != nullptr; os_dlclose(vl); }
+#elif defined(__APPLE__)
+	void *vl = os_dlopen("libMoltenVK.dylib"); if (!vl) vl = os_dlopen("libvulkan.1.dylib");
+	if (vl) { vk_ok = os_dlsym(vl, "vkCreateInstance") != nullptr; os_dlclose(vl); }
+#else
+	void *vl = os_dlopen("libvulkan.so.1"); if (!vl) vl = os_dlopen("libvulkan.so");
+	if (vl) { vk_ok = os_dlsym(vl, "vkCreateInstance") != nullptr; os_dlclose(vl); }
+#endif
+	if (vk_ok) ui->renderer->addItem(QString("Vulkan (Experimental)"), QString("Vulkan")); }
 #endif
 	int index = ui->renderer->findData(QString::fromUtf8(renderer ? renderer : "OpenGL"));
 	if (index == -1) index = ui->renderer->findData(QString("OpenGL"));
