@@ -298,7 +298,17 @@ EXPORT gs_sparam_t *gs_shader_get_param_by_name(gs_shader_t *sh, const char *n)
 EXPORT gs_sparam_t *gs_shader_get_viewproj_matrix(const gs_shader_t *sh) { return sh ? sh->viewproj : NULL; }
 EXPORT gs_sparam_t *gs_shader_get_world_matrix(const gs_shader_t *sh) { return sh ? sh->world : NULL; }
 EXPORT void gs_shader_get_param_info(const gs_sparam_t *p, struct gs_shader_param_info *info) { if (p && info) { info->name = p->name; info->type = p->type; } }
-EXPORT void gs_shader_set_val(gs_sparam_t *p, const void *v, size_t sz) { if (!p || !v || !sz) return; if (p->cur_size != sz) { bfree(p->cur_val); p->cur_val = bmalloc(sz); p->cur_size = sz; } memcpy(p->cur_val, v, sz); }
+EXPORT void device_load_texture(gs_device_t *d, gs_texture_t *t, int u);
+EXPORT void gs_shader_set_val(gs_sparam_t *p, const void *v, size_t sz)
+{
+        if (!p || !v || !sz) return;
+        if (p->cur_size != sz) { bfree(p->cur_val); p->cur_val = bmalloc(sz); p->cur_size = sz; }
+        memcpy(p->cur_val, v, sz);
+        if (p->type == GS_SHADER_PARAM_TEXTURE && sz >= sizeof(gs_texture_t *) && p->device) {
+                gs_texture_t *tex = *(gs_texture_t *const *)v;
+                device_load_texture(p->device, tex, p->texture_id);
+        }
+}
 EXPORT void gs_shader_set_bool(gs_sparam_t *p, bool v) { int i = v ? 1 : 0; gs_shader_set_val(p, &i, sizeof(i)); }
 EXPORT void gs_shader_set_float(gs_sparam_t *p, float v) { gs_shader_set_val(p, &v, sizeof(v)); }
 EXPORT void gs_shader_set_int(gs_sparam_t *p, int v) { gs_shader_set_val(p, &v, sizeof(v)); }
