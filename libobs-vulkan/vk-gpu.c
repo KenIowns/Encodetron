@@ -121,14 +121,12 @@ void vk_present_to_window(void *disp_in, uint32_t win_id, uint8_t *buf, uint32_t
 {
         if (vk_present_wayland(disp_in, buf, w, h)) return;
 #if defined(_WIN32)
-        typedef void *HDC; typedef void *HWND;
-        extern HDC __stdcall GetDC(HWND); extern int __stdcall ReleaseDC(HWND, HDC);
-        extern int __stdcall StretchDIBits(HDC, int, int, int, int, int, int, int, int, const void *, const void *, unsigned int, unsigned long);
+        #include <windows.h>
         HWND hw = (HWND)disp_in;
         if (hw && buf && w > 0 && h > 0) {
                 uint32_t bi[10] = {40, w, (uint32_t)(-(int32_t)h), (32u << 16) | 1u, 0, w * h * 4, 0, 0, 0, 0};
                 HDC dc = GetDC(hw);
-                if (dc) { StretchDIBits(dc, 0, 0, (int)w, (int)h, 0, 0, (int)w, (int)h, buf, bi, 0, 0x00CC0020UL); ReleaseDC(hw, dc); }
+                if (dc) { StretchDIBits(dc, 0, 0, (int)w, (int)h, 0, 0, (int)w, (int)h, buf, (const BITMAPINFO *)bi, DIB_RGB_COLORS, SRCCOPY); ReleaseDC(hw, dc); }
         }
         UNUSED_PARAMETER(win_id);
 #elif !defined(__APPLE__)
