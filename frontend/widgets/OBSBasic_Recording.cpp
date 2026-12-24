@@ -287,7 +287,8 @@ static void BoostMemoryHighForFlush()
 	if (!f) return;
 	char ln[512]; std::string cg;
 	while (fgets(ln, sizeof(ln), f)) { if (strncmp(ln, "0::", 3) == 0) { cg = ln + 3; while (!cg.empty() && (cg.back() == '
-' || cg.back() == '')) cg.pop_back(); break; } }
+' || cg.back() == '
+')) cg.pop_back(); break; } }
 	fclose(f);
 	size_t sl = cg.rfind('/');
 	if (sl == std::string::npos) return;
@@ -296,12 +297,16 @@ static void BoostMemoryHighForFlush()
 	std::string path = "/sys/fs/cgroup" + cg + "/memory.high";
 	std::string prev = "max";
 	if (FILE *rf = fopen(path.c_str(), "r")) { char b[64]; if (fgets(b, sizeof(b), rf)) { prev = b; while (!prev.empty() && (prev.back() == '
-' || prev.back() == '')) prev.pop_back(); } fclose(rf); }
+' || prev.back() == '
+')) prev.pop_back(); } fclose(rf); }
 	if (prev == "max") return;
 	std::string cmdUp = "systemctl --user set-property " + unit + " MemoryHigh=max >/dev/null 2>&1";
 	(void)system(cmdUp.c_str());
-	std::thread([unit, prev]() {
-		std::this_thread::sleep_for(std::chrono::seconds(8));
+	std::thread([this, unit, prev]() {
+		for (int i = 0; i < 180; i++) {
+			std::this_thread::sleep_for(std::chrono::seconds(1));
+			if (!outputHandler || (!outputHandler->RecordingActive() && !outputHandler->StreamingActive())) break;
+		}
 		std::string cmdDn = "systemctl --user set-property " + unit + " MemoryHigh=" + prev + " >/dev/null 2>&1";
 		(void)system(cmdDn.c_str());
 	}).detach();
