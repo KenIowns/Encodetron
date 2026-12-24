@@ -121,6 +121,7 @@ void device_stage_texture(gs_device_t *device, gs_stagesurf_t *dst, gs_texture_t
 	glPixelStorei(GL_PACK_ALIGNMENT, 1);
 	glGetTexImage(GL_TEXTURE_2D, 0, dst->gl_format, dst->gl_type, 0);
 	glPixelStorei(GL_PACK_ALIGNMENT, 4);
+	glFinish();
 	if (!gl_success("glGetTexImage"))
 		goto failed;
 
@@ -156,7 +157,8 @@ bool gs_stagesurface_map(gs_stagesurf_t *stagesurf, uint8_t **data, uint32_t *li
 	if (!gl_bind_buffer(GL_PIXEL_PACK_BUFFER, stagesurf->pack_buffer))
 		goto fail;
 
-	*data = glMapBuffer(GL_PIXEL_PACK_BUFFER, GL_READ_ONLY);
+	GLsizeiptr map_sz = (((GLsizeiptr)stagesurf->width * stagesurf->bytes_per_pixel + 3) & ~((GLsizeiptr)3)) * stagesurf->height;
+	*data = glMapBufferRange(GL_PIXEL_PACK_BUFFER, 0, map_sz, GL_MAP_READ_BIT);
 	if (!gl_success("glMapBuffer"))
 		goto fail;
 
