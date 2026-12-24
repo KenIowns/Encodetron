@@ -121,7 +121,7 @@ void device_stage_texture(gs_device_t *device, gs_stagesurf_t *dst, gs_texture_t
 	glPixelStorei(GL_PACK_ALIGNMENT, 1);
 	glGetTexImage(GL_TEXTURE_2D, 0, dst->gl_format, dst->gl_type, 0);
 	glPixelStorei(GL_PACK_ALIGNMENT, 4);
-	glFinish();
+	glFlush();
 	if (!gl_success("glGetTexImage"))
 		goto failed;
 
