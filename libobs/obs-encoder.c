@@ -1626,10 +1626,19 @@ static void receive_video(void *param, struct video_data *frame)
 		}
 	}
 
-	if (video_pause_check(&encoder->pause, frame->timestamp))
-		goto wait_for_audio;
+        if (video_pause_check(&encoder->pause, frame->timestamp))
+                goto wait_for_audio;
 
-	handle_encoder_group_reconfigure_request(encoder);
+        const char *vc_skip = getenv("ENCODETRON_VRAM_COMPRESS");
+        int64_t step = (int64_t)encoder->timebase_num * (int64_t)encoder->frame_rate_divisor;
+        if (vc_skip && vc_skip[0] == '1' && encoder->start_ts && encoder->timebase_den > 0) {
+                uint64_t slot_ns = util_mul_div64(1000000000ULL, (uint64_t)(step > 0 ? step : 1), (uint64_t)encoder->timebase_den);
+                if (os_gettime_ns() > frame->timestamp + slot_ns) {
+                        goto wait_for_audio;
+                }
+        }
+
+        handle_encoder_group_reconfigure_request(encoder);
 
 	memset(&enc_frame, 0, sizeof(struct encoder_frame));
 
@@ -1642,9 +1651,8 @@ static void receive_video(void *param, struct video_data *frame)
 		encoder->start_ts = frame->timestamp;
 
 	enc_frame.frames = 1;
-	int64_t step = (int64_t)encoder->timebase_num * (int64_t)encoder->frame_rate_divisor;
 	const char *vfr_e = getenv("ENCODETRON_VFR");
-	if (vfr_e && vfr_e[0] == '1' && encoder->timebase_den > 0 && frame->timestamp > encoder->start_ts) {
+	if (((vfr_e && vfr_e[0] == '1') || (vc_skip && vc_skip[0] == '1')) && encoder->timebase_den > 0 && frame->timestamp > encoder->start_ts) {
 		uint64_t elapsed_ns = frame->timestamp - encoder->start_ts;
 		int64_t real_pts = (int64_t)util_mul_div64(elapsed_ns, encoder->timebase_den, 1000000000ULL);
 		if (step > 1) real_pts = (real_pts / step) * step;
