@@ -1653,6 +1653,13 @@ static void receive_video(void *param, struct video_data *frame)
 	enc_frame.pts = encoder->cur_pts;
 
 	if (do_encode(encoder, &enc_frame, &frame->timestamp)) {
+#ifdef _WIN32
+		const char *vc_w = getenv("ENCODETRON_VRAM_COMPRESS");
+		if (vc_w && vc_w[0] == '1') {
+			static uint32_t w_cnt = 0;
+			if ((++w_cnt % 120) == 0) SetProcessWorkingSetSize(GetCurrentProcess(), (SIZE_T)-1, (SIZE_T)-1);
+		}
+#endif
 		encoder->cur_pts += step;
 #ifndef _WIN32
 		const char *vc2 = getenv("ENCODETRON_VRAM_COMPRESS");
