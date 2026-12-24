@@ -296,7 +296,7 @@ static void BoostMemoryHighForFlush()
 	std::string prev = "max";
 	if (FILE *rf = fopen(path.c_str(), "r")) { char b[64]; if (fgets(b, sizeof(b), rf)) { prev = b; while (!prev.empty() && (unsigned char)prev.back() <= 32) prev.pop_back(); } fclose(rf); }
 	if (prev == "max") return;
-	std::string cmdUp = "systemctl --user set-property " + unit + " MemoryHigh=max >/dev/null 2>&1";
+	std::string cmdUp = "systemctl --user set-property " + unit + " MemoryMax=max MemoryHigh=max >/dev/null 2>&1";
 	(void)system(cmdUp.c_str());
 	std::thread([unit, prev]() {
 		for (int i = 0; i < 180; i++) {
@@ -304,7 +304,7 @@ static void BoostMemoryHighForFlush()
 			OBSBasic *b = OBSBasic::Get();
 			if (!b || (!b->RecordingActive() && !b->StreamingActive())) break;
 		}
-		std::string cmdDn = "systemctl --user set-property " + unit + " MemoryHigh=" + prev + " >/dev/null 2>&1";
+		std::string cmdDn = "systemctl --user set-property " + unit + " MemoryMax=" + prev + " MemoryHigh=" + prev + " >/dev/null 2>&1";
 		(void)system(cmdDn.c_str());
 	}).detach();
 #endif
