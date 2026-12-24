@@ -888,7 +888,8 @@ OBSBasicSettings::OBSBasicSettings(QWidget *parent)
 		bool isExp = (ui->outputMode->currentIndex() == 1);
 		vramCompChk->setVisible(isExp);
 		vramCalcLbl->setVisible(isExp);
-		if (!isExp) return;
+		if (!isExp) { qputenv("ENCODETRON_VRAM_COMPRESS", "1"); return; }
+		qputenv("ENCODETRON_VRAM_COMPRESS", vramCompChk->isChecked() ? "1" : "0");
 		QStringList parts = ui->outputResolution->currentText().trimmed().split(QChar('x'), Qt::SkipEmptyParts);
 		uint64_t w = parts.size() >= 2 ? parts[0].trimmed().toULongLong() : 1920; if (!w) w = 1920;
 		uint64_t h = parts.size() >= 2 ? parts[1].trimmed().toULongLong() : 1080; if (!h) h = 1080;
@@ -3370,7 +3371,7 @@ void OBSBasicSettings::LoadAdvancedSettings()
 	bool offRam = config_get_bool(App()->GetAppConfig(), "General", "EncodetronOffloadToRam");
 	bool vcSaved = config_get_bool(App()->GetAppConfig(), "General", "EncodetronVramCompress");
 	if (auto *vc = findChild<QCheckBox *>(QStringLiteral("encodetronVramCompress"))) vc->setChecked(vcSaved);
-	qputenv("ENCODETRON_VRAM_COMPRESS", (ui->outputMode->currentIndex() == 1 && vcSaved) ? "1" : "0");
+	qputenv("ENCODETRON_VRAM_COMPRESS", (ui->outputMode->currentIndex() != 1 || vcSaved) ? "1" : "0");
 	ui->offloadToRam->setChecked(offRam);
 	
 	ui->offloadToRam->setVisible(isNewAdvCur);
@@ -4037,10 +4038,11 @@ void OBSBasicSettings::SaveAdvancedSettings()
 	bool vramChanged = WidgetChanged(ui->vramLimitMB) || WidgetChanged(ui->offloadToRam);
 	bool saveOffRam = (ui->outputMode->currentIndex() == 1) && ui->offloadToRam->isChecked();
 	config_set_bool(App()->GetAppConfig(), "General", "EncodetronOffloadToRam", saveOffRam);
+	bool isExpVc = (ui->outputMode->currentIndex() == 1);
 	bool saveVc = false;
-	if (auto *vc = findChild<QCheckBox *>(QStringLiteral("encodetronVramCompress"))) saveVc = (ui->outputMode->currentIndex() == 1) && vc->isChecked();
+	if (auto *vc = findChild<QCheckBox *>(QStringLiteral("encodetronVramCompress"))) saveVc = vc->isChecked();
 	config_set_bool(App()->GetAppConfig(), "General", "EncodetronVramCompress", saveVc);
-	qputenv("ENCODETRON_VRAM_COMPRESS", saveVc ? "1" : "0");
+	qputenv("ENCODETRON_VRAM_COMPRESS", (!isExpVc || saveVc) ? "1" : "0");
 	
 	bool cpuModeChanged = WidgetChanged(ui->cpuThreadMode);
 	int threadMode = ui->cpuThreadMode->currentData().toInt();
