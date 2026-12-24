@@ -93,7 +93,7 @@ struct gs_texture { gs_device_t *device; enum gs_texture_type type; enum gs_colo
 struct gs_stage_surface { gs_device_t *device; enum gs_color_format format; uint32_t width, height, linesize; size_t size; uint8_t *host_buf; VkBuffer vk_buf; VkDeviceMemory vk_mem; };
 struct gs_zstencil_buffer { gs_device_t *device; enum gs_zstencil_format format; uint32_t width, height; };
 struct gs_sampler_state { gs_device_t *device; struct gs_sampler_info info; };
-struct gs_shader_param { char *name; enum gs_shader_param_type type; int texture_id; void *cur_val; size_t cur_size; void *def_val; size_t def_size; };
+struct gs_shader_param { gs_device_t *device; char *name; enum gs_shader_param_type type; int texture_id; void *cur_val; size_t cur_size; void *def_val; size_t def_size; };
 struct gs_shader { gs_device_t *device; enum gs_shader_type type; DARRAY(struct gs_shader_param) params; gs_sparam_t *viewproj, *world; };
 struct gs_vertex_buffer { gs_device_t *device; struct gs_vb_data *data; uint32_t flags; };
 struct gs_index_buffer { gs_device_t *device; enum gs_index_type type; void *data; size_t num; uint32_t flags; };
@@ -265,9 +265,10 @@ static gs_shader_t *vk_create_shader_common(gs_device_t *device, enum gs_shader_
         struct shader_parser parser; shader_parser_init(&parser);
         if (!shader_parse(&parser, shader, file)) { if (error_string) *error_string = bstrdup("Vulkan shader parse error"); shader_parser_free(&parser); return NULL; }
         struct gs_shader *sh = bzalloc(sizeof(struct gs_shader)); sh->device = device; sh->type = type; da_init(sh->params);
+        int tex_idx = 0;
         for (size_t i = 0; i < parser.params.num; i++) {
                 struct shader_var *v = parser.params.array + i; struct gs_shader_param p = {0};
-                p.name = bstrdup(v->name); p.type = get_shader_param_type(v->type);
+                p.device = device; p.name = bstrdup(v->name); p.type = get_shader_param_type(v->type); if (p.type == GS_SHADER_PARAM_TEXTURE) p.texture_id = tex_idx++;
                 if (v->default_val.num) { p.def_size = v->default_val.num; p.def_val = bmemdup(v->default_val.array, p.def_size); p.cur_size = p.def_size; p.cur_val = bmemdup(p.def_val, p.cur_size); }
                 da_push_back(sh->params, &p);
         }
@@ -295,7 +296,8 @@ EXPORT void gs_shader_set_matrix4(gs_sparam_t *p, const struct matrix4 *v) { gs_
 EXPORT void gs_shader_set_vec2(gs_sparam_t *p, const struct vec2 *v) { gs_shader_set_val(p, v, sizeof(*v)); }
 EXPORT void gs_shader_set_vec3(gs_sparam_t *p, const struct vec3 *v) { gs_shader_set_val(p, v, sizeof(*v)); }
 EXPORT void gs_shader_set_vec4(gs_sparam_t *p, const struct vec4 *v) { gs_shader_set_val(p, v, sizeof(*v)); }
-EXPORT void gs_shader_set_texture(gs_sparam_t *p, gs_texture_t *v) { gs_shader_set_val(p, &v, sizeof(v)); }
+EXPORT void device_load_texture(gs_device_t *d, gs_texture_t *t, int u);
+EXPORT void gs_shader_set_texture(gs_sparam_t *p, gs_texture_t *v) { gs_shader_set_val(p, &v, sizeof(v)); if (p && p->device) device_load_texture(p->device, v, p->texture_id); }
 EXPORT void gs_shader_set_default(gs_sparam_t *p) { if (p && p->def_val) gs_shader_set_val(p, p->def_val, p->def_size); }
 EXPORT void gs_shader_set_next_sampler(gs_sparam_t *p, gs_samplerstate_t *s) { UNUSED_PARAMETER(p); UNUSED_PARAMETER(s); }
 
