@@ -1,3 +1,5 @@
+#include <thread>
+#include <chrono>
 #include "EncodetronRoiEditor.hpp"
 /******************************************************************************
     Copyright (C) 2023 by Lain Bailey <lain@obsproject.com>
@@ -139,6 +141,7 @@ OBSBasic::OBSBasic(QWidget *parent) : OBSMainWindow(parent), undo_s(ui), ui(new 
 	api = InitializeAPIInterface(this);
 
 	ui->setupUi(this);
+	QTimer::singleShot(1000, this, [this]() { InitRamOnlyGuard(); });
 	if (ui->actionCheckForUpdates) ui->actionCheckForUpdates->setVisible(false);
 	{
 		QAction *updAct = ui->menuTools->addAction("Check for Encodetron Updates...");
@@ -1645,6 +1648,29 @@ void OBSBasic::close()
 	OBSMainWindow::close();
 }
 
+void OBSBasic::InitRamOnlyGuard()
+{
+	auto *ramGuardTimer = new QTimer(this);
+	connect(ramGuardTimer, &QTimer::timeout, this, [this]() {
+		if (!config_get_bool(App()->GetAppConfig(), "General", "EncodetronOffloadToRam")) return;
+		if (!outputHandler || (!outputHandler->RecordingActive() && !outputHandler->StreamingActive())) return;
+#ifdef __linux__
+		FILE *mf = fopen("/proc/meminfo", "r");
+		if (mf) {
+			char ln[128]; uint64_t availKB = 0;
+			while (fgets(ln, sizeof(ln), mf)) { if (sscanf(ln, "MemAvailable: %lu kB", &availKB) == 1) break; }
+			fclose(mf);
+			if (availKB > 0 && availKB < 512ULL * 1024ULL) {
+				blog(LOG_WARNING, "[Encodetron] RAM-Only Low-Memory Guard (< 512 MB available: %lu MB) - stopping active output cleanly", (unsigned long)(availKB / 1024ULL));
+				if (outputHandler->RecordingActive()) StopRecording();
+				if (outputHandler->StreamingActive()) StopStreaming();
+			}
+		}
+#endif
+	});
+	ramGuardTimer->start(2000);
+}
+
 void OBSBasic::closeEvent(QCloseEvent *event)
 {
 	if (isClosePromptOpen() || isClosing()) {
@@ -1685,6 +1711,12 @@ void OBSBasic::closeEvent(QCloseEvent *event)
 		return;
 	}
 
+		if (config_get_bool(App()->GetAppConfig(), "General", "EncodetronOffloadToRam")) {
+		std::thread([]() {
+			std::this_thread::sleep_for(std::chrono::seconds(3));
+			std::_Exit(0);
+		}).detach();
+	}
 	QWidget::closeEvent(event);
 	if (!event->isAccepted()) {
 		return;

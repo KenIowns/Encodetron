@@ -325,7 +325,8 @@ protected:
 	bool isReadyToClose();
 	bool promptToClose();
 
-	virtual void closeEvent(QCloseEvent *event) override;
+	virtual void InitRamOnlyGuard();
+	void closeEvent(QCloseEvent *event) override;
 	virtual bool nativeEvent(const QByteArray &eventType, void *message, qintptr *result) override;
 	virtual void changeEvent(QEvent *event) override;
 
