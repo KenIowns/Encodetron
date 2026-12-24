@@ -302,7 +302,7 @@ static void BoostMemoryHighForFlush()
 		for (int i = 0; i < 180; i++) {
 			std::this_thread::sleep_for(std::chrono::seconds(1));
 			OBSBasic *b = OBSBasic::Get();
-			if (!b || !b->outputHandler || (!b->outputHandler->RecordingActive() && !b->outputHandler->StreamingActive())) break;
+			if (!b || (!b->RecordingActive() && !b->StreamingActive())) break;
 		}
 		std::string cmdDn = "systemctl --user set-property " + unit + " MemoryHigh=" + prev + " >/dev/null 2>&1";
 		(void)system(cmdDn.c_str());
