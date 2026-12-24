@@ -1002,7 +1002,7 @@ static void on_param_changed_cb(void *user_data, uint32_t id, const struct spa_p
 
 	buffer_types = 1 << SPA_DATA_MemPtr;
 	bool has_modifier = spa_pod_find_prop(param, NULL, SPA_FORMAT_VIDEO_modifier) != NULL;
-	if ((has_modifier || check_pw_version(&obs_pw->server_version, 0, 3, 24)) &&
+	if (gs_get_device_type() == GS_DEVICE_OPENGL && (has_modifier || check_pw_version(&obs_pw->server_version, 0, 3, 24)) &&
 	    (output_flags & OBS_SOURCE_ASYNC_VIDEO) != OBS_SOURCE_ASYNC_VIDEO) {
 		buffer_types |= 1 << SPA_DATA_DmaBuf;
 #if PW_CHECK_VERSION(1, 2, 0)
