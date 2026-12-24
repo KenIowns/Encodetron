@@ -2096,18 +2096,18 @@ void OBSBasicSettings::LoadRendererList()
 	if (!ui->renderer) return;
 	const char *renderer = config_get_string(App()->GetAppConfig(), "Video", "Renderer");
 #ifdef _WIN32
-	if (void *m = os_dlopen(DL_D3D11)) { os_dlclose(m); ui->renderer->addItem(QString("Direct3D 11"), QString("Direct3D 11")); }
+	if (void *dx11 = os_dlopen("d3d11.dll")) { os_dlclose(dx11); if (void *m = os_dlopen(DL_D3D11)) { os_dlclose(m); ui->renderer->addItem(QString("Direct3D 11"), QString("Direct3D 11")); } }
+	if (void *dx12 = os_dlopen("d3d12.dll")) { os_dlclose(dx12); if (void *m = os_dlopen("libobs-d3d12.dll")) { os_dlclose(m); ui->renderer->addItem(QString("Direct3D 12 (Experimental)"), QString("Direct3D 12")); } }
 	ui->renderer->addItem(QString("OpenGL"), QString("OpenGL"));
-	ui->renderer->addItem(QString("Direct3D 12 (Experimental)"), QString("Direct3D 12"));
 	ui->renderer->addItem(QString("Vulkan (Experimental)"), QString("Vulkan"));
 #elif defined(__APPLE__)
 	ui->renderer->addItem(QString("OpenGL"), QString("OpenGL"));
-	ui->renderer->addItem(QString("Direct3D 12 (Experimental)"), QString("Direct3D 12"));
+	if (void *vkd = os_dlopen("libvkd3d.1.dylib")) { os_dlclose(vkd); if (void *m = os_dlopen("libobs-d3d12.dylib")) { os_dlclose(m); ui->renderer->addItem(QString("Direct3D 12 (Experimental)"), QString("Direct3D 12")); } }
 	ui->renderer->addItem(QString("Vulkan (Experimental)"), QString("Vulkan"));
 	if (void *m = os_dlopen(DL_METAL)) { os_dlclose(m); ui->renderer->addItem(QTStr("Basic.Settings.Video.Renderer.Experimental").arg("Metal"), QString("Metal")); }
 #else
 	ui->renderer->addItem(QString("OpenGL"), QString("OpenGL"));
-	ui->renderer->addItem(QString("Direct3D 12 (Experimental)"), QString("Direct3D 12"));
+	if (void *vkd = os_dlopen("libvkd3d.so.1")) { os_dlclose(vkd); if (void *m = os_dlopen("libobs-d3d12.so.30")) { os_dlclose(m); ui->renderer->addItem(QString("Direct3D 12 (Experimental)"), QString("Direct3D 12")); } }
 	ui->renderer->addItem(QString("Vulkan (Experimental)"), QString("Vulkan"));
 #endif
 	int index = ui->renderer->findData(QString::fromUtf8(renderer ? renderer : "OpenGL"));
@@ -4017,6 +4017,9 @@ void OBSBasicSettings::SaveAdvancedSettings()
 	if (ui->renderer && WidgetChanged(ui->renderer)) {
 		config_set_string(App()->GetAppConfig(), "Video", "Renderer",
 				  QT_TO_UTF8(ui->renderer->currentData().toString()));
+		config_save_safe(App()->GetAppConfig(), "tmp", nullptr);
+		QProcess::startDetached(QCoreApplication::applicationFilePath(), QCoreApplication::arguments());
+		QMetaObject::invokeMethod(main, "close", Qt::QueuedConnection);
 	}
 
 #ifdef _WIN32
