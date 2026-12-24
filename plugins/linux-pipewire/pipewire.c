@@ -878,10 +878,18 @@ static void process_video_sync(obs_pipewire_stream *obs_pw_stream)
 		}
 
 		g_clear_pointer(&obs_pw_stream->texture, gs_texture_destroy);
-		obs_pw_stream->texture = gs_texture_create(obs_pw_stream->format.info.raw.size.width,
-							   obs_pw_stream->format.info.raw.size.height,
-							   obs_pw_video_format.gs_format, 1,
-							   (const uint8_t **)&buffer->datas[0].data, GS_DYNAMIC);
+			uint32_t pw_w = obs_pw_stream->format.info.raw.size.width, pw_h = obs_pw_stream->format.info.raw.size.height;
+			const uint8_t *src_ptr = (const uint8_t *)buffer->datas[0].data;
+			void *mapped_fd = NULL; size_t mapped_sz = 0;
+			if (!src_ptr && buffer->datas[0].fd >= 0) {
+				mapped_sz = (size_t)buffer->datas[0].chunk->offset + (size_t)buffer->datas[0].chunk->size;
+				if (mapped_sz < (size_t)pw_w * pw_h * 4) mapped_sz = (size_t)pw_w * pw_h * 4;
+				mapped_fd = mmap(NULL, mapped_sz, PROT_READ, MAP_SHARED, buffer->datas[0].fd, 0);
+				if (mapped_fd != MAP_FAILED) src_ptr = (const uint8_t *)mapped_fd + buffer->datas[0].chunk->offset;
+				else mapped_fd = NULL;
+			}
+			obs_pw_stream->texture = gs_texture_create(pw_w, pw_h, obs_pw_video_format.gs_format, 1, src_ptr ? &src_ptr : NULL, GS_DYNAMIC);
+			if (mapped_fd) munmap(mapped_fd, mapped_sz);
 	}
 
 	if (obs_pw_video_format.swap_red_blue)
@@ -1000,7 +1008,7 @@ static void on_param_changed_cb(void *user_data, uint32_t id, const struct spa_p
 
 	output_flags = obs_source_get_output_flags(obs_pw_stream->source);
 
-	buffer_types = 1 << SPA_DATA_MemPtr;
+	buffer_types = (1 << SPA_DATA_MemPtr) | (1 << SPA_DATA_MemFd);
 	bool has_modifier = spa_pod_find_prop(param, NULL, SPA_FORMAT_VIDEO_modifier) != NULL;
 	if (gs_get_device_type() == GS_DEVICE_OPENGL && (has_modifier || check_pw_version(&obs_pw->server_version, 0, 3, 24)) &&
 	    (output_flags & OBS_SOURCE_ASYNC_VIDEO) != OBS_SOURCE_ASYNC_VIDEO) {
