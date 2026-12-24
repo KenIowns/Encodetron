@@ -363,7 +363,21 @@ EXPORT void device_copy_texture(gs_device_t *d, gs_texture_t *dst, gs_texture_t 
 EXPORT void device_stage_texture(gs_device_t *d, gs_stagesurf_t *dst, gs_texture_t *src) { UNUSED_PARAMETER(d); if (!dst || !src || !dst->host_buf || !src->host_buf) return; memcpy(dst->host_buf, src->host_buf, dst->size < src->size ? dst->size : src->size); }
 EXPORT void device_begin_frame(gs_device_t *d) { UNUSED_PARAMETER(d); }
 EXPORT void device_begin_scene(gs_device_t *d) { UNUSED_PARAMETER(d); }
-EXPORT void device_draw(gs_device_t *d, enum gs_draw_mode m, uint32_t sv, uint32_t nv) { static int lg=0; if (lg++ < 8) blog(LOG_INFO, "[Vulkan-DBG] draw rt=%p swap=%p tex0=%p w=%u h=%u", (void*)d->cur_rt, (void*)d->cur_swap, (void*)*d->cur_textures, *d->cur_textures ? (*d->cur_textures)->width : 0, *d->cur_textures ? (*d->cur_textures)->height : 0); UNUSED_PARAMETER(m); UNUSED_PARAMETER(sv); UNUSED_PARAMETER(nv); if (d) { gs_texture_t *tx = NULL; for (int u = 0; u < GS_MAX_TEXTURES; u++) { if (*(d->cur_textures + u) && (*(d->cur_textures + u))->host_buf) { tx = *(d->cur_textures + u); break; } } if (tx) { if (d->cur_rt && d->cur_rt->host_buf) vk_gpu_blit_convert(d->cur_rt->host_buf, d->cur_rt->width, d->cur_rt->height, d->cur_rt->linesize, d->cur_rt->format, tx->host_buf, tx->width, tx->height, tx->linesize, tx->format); else if (d->cur_swap && d->cur_swap->fb_buf && tx->width >= 32 && tx->height >= 32) vk_gpu_blit_convert(d->cur_swap->fb_buf, d->cur_swap->info.cx, d->cur_swap->info.cy, d->cur_swap->info.cx * 4, GS_BGRA, tx->host_buf, tx->width, tx->height, tx->linesize, tx->format); } } }
+EXPORT void device_draw(gs_device_t *d, enum gs_draw_mode m, uint32_t sv, uint32_t nv)
+{
+        UNUSED_PARAMETER(m); UNUSED_PARAMETER(sv); UNUSED_PARAMETER(nv);
+        if (!d) return;
+        gs_texture_t *tx = NULL;
+        for (int u = 0; u < GS_MAX_TEXTURES; u++) {
+                if (*(d->cur_textures + u) && (*(d->cur_textures + u))->host_buf) { tx = *(d->cur_textures + u); break; }
+        }
+        if (tx) {
+                if (d->cur_rt && d->cur_rt->host_buf)
+                        vk_gpu_blit_convert(d->cur_rt->host_buf, d->cur_rt->width, d->cur_rt->height, d->cur_rt->linesize, d->cur_rt->format, tx->host_buf, tx->width, tx->height, tx->linesize, tx->format);
+                else if (d->cur_swap && d->cur_swap->fb_buf && tx->width >= 32 && tx->height >= 32)
+                        vk_gpu_blit_convert(d->cur_swap->fb_buf, d->cur_swap->info.cx, d->cur_swap->info.cy, d->cur_swap->info.cx * 4, GS_BGRA, tx->host_buf, tx->width, tx->height, tx->linesize, tx->format);
+        }
+}
 EXPORT void device_end_scene(gs_device_t *d) { UNUSED_PARAMETER(d); }
 EXPORT void device_load_swapchain(gs_device_t *d, gs_swapchain_t *sc) { if (d) d->cur_swap = sc; }
 EXPORT void device_clear(gs_device_t *d, uint32_t cf, const struct vec4 *c, float dp, uint8_t st) { UNUSED_PARAMETER(cf); UNUSED_PARAMETER(c); UNUSED_PARAMETER(dp); UNUSED_PARAMETER(st); if (d && d->cur_rt && d->cur_rt->host_buf) memset(d->cur_rt->host_buf, 0, d->cur_rt->size); }

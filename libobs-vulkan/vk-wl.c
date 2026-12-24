@@ -10,9 +10,7 @@
 static struct wl_shm *g_shm = NULL;
 static struct wl_compositor *g_comp = NULL;
 static struct wl_subcompositor *g_subcomp = NULL;
-static struct wl_surface *g_parent = NULL;
-static struct wl_surface *g_child = NULL;
-static struct wl_subsurface *g_sub = NULL;
+static struct { struct wl_surface *parent, *child; struct wl_subsurface *sub; } g_slots[8];
 
 static void reg_global(void *data, struct wl_registry *reg, uint32_t id, const char *iface, uint32_t ver)
 {
@@ -39,15 +37,19 @@ bool vk_present_wayland(void *surf_ptr, uint8_t *buf, uint32_t w, uint32_t h)
                 wl_registry_destroy(reg);
         }
         if (!g_shm || !g_comp || !g_subcomp) return false;
-        if (g_parent != parent || !g_child) {
-                if (g_sub) { wl_subsurface_destroy(g_sub); g_sub = NULL; }
-                if (g_child) { wl_surface_destroy(g_child); g_child = NULL; }
-                g_parent = parent;
-                g_child = wl_compositor_create_surface(g_comp);
-                g_sub = wl_subcompositor_get_subsurface(g_subcomp, g_child, parent);
-                wl_subsurface_set_desync(g_sub);
-                wl_subsurface_set_position(g_sub, 0, 0);
+        int slot = -1;
+        for (int i = 0; i < 8; i++) if (g_slots[i].parent == parent) { slot = i; break; }
+        if (slot < 0) {
+                for (int i = 0; i < 8; i++) if (!g_slots[i].parent) { slot = i; break; }
+                if (slot < 0) { slot = 0; wl_subsurface_destroy(g_slots[0].sub); wl_surface_destroy(g_slots[0].child); }
+                g_slots[slot].parent = parent;
+                g_slots[slot].child = wl_compositor_create_surface(g_comp);
+                g_slots[slot].sub = wl_subcompositor_get_subsurface(g_subcomp, g_slots[slot].child, parent);
+                wl_subsurface_set_desync(g_slots[slot].sub);
+                wl_subsurface_set_position(g_slots[slot].sub, 0, 0);
+                wl_surface_commit(parent);
         }
+        struct wl_surface *child = g_slots[slot].child;
         size_t sz = (size_t)w * (size_t)h * 4;
         int fd = memfd_create("encodetron-vk-wl", MFD_CLOEXEC);
         if (fd < 0) return false;
@@ -61,9 +63,9 @@ bool vk_present_wayland(void *surf_ptr, uint8_t *buf, uint32_t w, uint32_t h)
         wl_shm_pool_destroy(pool);
         close(fd);
         wl_buffer_add_listener(wbuf, &buf_listener, NULL);
-        wl_surface_attach(g_child, wbuf, 0, 0);
-        wl_surface_damage(g_child, 0, 0, (int32_t)w, (int32_t)h);
-        wl_surface_commit(g_child);
+        wl_surface_attach(child, wbuf, 0, 0);
+        wl_surface_damage(child, 0, 0, (int32_t)w, (int32_t)h);
+        wl_surface_commit(child);
         wl_display_flush(dpy);
         return true;
 }
