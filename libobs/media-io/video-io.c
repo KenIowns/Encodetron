@@ -102,9 +102,7 @@ static inline bool scale_video_output(struct video_input *input, struct video_da
 	if (input->scaler) {
 		struct video_frame *frame;
 
-		const char *vc_vio = getenv("ENCODETRON_VRAM_COMPRESS");
-		int max_bufs = (vc_vio && vc_vio[0] == '1') ? 1 : MAX_CONVERT_BUFFERS;
-		if (++input->cur_frame >= max_bufs)
+		if (++input->cur_frame == MAX_CONVERT_BUFFERS)
 			input->cur_frame = 0;
 
 		frame = &input->frame[input->cur_frame];
