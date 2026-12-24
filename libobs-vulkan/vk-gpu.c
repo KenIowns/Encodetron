@@ -139,3 +139,38 @@ void vk_gpu_blit_convert(uint8_t *dst, uint32_t dw, uint32_t dh, uint32_t dls, e
                 }
         }
 }
+void vk_present_to_window(void *disp_in, uint32_t win_id, uint8_t *buf, uint32_t w, uint32_t h)
+{
+#if defined(__linux__) || defined(__FreeBSD__) || defined(__OpenBSD__) || defined(__NetBSD__) || defined(__DragonFly__)
+        static void *xlib = NULL;
+        static void *(*pXOpenDisplay)(const char *) = NULL;
+        static void *(*pXDefaultGC)(void *, int) = NULL;
+        static int (*pXDefaultScreen)(void *) = NULL;
+        static void *(*pXDefaultVisual)(void *, int) = NULL;
+        static void *(*pXCreateImage)(void *, void *, unsigned int, int, int, char *, unsigned int, unsigned int, int, int) = NULL;
+        static int (*pXPutImage)(void *, unsigned long, void *, void *, int, int, int, int, unsigned int, unsigned int) = NULL;
+        static int (*pXFlush)(void *) = NULL;
+        static void *dpy = NULL;
+        if (!xlib) {
+                xlib = os_dlopen("libX11.so.6");
+                if (xlib) {
+                        pXOpenDisplay = (void *(*)(const char *))os_dlsym(xlib, "XOpenDisplay");
+                        pXDefaultGC = (void *(*)(void *, int))os_dlsym(xlib, "XDefaultGC");
+                        pXDefaultScreen = (int (*)(void *))os_dlsym(xlib, "XDefaultScreen");
+                        pXDefaultVisual = (void *(*)(void *, int))os_dlsym(xlib, "XDefaultVisual");
+                        pXCreateImage = (void *(*)(void *, void *, unsigned int, int, int, char *, unsigned int, unsigned int, int, int))os_dlsym(xlib, "XCreateImage");
+                        pXPutImage = (int (*)(void *, unsigned long, void *, void *, int, int, int, int, unsigned int, unsigned int))os_dlsym(xlib, "XPutImage");
+                        pXFlush = (int (*)(void *))os_dlsym(xlib, "XFlush");
+                }
+        }
+        if (!dpy && pXOpenDisplay) dpy = disp_in ? disp_in : pXOpenDisplay(NULL);
+        if (dpy && win_id && buf && w > 0 && h > 0 && pXCreateImage && pXPutImage && pXDefaultScreen && pXDefaultVisual && pXDefaultGC) {
+                int scr = pXDefaultScreen(dpy);
+                void *img = pXCreateImage(dpy, pXDefaultVisual(dpy, scr), 24, 2, 0, (char *)buf, w, h, 32, (int)(w * 4));
+                if (img) { pXPutImage(dpy, (unsigned long)win_id, pXDefaultGC(dpy, scr), img, 0, 0, 0, 0, w, h); *((void **)img) = NULL; free(img); }
+                if (pXFlush) pXFlush(dpy);
+        }
+#else
+        UNUSED_PARAMETER(disp_in); UNUSED_PARAMETER(win_id); UNUSED_PARAMETER(buf); UNUSED_PARAMETER(w); UNUSED_PARAMETER(h);
+#endif
+}

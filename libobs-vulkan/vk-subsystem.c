@@ -356,7 +356,7 @@ EXPORT void device_end_scene(gs_device_t *d) { UNUSED_PARAMETER(d); }
 EXPORT void device_load_swapchain(gs_device_t *d, gs_swapchain_t *sc) { if (d) d->cur_swap = sc; }
 EXPORT void device_clear(gs_device_t *d, uint32_t cf, const struct vec4 *c, float dp, uint8_t st) { UNUSED_PARAMETER(cf); UNUSED_PARAMETER(c); UNUSED_PARAMETER(dp); UNUSED_PARAMETER(st); if (d && d->cur_rt && d->cur_rt->host_buf) memset(d->cur_rt->host_buf, 0, d->cur_rt->size); }
 EXPORT bool device_is_present_ready(gs_device_t *d) { UNUSED_PARAMETER(d); return true; }
-EXPORT void device_present(gs_device_t *d) { if (d) vk_gpu_submit_frame(d->dev, d->queue); }
+EXPORT void device_present(gs_device_t *d) { if (!d) return; vk_gpu_submit_frame(d->dev, d->queue); if (d->cur_swap && d->cur_swap->fb_buf) vk_present_to_window(d->cur_swap->info.window.display, d->cur_swap->info.window.id, d->cur_swap->fb_buf, d->cur_swap->info.cx, d->cur_swap->info.cy); }
 EXPORT void device_flush(gs_device_t *d) { if (d && d->dev && d->vkDeviceWaitIdle) d->vkDeviceWaitIdle(d->dev); }
 EXPORT void device_set_cull_mode(gs_device_t *d, enum gs_cull_mode m) { if (d) d->cull_mode = m; }
 EXPORT enum gs_cull_mode device_get_cull_mode(const gs_device_t *d) { return d ? d->cull_mode : GS_BACK; }
