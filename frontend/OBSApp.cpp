@@ -1215,6 +1215,7 @@ const char *OBSApp::GetRenderModule() const
 {
 	const char *renderer = config_get_string(appConfig, "Video", "Renderer");
 #ifdef _WIN32
+	if (renderer && astrcmpi(renderer, "Direct3D 9") == 0) { if (void *dx = os_dlopen("d3d9.dll")) { os_dlclose(dx); if (void *m = os_dlopen("libobs-d3d9.dll")) { os_dlclose(m); return "libobs-d3d9.dll"; } } }
 	if (renderer && astrcmpi(renderer, "Direct3D 12") == 0) {
 		if (void *dx = os_dlopen("d3d12.dll")) { os_dlclose(dx); if (void *m = os_dlopen("libobs-d3d12.dll")) { os_dlclose(m); return "libobs-d3d12.dll"; } }
 	}

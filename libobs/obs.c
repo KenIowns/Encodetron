@@ -724,6 +724,7 @@ static int obs_init_graphics(struct obs_video_info *ovi)
 		blog(LOG_WARNING, "Renderer %s failed (%d), falling back to OpenGL/Direct3D 11", ovi->graphics_module, errorcode);
 #ifdef _WIN32
 		errorcode = gs_create(&video->graphics, "libobs-d3d11.dll", ovi->adapter);
+		if (errorcode != GS_SUCCESS) errorcode = gs_create(&video->graphics, "libobs-d3d9.dll", ovi->adapter);
 #elif defined(__APPLE__)
 		errorcode = gs_create(&video->graphics, "libobs-opengl.dylib", ovi->adapter);
 #else

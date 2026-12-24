@@ -2104,6 +2104,7 @@ void OBSBasicSettings::LoadRendererList()
 	const char *renderer = config_get_string(App()->GetAppConfig(), "Video", "Renderer");
 #ifdef _WIN32
 	if (void *dx11 = os_dlopen("d3d11.dll")) { os_dlclose(dx11); if (void *m = os_dlopen(DL_D3D11)) { os_dlclose(m); ui->renderer->addItem(QString("Direct3D 11"), QString("Direct3D 11")); } }
+	if (void *dx9 = os_dlopen("d3d9.dll")) { os_dlclose(dx9); if (void *m = os_dlopen("libobs-d3d9.dll")) { os_dlclose(m); ui->renderer->addItem(QString("Direct3D 9 (Win9x / XP)"), QString("Direct3D 9")); } }
 	if (void *dx12 = os_dlopen("d3d12.dll")) { os_dlclose(dx12); if (void *m = os_dlopen("libobs-d3d12.dll")) { os_dlclose(m); ui->renderer->addItem(QString("Direct3D 12 (Experimental)"), QString("Direct3D 12")); } }
 	if (void *glm = os_dlopen(DL_OPENGL)) { os_dlclose(glm); ui->renderer->addItem(QString("OpenGL"), QString("OpenGL")); }
 	{ bool vk_ok = false;
