@@ -709,9 +709,11 @@ static void update_params(struct obs_x264 *obsx264, obs_data_t *settings, const 
 		buffer_size = (keyint_sec > 0) ? (bitrate * keyint_sec) : bitrate;
 
 #ifdef ENABLE_VFR
-	obsx264->params.b_vfr_input = vfr || (getenv("ENCODETRON_VFR") && getenv("ENCODETRON_VFR")[0] == '1');
+	bool is_stream_enc = obs_encoder_get_name(obsx264->encoder) && strstr(obs_encoder_get_name(obsx264->encoder), "stream") != NULL;
+	obsx264->params.b_vfr_input = !is_stream_enc && (vfr || (getenv("ENCODETRON_VFR") && getenv("ENCODETRON_VFR")[0] == '1'));
 #else
-	obsx264->params.b_vfr_input = (getenv("ENCODETRON_VFR") && getenv("ENCODETRON_VFR")[0] == '1');
+	bool is_stream_enc = obs_encoder_get_name(obsx264->encoder) && strstr(obs_encoder_get_name(obsx264->encoder), "stream") != NULL;
+	obsx264->params.b_vfr_input = !is_stream_enc && (getenv("ENCODETRON_VFR") && getenv("ENCODETRON_VFR")[0] == '1');
 #endif
 	if (!use_bufsize && buffer_size < bitrate * 2)
 		buffer_size = bitrate * 2;

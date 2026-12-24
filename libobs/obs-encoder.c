@@ -1645,7 +1645,7 @@ static void receive_video(void *param, struct video_data *frame)
 		encoder->start_ts = frame->timestamp;
 
 	enc_frame.frames = 1;
-	const char *vfr_e = getenv("ENCODETRON_VFR");
+	const char *vfr_e = (encoder->context.name && strstr(encoder->context.name, "stream")) ? NULL : getenv("ENCODETRON_VFR");
 	if (((vfr_e && vfr_e[0] == '1') || (vc_skip && vc_skip[0] == '1')) && encoder->timebase_den > 0 && frame->timestamp > encoder->start_ts) {
 		uint64_t elapsed_ns = frame->timestamp - encoder->start_ts;
 		int64_t real_pts = (int64_t)util_mul_div64(elapsed_ns, encoder->timebase_den, 1000000000ULL);
