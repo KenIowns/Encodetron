@@ -84,6 +84,13 @@ gs_texture_t *device_texture_create(gs_device_t *device, uint32_t width, uint32_
 	tex->base.levels = levels;
 	tex->base.gl_format = convert_gs_format(color_format);
 	tex->base.gl_internal_format = convert_gs_internal_format(color_format);
+	const char *vc = getenv("ENCODETRON_VRAM_COMPRESS");
+	if (vc && vc[0] == '1' && !(flags & GS_GL_DUMMYTEX)) {
+		if (color_format == GS_RGBA32F)
+			tex->base.gl_internal_format = 0x881A;
+		else if ((color_format == GS_RGBA || color_format == GS_BGRA) && !(flags & GS_DYNAMIC) && !(flags & GS_RENDER_TARGET) && data && !getenv("LIBGL_ALWAYS_SOFTWARE"))
+			tex->base.gl_internal_format = 0x84EE;
+	}
 	tex->base.gl_type = get_gl_format_type(color_format);
 	tex->base.gl_target = GL_TEXTURE_2D;
 	tex->base.is_dynamic = (flags & GS_DYNAMIC) != 0;

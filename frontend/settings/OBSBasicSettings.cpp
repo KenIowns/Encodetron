@@ -870,6 +870,9 @@ OBSBasicSettings::OBSBasicSettings(QWidget *parent)
 		ui->vramLimitMB->addItem(QString::number(mb) + QStringLiteral(" MB"), mb);
 	HookWidget(ui->vramLimitMB,          CBEDIT_CHANGED, ADV_RESTART);
 		HookWidget(ui->offloadToRam,         CHECK_CHANGED,  ADV_RESTART);
+	auto *vramCompChk = new QCheckBox(QStringLiteral("Compress Frame Buffers, Textures && Lookahead (Reduces RGBA32F Memory && Swapping)"), this);
+	vramCompChk->setObjectName(QStringLiteral("encodetronVramCompress"));
+	HookWidget(vramCompChk, CHECK_CHANGED, ADV_CHANGED);
 	auto *vramCalcLbl = new QLabel(this);
 	vramCalcLbl->setObjectName(QStringLiteral("encodetronVramCalcLabel"));
 	vramCalcLbl->setTextFormat(Qt::RichText);
@@ -878,11 +881,12 @@ OBSBasicSettings::OBSBasicSettings(QWidget *parent)
 	if (auto *fl = qobject_cast<QFormLayout *>(ui->advancedVideoContainer->layout())) {
 		int row = -1; QFormLayout::ItemRole role;
 		fl->getWidgetPosition(ui->offloadToRam->parentWidget(), &row, &role);
-		if (row >= 0) fl->insertRow(row + 1, QString(), vramCalcLbl);
-		else fl->addRow(QString(), vramCalcLbl);
+		if (row >= 0) { fl->insertRow(row + 1, QString(), vramCompChk); fl->insertRow(row + 2, QString(), vramCalcLbl); }
+		else { fl->addRow(QString(), vramCompChk); fl->addRow(QString(), vramCalcLbl); }
 	} else if (auto *lay = qobject_cast<QBoxLayout *>(ui->offloadToRam->parentWidget()->layout())) lay->addWidget(vramCalcLbl);
-	auto updateVramCalc = [this, vramCalcLbl]() {
+	auto updateVramCalc = [this, vramCalcLbl, vramCompChk]() {
 		bool isExp = (ui->outputMode->currentIndex() == 1);
+		vramCompChk->setVisible(isExp);
 		vramCalcLbl->setVisible(isExp);
 		if (!isExp) return;
 		QStringList parts = ui->outputResolution->currentText().trimmed().split(QChar('x'), Qt::SkipEmptyParts);
@@ -893,11 +897,12 @@ OBSBasicSettings::OBSBasicSettings(QWidget *parent)
 		else if (fType == 1) fps = (double)ui->fpsInteger->value();
 		else if (fType == 2 && ui->fpsDenominator->value() > 0) fps = (double)ui->fpsNumerator->value() / (double)ui->fpsDenominator->value();
 		int rp = ui->renderPrecision->currentData().toInt();
-		double canvasBpp = (rp == 32) ? 16.0 : ((rp == 16) ? 8.0 : 4.0);
+		bool compOn = vramCompChk->isChecked();
+		double canvasBpp = (rp == 32) ? (compOn ? 8.0 : 16.0) : ((rp == 16) ? 8.0 : (compOn ? 2.5 : 4.0));
 		QString cf = ui->colorFormat->currentData().toString();
 		double yuvBpp = (cf == "I422") ? 2.0 : ((cf == "P010" || cf == "I010" || cf == "I444") ? 3.0 : ((cf == "P216" || cf == "I216") ? 4.0 : ((cf == "P416" || cf == "B416" || cf == "RGBA") ? 6.0 : 1.5)));
 		double px = (double)(w * h), canvasMB = (px * canvasBpp) / 1048576.0, yuvMB = (px * yuvBpp) / 1048576.0, oneMB = canvasMB + yuvMB;
-		double pipeMB = oneMB * ((fps > 60.0) ? (6.0 + (fps / 60.0) * 2.0) : 6.0) + 48.0;
+		double pipeMB = (oneMB * ((fps > 60.0) ? (6.0 + (fps / 60.0) * 2.0) : 6.0) + 48.0) * (compOn ? 0.65 : 1.0);
 		QString vTxt = ui->vramLimitMB->currentText().trimmed(); int vIdx = ui->vramLimitMB->findText(vTxt);
 		uint32_t limMB = (vIdx != -1) ? ui->vramLimitMB->itemData(vIdx).toUInt() : vTxt.remove("MB", Qt::CaseInsensitive).trimmed().toUInt();
 		QString tgt = ui->offloadToRam->isChecked() ? QStringLiteral("System RAM (0 MB GPU VRAM)") : QStringLiteral("GPU VRAM");
@@ -914,7 +919,8 @@ OBSBasicSettings::OBSBasicSettings(QWidget *parent)
 	connect(ui->renderPrecision, &QComboBox::currentIndexChanged, this, updateVramCalc);
 	connect(ui->colorFormat, &QComboBox::currentIndexChanged, this, updateVramCalc);
 	connect(ui->vramLimitMB, &QComboBox::currentTextChanged, this, updateVramCalc);
-	connect(ui->offloadToRam, &QCheckBox::toggled, this, updateVramCalc); if (auto *vm = findChild<QComboBox *>(QStringLiteral("encodetronVfrMode"))) connect(vm, &QComboBox::currentIndexChanged, this, updateVramCalc); if (auto *vs = findChild<QSpinBox *>(QStringLiteral("encodetronVfrMinSpin"))) connect(vs, &QSpinBox::valueChanged, this, updateVramCalc);
+	connect(ui->offloadToRam, &QCheckBox::toggled, this, updateVramCalc);
+	connect(vramCompChk, &QCheckBox::toggled, this, [this, updateVramCalc](bool on) { qputenv("ENCODETRON_VRAM_COMPRESS", on ? "1" : "0"); updateVramCalc(); }); if (auto *vm = findChild<QComboBox *>(QStringLiteral("encodetronVfrMode"))) connect(vm, &QComboBox::currentIndexChanged, this, updateVramCalc); if (auto *vs = findChild<QSpinBox *>(QStringLiteral("encodetronVfrMinSpin"))) connect(vs, &QSpinBox::valueChanged, this, updateVramCalc);
 	QTimer::singleShot(0, this, updateVramCalc);
 	HookWidget(ui->disableOSXVSync,      CHECK_CHANGED,  ADV_CHANGED);
 	HookWidget(ui->resetOSXVSync,        CHECK_CHANGED,  ADV_CHANGED);
@@ -3362,6 +3368,9 @@ void OBSBasicSettings::LoadAdvancedSettings()
 	ui->label_vramLimitMB->setVisible(isNewAdvCur);
 	ui->vramLimitMB->setVisible(isNewAdvCur);
 	bool offRam = config_get_bool(App()->GetAppConfig(), "General", "EncodetronOffloadToRam");
+	bool vcSaved = config_get_bool(App()->GetAppConfig(), "General", "EncodetronVramCompress");
+	if (auto *vc = findChild<QCheckBox *>(QStringLiteral("encodetronVramCompress"))) vc->setChecked(vcSaved);
+	qputenv("ENCODETRON_VRAM_COMPRESS", (ui->outputMode->currentIndex() == 1 && vcSaved) ? "1" : "0");
 	ui->offloadToRam->setChecked(offRam);
 	
 	ui->offloadToRam->setVisible(isNewAdvCur);
@@ -4028,6 +4037,10 @@ void OBSBasicSettings::SaveAdvancedSettings()
 	bool vramChanged = WidgetChanged(ui->vramLimitMB) || WidgetChanged(ui->offloadToRam);
 	bool saveOffRam = (ui->outputMode->currentIndex() == 1) && ui->offloadToRam->isChecked();
 	config_set_bool(App()->GetAppConfig(), "General", "EncodetronOffloadToRam", saveOffRam);
+	bool saveVc = false;
+	if (auto *vc = findChild<QCheckBox *>(QStringLiteral("encodetronVramCompress"))) saveVc = (ui->outputMode->currentIndex() == 1) && vc->isChecked();
+	config_set_bool(App()->GetAppConfig(), "General", "EncodetronVramCompress", saveVc);
+	qputenv("ENCODETRON_VRAM_COMPRESS", saveVc ? "1" : "0");
 	
 	bool cpuModeChanged = WidgetChanged(ui->cpuThreadMode);
 	int threadMode = ui->cpuThreadMode->currentData().toInt();
