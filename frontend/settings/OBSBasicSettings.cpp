@@ -2103,9 +2103,11 @@ void OBSBasicSettings::LoadRendererList()
 	ui->renderer->addItem(QString("Direct3D 11"), QString("Direct3D 11"));
 	if (opt_allow_opengl || strcmp(renderer, "OpenGL") == 0) {
 		ui->renderer->addItem(QString("OpenGL"), QString("OpenGL"));
+	ui->renderer->addItem(QString("Vulkan (Experimental)"), QString("Vulkan"));
 	}
 #else
 	ui->renderer->addItem(QString("OpenGL"), QString("OpenGL"));
+	ui->renderer->addItem(QString("Vulkan (Experimental)"), QString("Vulkan"));
 	ui->renderer->addItem(QTStr("Basic.Settings.Video.Renderer.Experimental").arg("Metal"), QString("Metal"));
 #endif
 	int index = ui->renderer->findData(QString(renderer));

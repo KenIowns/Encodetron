@@ -1203,9 +1203,20 @@ void OBSApp::checkForUncleanShutdown()
 	}
 }
 
+#if defined(_WIN32)
+#define DL_VULKAN "libobs-vulkan.dll"
+#elif defined(__APPLE__)
+#define DL_VULKAN "libobs-vulkan.dylib"
+#else
+#define DL_VULKAN "libobs-vulkan.so.30"
+#endif
+
 const char *OBSApp::GetRenderModule() const
 {
 	const char *renderer = config_get_string(appConfig, "Video", "Renderer");
+	if (renderer && astrcmpi(renderer, "Vulkan") == 0) {
+		if (void *m = os_dlopen(DL_VULKAN)) { os_dlclose(m); return DL_VULKAN; }
+	}
 #if defined(_WIN32)
 	if (!renderer || !*renderer || astrcmpi(renderer, "Direct3D 11") == 0) {
 		if (void *m = os_dlopen(DL_D3D11)) { os_dlclose(m); return DL_D3D11; }
