@@ -117,3 +117,25 @@ void vk_gpu_destroy_pipeline(VkDevice dev)
         if (g_fence && p_vkDestroyFence) { p_vkDestroyFence(dev, g_fence, NULL); g_fence = 0; }
         if (g_cmd_pool && p_vkDestroyCommandPool) { p_vkDestroyCommandPool(dev, g_cmd_pool, NULL); g_cmd_pool = NULL; g_cmd_buf = NULL; }
 }
+void vk_gpu_blit_convert(uint8_t *dst, uint32_t dw, uint32_t dh, uint32_t dls, enum gs_color_format dfmt,
+                         const uint8_t *src, uint32_t sw, uint32_t sh, uint32_t sls, enum gs_color_format sfmt)
+{
+        if (!dst || !src || dw == 0 || dh == 0 || sw == 0 || sh == 0) return;
+        bool sbgr = (sfmt == GS_BGRA || sfmt == GS_BGRX);
+        for (uint32_t y = 0; y < dh; y++) {
+                uint32_t sy = (uint32_t)(((uint64_t)y * sh) / dh);
+                const uint8_t *srow = src + (size_t)sy * sls;
+                uint8_t *drow = dst + (size_t)y * dls;
+                for (uint32_t x = 0; x < dw; x++) {
+                        uint32_t sx = (uint32_t)(((uint64_t)x * sw) / dw);
+                        const uint8_t *sp = srow + (size_t)sx * 4;
+                        uint8_t r = sbgr ? *(sp + 2) : *sp, g = *(sp + 1), b = sbgr ? *sp : *(sp + 2), a = *(sp + 3);
+                        if (dfmt == GS_R8) *(drow + x) = (uint8_t)((77 * r + 150 * g + 29 * b) >> 8);
+                        else if (dfmt == GS_R8G8) { *(drow + x * 2) = (uint8_t)(((-43 * r - 85 * g + 128 * b) >> 8) + 128); *(drow + x * 2 + 1) = (uint8_t)(((128 * r - 107 * g - 21 * b) >> 8) + 128); }
+                        else if (dfmt == GS_R16) *(uint16_t *)(drow + x * 2) = (uint16_t)((77 * r + 150 * g + 29 * b) << 0);
+                        else if (dfmt == GS_RG16) { uint16_t *p16 = (uint16_t *)(drow + x * 4); *p16 = (uint16_t)((((-43 * r - 85 * g + 128 * b) >> 8) + 128) << 8); *(p16 + 1) = (uint16_t)((((128 * r - 107 * g - 21 * b) >> 8) + 128) << 8); }
+                        else if (dfmt == GS_BGRA || dfmt == GS_BGRX) { *(drow + x * 4) = b; *(drow + x * 4 + 1) = g; *(drow + x * 4 + 2) = r; *(drow + x * 4 + 3) = a; }
+                        else { *(drow + x * 4) = r; *(drow + x * 4 + 1) = g; *(drow + x * 4 + 2) = b; *(drow + x * 4 + 3) = a; }
+                }
+        }
+}

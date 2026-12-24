@@ -288,6 +288,19 @@ static const uint32_t supported_formats_sync[] = {
 
 static void swap_texture_red_blue(gs_texture_t *texture)
 {
+	if (!texture) return;
+	if (gs_get_device_type() != GS_DEVICE_OPENGL) {
+		uint8_t *ptr = NULL; uint32_t ls = 0;
+		uint32_t w = gs_texture_get_width(texture), h = gs_texture_get_height(texture);
+		if (gs_texture_map(texture, &ptr, &ls) && ptr) {
+			for (uint32_t y = 0; y < h; y++) {
+				uint8_t *row = ptr + (size_t)y * ls;
+				for (uint32_t x = 0; x < w; x++) { uint8_t t = *(row + x * 4); *(row + x * 4) = *(row + x * 4 + 2); *(row + x * 4 + 2) = t; }
+			}
+			gs_texture_unmap(texture);
+		}
+		return;
+	}
 	GLuint gl_texure = *(GLuint *)gs_texture_get_obj(texture);
 
 	glBindTexture(GL_TEXTURE_2D, gl_texure);

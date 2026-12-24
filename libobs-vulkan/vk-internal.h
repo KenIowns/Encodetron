@@ -59,3 +59,4 @@ uint64_t vk_gpu_create_sampler(VkDevice dev, bool linear, float max_aniso);
 void vk_gpu_destroy_sampler(VkDevice dev, uint64_t smp);
 void vk_gpu_submit_frame(VkDevice dev, VkQueue queue);
 void vk_gpu_destroy_pipeline(VkDevice dev);
+void vk_gpu_blit_convert(uint8_t *dst, uint32_t dw, uint32_t dh, uint32_t dls, enum gs_color_format dfmt, const uint8_t *src, uint32_t sw, uint32_t sh, uint32_t sls, enum gs_color_format sfmt);
