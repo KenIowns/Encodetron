@@ -452,7 +452,7 @@ EXPORT gs_stagesurf_t *device_stagesurface_create_nv12(gs_device_t *d, uint32_t 
 EXPORT gs_stagesurf_t *device_stagesurface_create_p010(gs_device_t *d, uint32_t w, uint32_t h) { return device_stagesurface_create(d, w, h + h / 2, GS_R16); }
 EXPORT void device_register_loss_callbacks(gs_device_t *d, const struct gs_device_loss *cb) { UNUSED_PARAMETER(d); UNUSED_PARAMETER(cb); }
 EXPORT void device_unregister_loss_callbacks(gs_device_t *d, void *data) { UNUSED_PARAMETER(d); UNUSED_PARAMETER(data); }
-#elif defined(__linux__) || defined(__FreeBSD__) || defined(__DragonFly__)
+#elif !defined(_WIN32) && !defined(__APPLE__)
 EXPORT struct gs_texture *device_texture_create_from_dmabuf(gs_device_t *d, unsigned int w, unsigned int h, uint32_t df, enum gs_color_format cf, uint32_t np, const int *fds, const uint32_t *st, const uint32_t *of, const uint64_t *mod) { UNUSED_PARAMETER(d); UNUSED_PARAMETER(w); UNUSED_PARAMETER(h); UNUSED_PARAMETER(df); UNUSED_PARAMETER(cf); UNUSED_PARAMETER(np); UNUSED_PARAMETER(fds); UNUSED_PARAMETER(st); UNUSED_PARAMETER(of); UNUSED_PARAMETER(mod); return NULL; }
 EXPORT bool device_query_dmabuf_capabilities(gs_device_t *d, enum gs_dmabuf_flags *fl, uint32_t **df, size_t *nf) { UNUSED_PARAMETER(d); UNUSED_PARAMETER(fl); UNUSED_PARAMETER(df); UNUSED_PARAMETER(nf); return false; }
 EXPORT bool device_query_dmabuf_modifiers_for_format(gs_device_t *d, uint32_t df, uint64_t **mod, size_t *nm) { UNUSED_PARAMETER(d); UNUSED_PARAMETER(df); UNUSED_PARAMETER(mod); UNUSED_PARAMETER(nm); return false; }
