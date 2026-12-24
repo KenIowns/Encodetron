@@ -149,6 +149,34 @@ static bool vk_ensure_loader(void)
         pfn_vkGetInstanceProcAddr = (PFN_vkGetInstanceProcAddr)os_dlsym(vk_lib, "vkGetInstanceProcAddr");
         return pfn_vkGetInstanceProcAddr != NULL;
 }
+EXPORT bool device_is_supported(void)
+{
+        void *lib = NULL;
+#if defined(_WIN32)
+        lib = os_dlopen("vulkan-1.dll");
+#elif defined(__APPLE__)
+        lib = os_dlopen("libMoltenVK.dylib");
+        if (!lib) lib = os_dlopen("libvulkan.1.dylib");
+        if (!lib) lib = os_dlopen("libvulkan.dylib");
+#else
+        lib = os_dlopen("libvulkan.so.1");
+        if (!lib) lib = os_dlopen("libvulkan.so");
+#endif
+        if (!lib) return false;
+        typedef int (*PFN_vkCreateInstance)(const void *, const void *, void **);
+        typedef int (*PFN_vkEnumeratePhysicalDevices)(void *, uint32_t *, void **);
+        typedef void (*PFN_vkDestroyInstance)(void *, const void *);
+        PFN_vkCreateInstance pCreate = (PFN_vkCreateInstance)os_dlsym(lib, "vkCreateInstance");
+        PFN_vkEnumeratePhysicalDevices pEnum = (PFN_vkEnumeratePhysicalDevices)os_dlsym(lib, "vkEnumeratePhysicalDevices");
+        PFN_vkDestroyInstance pDestroy = (PFN_vkDestroyInstance)os_dlsym(lib, "vkDestroyInstance");
+        if (!pCreate || !pEnum || !pDestroy) { os_dlclose(lib); return false; }
+        struct { int sType; const void *pNext; uint32_t flags; const void *pApp; uint32_t lc; const char *const *ln; uint32_t ec; const char *const *en; } ici = {1, NULL, 0, NULL, 0, NULL, 0, NULL};
+        void *inst = NULL; uint32_t cnt = 0;
+        bool ok = (pCreate(&ici, NULL, &inst) == 0 && inst && pEnum(inst, &cnt, NULL) == 0 && cnt > 0);
+        if (inst) pDestroy(inst, NULL);
+        os_dlclose(lib);
+        return ok;
+}
 EXPORT const char *device_get_name(void) { return "Vulkan"; }
 EXPORT int device_get_type(void) { return GS_DEVICE_VULKAN; }
 EXPORT const char *device_preprocessor_name(void) { return "_VULKAN"; }
