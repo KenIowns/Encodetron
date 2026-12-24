@@ -619,7 +619,9 @@ void ApplyStartupCpuIsolation(int argc, char *argv[])
 		setenv("ENCODETRON_MEM_CAP_MB", std::to_string(capMB).c_str(), 1);
 		props.push_back("MemoryHigh=" + std::to_string(capMB * 9ULL / 10ULL) + "M");
 		props.push_back("MemoryMax=" + std::to_string(capMB) + "M");
-		props.push_back("MemorySwapMax=32G");
+		bool hasZram = false;
+		if (FILE *sf = fopen("/proc/swaps", "r")) { char sl[256]; while (fgets(sl, sizeof(sl), sf)) if (strstr(sl, "zram")) hasZram = true; fclose(sf); }
+		props.push_back(hasZram ? "MemorySwapMax=32G" : "MemorySwapMax=0");
 	}
 	if (props.empty()) return;
 	setenv("ENCODETRON_SCOPE_WRAPPED", "1", 1);
