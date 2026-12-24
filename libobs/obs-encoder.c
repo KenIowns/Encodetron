@@ -1633,7 +1633,7 @@ static void receive_video(void *param, struct video_data *frame)
         int64_t step = (int64_t)encoder->timebase_num * (int64_t)encoder->frame_rate_divisor;
         if (vc_skip && vc_skip[0] == '1' && encoder->start_ts && encoder->timebase_den > 0) {
                 uint64_t slot_ns = util_mul_div64(1000000000ULL, (uint64_t)(step > 0 ? step : 1), (uint64_t)encoder->timebase_den);
-                if (os_gettime_ns() > frame->timestamp + slot_ns) {
+                if (os_gettime_ns() > frame->timestamp + slot_ns * 4ULL) {
                         goto wait_for_audio;
                 }
         }
