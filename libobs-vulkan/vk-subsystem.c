@@ -456,7 +456,7 @@ EXPORT void device_ortho(gs_device_t *d, float l, float r, float t, float b, flo
 EXPORT void device_frustum(gs_device_t *d, float l, float r, float t, float b, float zn, float zf) { device_ortho(d, l, r, t, b, zn, zf); }
 EXPORT void device_projection_push(gs_device_t *d) { if (d) da_push_back(d->proj_stack, &d->cur_proj); }
 EXPORT void device_projection_pop(gs_device_t *d) { if (d && d->proj_stack.num > 0) { d->cur_proj = *(d->proj_stack.array + d->proj_stack.num - 1); da_pop_back(d->proj_stack); } }
-EXPORT bool device_nv12_available(gs_device_t *d) { UNUSED_PARAMETER(d); return true; }
+EXPORT bool device_nv12_available(gs_device_t *d) { UNUSED_PARAMETER(d); return false; }
 EXPORT bool device_p010_available(gs_device_t *d) { UNUSED_PARAMETER(d); return true; }
 EXPORT bool device_texture_create_nv12(gs_device_t *d, gs_texture_t **ty, gs_texture_t **tuv, uint32_t w, uint32_t h, uint32_t f) { if (ty) *ty = device_texture_create(d, w, h, GS_R8, 1, NULL, f); if (tuv) *tuv = device_texture_create(d, w / 2, h / 2, GS_R8G8, 1, NULL, f); return ty && *ty && tuv && *tuv; }
 EXPORT bool device_texture_create_p010(gs_device_t *d, gs_texture_t **ty, gs_texture_t **tuv, uint32_t w, uint32_t h, uint32_t f) { if (ty) *ty = device_texture_create(d, w, h, GS_R16, 1, NULL, f); if (tuv) *tuv = device_texture_create(d, w / 2, h / 2, GS_RG16, 1, NULL, f); return ty && *ty && tuv && *tuv; }
