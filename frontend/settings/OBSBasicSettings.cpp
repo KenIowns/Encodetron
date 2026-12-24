@@ -2102,12 +2102,10 @@ void OBSBasicSettings::LoadRendererList()
 	ui->renderer->addItem(QString("Vulkan (Experimental)"), QString("Vulkan"));
 #elif defined(__APPLE__)
 	ui->renderer->addItem(QString("OpenGL"), QString("OpenGL"));
-	if (void *vkd = os_dlopen("libvkd3d.1.dylib")) { os_dlclose(vkd); if (void *m = os_dlopen("libobs-d3d12.dylib")) { os_dlclose(m); ui->renderer->addItem(QString("Direct3D 12 (Experimental)"), QString("Direct3D 12")); } }
 	ui->renderer->addItem(QString("Vulkan (Experimental)"), QString("Vulkan"));
 	if (void *m = os_dlopen(DL_METAL)) { os_dlclose(m); ui->renderer->addItem(QTStr("Basic.Settings.Video.Renderer.Experimental").arg("Metal"), QString("Metal")); }
 #else
 	ui->renderer->addItem(QString("OpenGL"), QString("OpenGL"));
-	if (void *vkd = os_dlopen("libvkd3d.so.1")) { os_dlclose(vkd); if (void *m = os_dlopen("libobs-d3d12.so.30")) { os_dlclose(m); ui->renderer->addItem(QString("Direct3D 12 (Experimental)"), QString("Direct3D 12")); } }
 	ui->renderer->addItem(QString("Vulkan (Experimental)"), QString("Vulkan"));
 #endif
 	int index = ui->renderer->findData(QString::fromUtf8(renderer ? renderer : "OpenGL"));

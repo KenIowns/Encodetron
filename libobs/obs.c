@@ -720,6 +720,16 @@ static int obs_init_graphics(struct obs_video_info *ovi)
 	profile_start(obs_init_graphics_name);
 
 	errorcode = gs_create(&video->graphics, ovi->graphics_module, ovi->adapter);
+	if (errorcode != GS_SUCCESS && ovi->graphics_module && (strstr(ovi->graphics_module, "d3d12") || strstr(ovi->graphics_module, "vulkan"))) {
+		blog(LOG_WARNING, "Renderer %s failed (%d), falling back to OpenGL/Direct3D 11", ovi->graphics_module, errorcode);
+#ifdef _WIN32
+		errorcode = gs_create(&video->graphics, "libobs-d3d11.dll", ovi->adapter);
+#elif defined(__APPLE__)
+		errorcode = gs_create(&video->graphics, "libobs-opengl.dylib", ovi->adapter);
+#else
+		errorcode = gs_create(&video->graphics, "libobs-opengl.so.30", ovi->adapter);
+#endif
+	}
 	if (errorcode != GS_SUCCESS) {
 		profile_end(obs_init_graphics_name);
 
