@@ -1,3 +1,4 @@
+#include <sys/mman.h>
 /* pipewire.c
  *
  * Copyright 2020 Georges Basile Stavracas Neto <georges.stavracas@gmail.com>
@@ -836,6 +837,20 @@ static void process_video_sync(obs_pipewire_stream *obs_pw_stream)
 								       fds, strides, offsets,
 								       use_modifiers ? modifiers : NULL);
 
+		if (obs_pw_stream->texture == NULL && gs_get_device_type() != GS_DEVICE_OPENGL && planes > 0 && fds[0] >= 0) {
+			uint32_t w = obs_pw_stream->format.info.raw.size.width, h = obs_pw_stream->format.info.raw.size.height;
+			size_t msz = (size_t)strides[0] * (size_t)h + (size_t)offsets[0];
+			void *mp = mmap(NULL, msz, PROT_READ, MAP_SHARED, fds[0], 0);
+			if (mp != MAP_FAILED) {
+				obs_pw_stream->texture = gs_texture_create(w, h, GS_BGRX, 1, NULL, GS_DYNAMIC);
+				uint8_t *dst = NULL; uint32_t dls = 0;
+				if (obs_pw_stream->texture && gs_texture_map(obs_pw_stream->texture, &dst, &dls)) {
+					for (uint32_t y = 0; y < h; y++) memcpy(dst + (size_t)y * dls, (uint8_t *)mp + offsets[0] + (size_t)y * strides[0], (size_t)w * 4);
+					gs_texture_unmap(obs_pw_stream->texture);
+				}
+				munmap(mp, msz);
+			}
+		}
 		if (obs_pw_stream->texture == NULL) {
 			remove_modifier_from_format(obs_pw_stream, obs_pw_stream->format.info.raw.format,
 						    obs_pw_stream->format.info.raw.modifier);
