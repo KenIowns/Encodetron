@@ -267,7 +267,7 @@ static gs_shader_t *vk_create_shader_common(gs_device_t *device, enum gs_shader_
         struct gs_shader *sh = bzalloc(sizeof(struct gs_shader)); sh->device = device; sh->type = type; da_init(sh->params);
         for (size_t i = 0; i < parser.params.num; i++) {
                 struct shader_var *v = parser.params.array + i; struct gs_shader_param p = {0};
-                p.device = device; p.name = bstrdup(v->name); p.type = get_shader_param_type(v->type); if (p.type == GS_SHADER_PARAM_TEXTURE) p.texture_id = sh->next_tex++;
+                p.device = device; p.name = bstrdup(v->name); p.type = get_shader_param_type(v->type); if (strncmp(v->type, "texture", 7) == 0 || strcmp(v->name, "image") == 0) p.type = GS_SHADER_PARAM_TEXTURE; if (p.type == GS_SHADER_PARAM_TEXTURE) p.texture_id = sh->next_tex++;
                 if (v->default_val.num) { p.def_size = v->default_val.num; p.def_val = bmemdup(v->default_val.array, p.def_size); p.cur_size = p.def_size; p.cur_val = bmemdup(p.def_val, p.cur_size); }
                 da_push_back(sh->params, &p);
         }

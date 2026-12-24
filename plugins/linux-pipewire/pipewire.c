@@ -888,7 +888,15 @@ static void process_video_sync(obs_pipewire_stream *obs_pw_stream)
 				if (mapped_fd != MAP_FAILED) src_ptr = (const uint8_t *)mapped_fd + buffer->datas[0].chunk->offset;
 				else mapped_fd = NULL;
 			}
-			obs_pw_stream->texture = gs_texture_create(pw_w, pw_h, obs_pw_video_format.gs_format, 1, src_ptr ? &src_ptr : NULL, GS_DYNAMIC);
+			obs_pw_stream->texture = gs_texture_create(pw_w, pw_h, obs_pw_video_format.gs_format, 1, NULL, GS_DYNAMIC);
+			if (obs_pw_stream->texture && src_ptr) {
+				uint8_t *dst_p = NULL; uint32_t dls = 0;
+				uint32_t sls = buffer->datas[0].chunk->stride > 0 ? (uint32_t)buffer->datas[0].chunk->stride : pw_w * 4;
+				if (gs_texture_map(obs_pw_stream->texture, &dst_p, &dls) && dst_p) {
+					for (uint32_t y = 0; y < pw_h; y++) memcpy(dst_p + (size_t)y * dls, src_ptr + (size_t)y * sls, (size_t)pw_w * 4);
+					gs_texture_unmap(obs_pw_stream->texture);
+				}
+			}
 			if (mapped_fd) munmap(mapped_fd, mapped_sz);
 	}
 
