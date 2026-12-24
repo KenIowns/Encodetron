@@ -1,12 +1,4 @@
-extern bool vk_init_shaderc(void);
-extern uint32_t *vk_compile_glsl_to_spv(const char *glsl, bool is_fragment, size_t *out_bytes);
-extern bool vk_gpu_init_pipeline(PFN_vkGetInstanceProcAddr gipa, VkInstance inst, VkDevice dev);
-extern uint64_t vk_gpu_create_image(VkDevice dev, uint32_t w, uint32_t h, int vk_fmt);
-extern void vk_gpu_destroy_image(VkDevice dev, uint64_t img);
-extern uint64_t vk_gpu_create_sampler(VkDevice dev, bool linear, float max_aniso);
-extern void vk_gpu_destroy_sampler(VkDevice dev, uint64_t smp);
-extern void vk_gpu_submit_frame(VkDevice dev, VkQueue queue);
-extern void vk_gpu_destroy_pipeline(VkDevice dev);
+#include "vk-internal.h"
 
 #include <stdlib.h>
 #include <string.h>
