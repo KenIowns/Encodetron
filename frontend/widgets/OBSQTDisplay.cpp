@@ -1,4 +1,3 @@
-#include <qpa/qplatformnativeinterface.h>
 #include "OBSQTDisplay.hpp"
 
 #include <utility/display-helpers.hpp>
@@ -50,8 +49,7 @@ static bool QTToGSWindow(QWindow *window, gs_window &gswindow)
 		break;
 #ifdef ENABLE_WAYLAND
 	case OBS_NIX_PLATFORM_WAYLAND: {
-		void *wl_surf = QGuiApplication::platformNativeInterface() ? QGuiApplication::platformNativeInterface()->nativeResourceForWindow("surface", window) : nullptr;
-		gswindow.display = wl_surf ? wl_surf : (void *)window->winId();
+		gswindow.display = (void *)window->winId();
 		success = gswindow.display != nullptr;
 		break;
 	}
