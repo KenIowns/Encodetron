@@ -40,7 +40,7 @@ MODULE_EXPORT const char *obs_module_description(void)
 bool obs_module_load(void)
 {
 	obs_enter_graphics();
-	gladLoadGL();
+	if (gs_get_device_type() == GS_DEVICE_OPENGL) gladLoadGL();
 	obs_leave_graphics();
 
 	pw_init(NULL, NULL);
