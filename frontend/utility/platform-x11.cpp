@@ -572,10 +572,54 @@ void ApplyStartupCpuIsolation(int argc, char *argv[])
 		if (!cpuList.empty()) props.push_back("AllowedCPUs=" + cpuList);
 	}
 	if (needMem) {
+		uint64_t outW = 1920, outH = 1080; double yuvBpp = 1.5; uint64_t laFrames = 120;
+		std::vector<std::string> bDirs;
+		if (const char *xdg = getenv("XDG_CONFIG_HOME"); xdg && *xdg) bDirs.push_back(xdg);
+		if (const char *home = getenv("HOME"); home && *home) bDirs.push_back(std::string(home) + "/.config");
+		for (const auto &b : bDirs) {
+			std::string profDir = b + "/obs-studio/basic/profiles";
+			if (DIR *pd = opendir(profDir.c_str())) {
+				while (struct dirent *pe = readdir(pd)) {
+					if (pe->d_name[0] == 46) continue;
+					std::string baseP = profDir + "/" + pe->d_name;
+					if (FILE *bf = fopen((baseP + "/basic.ini").c_str(), "r")) {
+						char ln[256];
+						while (fgets(ln, sizeof(ln), bf)) {
+							unsigned int v = 0; char cf[64] = {0};
+							if (sscanf(ln, "OutputCX=%u", &v) == 1 && v > 0) outW = v;
+							else if (sscanf(ln, "OutputCY=%u", &v) == 1 && v > 0) outH = v;
+							else if (sscanf(ln, "ColorFormat=%63s", cf) == 1) {
+								if (strcmp(cf, "I422") == 0) yuvBpp = 2.0;
+								else if (strcmp(cf, "P010") == 0 || strcmp(cf, "I010") == 0 || strcmp(cf, "I444") == 0) yuvBpp = 3.0;
+								else if (strcmp(cf, "P216") == 0 || strcmp(cf, "I216") == 0) yuvBpp = 4.0;
+								else if (strcmp(cf, "P416") == 0 || strcmp(cf, "B416") == 0 || strcmp(cf, "RGBA") == 0) yuvBpp = 6.0;
+							}
+						}
+						fclose(bf);
+					}
+					for (const char *efn : {"/streamEncoder.json", "/recordEncoder.json"}) {
+						if (FILE *ef = fopen((baseP + efn).c_str(), "r")) {
+							char buf[8192]; size_t nr = fread(buf, 1, sizeof(buf) - 1, ef); buf[nr] = 0; fclose(ef);
+							uint64_t rcL = 0, syL = 0;
+							for (const char *k : {"rc-lookahead", "lookahead"}) if (const char *p = strstr(buf, k)) { while (*p && (*p < 48 || *p > 57)) p++; if (*p) rcL = strtoull(p, NULL, 10); }
+							if (const char *p = strstr(buf, "sync-lookahead")) { while (*p && (*p < 48 || *p > 57)) p++; if (*p) syL = strtoull(p, NULL, 10); }
+							if (rcL > 0 || syL > 0) { uint64_t tot = rcL + (syL > 0 ? syL : rcL); if (tot > laFrames) laFrames = tot; }
+						}
+					}
+				}
+				closedir(pd);
+			}
+		}
+		double uncompMB = ((double)outW * (double)outH * yuvBpp * (double)laFrames * 1.25) / 1048576.0 + 1024.0;
+		uint64_t capMB = (uint64_t)(uncompMB * 0.55);
 		long pages = sysconf(_SC_PHYS_PAGES), psz = sysconf(_SC_PAGESIZE);
-		uint64_t highMB = (pages > 0 && psz > 0) ? (((uint64_t)pages * (uint64_t)psz) / 1048576ULL * 85ULL) / 100ULL : 12288ULL;
-		if (highMB < 3072ULL) highMB = 3072ULL;
-		props.push_back("MemoryHigh=" + std::to_string(highMB) + "M");
+		uint64_t maxSysMB = (pages > 0 && psz > 0) ? (((uint64_t)pages * (uint64_t)psz) / 1048576ULL * 45ULL) / 100ULL : 12288ULL;
+		if (capMB < 3072ULL) capMB = 3072ULL;
+		if (capMB > maxSysMB) capMB = maxSysMB;
+		setenv("ENCODETRON_MEM_CAP_MB", std::to_string(capMB).c_str(), 1);
+		props.push_back("MemoryHigh=" + std::to_string(capMB * 9ULL / 10ULL) + "M");
+		props.push_back("MemoryMax=" + std::to_string(capMB) + "M");
+		props.push_back("MemorySwapMax=32G");
 	}
 	if (props.empty()) return;
 	setenv("ENCODETRON_SCOPE_WRAPPED", "1", 1);
