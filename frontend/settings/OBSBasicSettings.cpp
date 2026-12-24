@@ -2091,6 +2091,13 @@ void OBSBasicSettings::LoadGeneralSettings()
 	loading = false;
 }
 
+#if defined(_WIN32)
+#define DL_VULKAN "libobs-vulkan.dll"
+#elif defined(__APPLE__)
+#define DL_VULKAN "libobs-vulkan.dylib"
+#else
+#define DL_VULKAN "libobs-vulkan.so.30"
+#endif
 void OBSBasicSettings::LoadRendererList()
 {
 	if (!ui->renderer) return;
