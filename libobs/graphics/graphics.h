@@ -502,6 +502,7 @@ struct gs_init_data {
 #define GS_DEVICE_DIRECT3D_11 2
 #define GS_DEVICE_METAL 3
 #define GS_DEVICE_VULKAN 4
+#define GS_DEVICE_DIRECT3D_12 5
 
 EXPORT const char *gs_get_device_name(void);
 EXPORT const char *gs_get_driver_version(void);

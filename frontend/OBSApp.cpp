@@ -1214,6 +1214,16 @@ void OBSApp::checkForUncleanShutdown()
 const char *OBSApp::GetRenderModule() const
 {
 	const char *renderer = config_get_string(appConfig, "Video", "Renderer");
+	if (renderer && astrcmpi(renderer, "Direct3D 12") == 0) {
+#ifdef _WIN32
+		const char *d12_mod = "libobs-d3d12.dll";
+#elif defined(__APPLE__)
+		const char *d12_mod = "libobs-d3d12.dylib";
+#else
+		const char *d12_mod = "libobs-d3d12.so.30";
+#endif
+		if (void *m = os_dlopen(d12_mod)) { os_dlclose(m); return d12_mod; }
+	}
 	if (renderer && astrcmpi(renderer, "Vulkan") == 0) {
 		if (void *m = os_dlopen(DL_VULKAN)) { os_dlclose(m); return DL_VULKAN; }
 	}

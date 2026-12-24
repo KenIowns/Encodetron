@@ -2098,13 +2098,16 @@ void OBSBasicSettings::LoadRendererList()
 #ifdef _WIN32
 	if (void *m = os_dlopen(DL_D3D11)) { os_dlclose(m); ui->renderer->addItem(QString("Direct3D 11"), QString("Direct3D 11")); }
 	ui->renderer->addItem(QString("OpenGL"), QString("OpenGL"));
+	ui->renderer->addItem(QString("Direct3D 12 (Experimental)"), QString("Direct3D 12"));
 	ui->renderer->addItem(QString("Vulkan (Experimental)"), QString("Vulkan"));
 #elif defined(__APPLE__)
 	ui->renderer->addItem(QString("OpenGL"), QString("OpenGL"));
+	ui->renderer->addItem(QString("Direct3D 12 (Experimental)"), QString("Direct3D 12"));
 	ui->renderer->addItem(QString("Vulkan (Experimental)"), QString("Vulkan"));
 	if (void *m = os_dlopen(DL_METAL)) { os_dlclose(m); ui->renderer->addItem(QTStr("Basic.Settings.Video.Renderer.Experimental").arg("Metal"), QString("Metal")); }
 #else
 	ui->renderer->addItem(QString("OpenGL"), QString("OpenGL"));
+	ui->renderer->addItem(QString("Direct3D 12 (Experimental)"), QString("Direct3D 12"));
 	ui->renderer->addItem(QString("Vulkan (Experimental)"), QString("Vulkan"));
 #endif
 	int index = ui->renderer->findData(QString::fromUtf8(renderer ? renderer : "OpenGL"));
