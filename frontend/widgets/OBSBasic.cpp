@@ -1,3 +1,8 @@
+#if defined(__FreeBSD__) || defined(__OpenBSD__) || defined(__NetBSD__) || defined(__DragonFly__)
+#include <sys/types.h>
+#include <sys/sysctl.h>
+#include <unistd.h>
+#endif
 #ifdef __APPLE__
 #include <mach/mach.h>
 #endif
@@ -1674,6 +1679,16 @@ void OBSBasic::InitRamOnlyGuard()
 		if (GlobalMemoryStatusEx(&ms) && ms.ullAvailPhys > 0 && ms.ullAvailPhys < 512ULL * 1048576ULL) {
 			if (outputHandler->RecordingActive()) StopRecording();
 			if (outputHandler->StreamingActive()) StopStreaming();
+		}
+#elif defined(__FreeBSD__) || defined(__OpenBSD__) || defined(__NetBSD__) || defined(__DragonFly__)
+		uint64_t freePages = 0; size_t sz = sizeof(freePages);
+		long psz = sysconf(_SC_PAGESIZE);
+		if (sysctlbyname("vm.stats.vm.v_free_count", &freePages, &sz, NULL, 0) == 0 && psz > 0) {
+			uint64_t availBytes = freePages * (uint64_t)psz;
+			if (availBytes > 0 && availBytes < 512ULL * 1048576ULL) {
+				if (outputHandler->RecordingActive()) StopRecording();
+				if (outputHandler->StreamingActive()) StopStreaming();
+			}
 		}
 #elif defined(__APPLE__)
 		mach_port_t host = mach_host_self();

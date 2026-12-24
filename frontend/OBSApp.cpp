@@ -344,7 +344,7 @@ bool OBSApp::InitGlobalConfigDefaults()
 	config_set_default_bool(appConfig, "Audio", "DisableAudioDucking", true);
 #endif
 
-#if defined(_WIN32) || defined(__APPLE__) || defined(__linux__)
+#if defined(_WIN32) || defined(__APPLE__) || defined(__linux__) || defined(__FreeBSD__) || defined(__OpenBSD__) || defined(__NetBSD__) || defined(__DragonFly__)
 	config_set_default_bool(appConfig, "General", "BrowserHWAccel", true);
 #endif
 
@@ -1205,15 +1205,19 @@ void OBSApp::checkForUncleanShutdown()
 
 const char *OBSApp::GetRenderModule() const
 {
+	const char *renderer = config_get_string(appConfig, "Video", "Renderer");
 #if defined(_WIN32)
-	const char *renderer = config_get_string(appConfig, "Video", "Renderer");
-
-	return (astrcmpi(renderer, "Direct3D 11") == 0) ? DL_D3D11 : DL_OPENGL;
-#elif defined(__APPLE__) && defined(__aarch64__)
-	const char *renderer = config_get_string(appConfig, "Video", "Renderer");
-
-	return (astrcmpi(renderer, "Metal") == 0) ? DL_METAL : DL_OPENGL;
+	if (!renderer || !*renderer || astrcmpi(renderer, "Direct3D 11") == 0) {
+		if (void *m = os_dlopen(DL_D3D11)) { os_dlclose(m); return DL_D3D11; }
+	}
+	return DL_OPENGL;
+#elif defined(__APPLE__)
+	if (renderer && astrcmpi(renderer, "Metal") == 0) {
+		if (void *m = os_dlopen(DL_METAL)) { os_dlclose(m); return DL_METAL; }
+	}
+	return DL_OPENGL;
 #else
+	UNUSED_PARAMETER(renderer);
 	return DL_OPENGL;
 #endif
 }
@@ -1317,7 +1321,7 @@ bool OBSApp::OBSInit()
 
 	obs_set_ui_task_handler(ui_task_handler);
 
-#if defined(_WIN32) || defined(__APPLE__) || defined(__linux__)
+#if defined(_WIN32) || defined(__APPLE__) || defined(__linux__) || defined(__FreeBSD__) || defined(__OpenBSD__) || defined(__NetBSD__) || defined(__DragonFly__)
 	bool browserHWAccel = config_get_bool(appConfig, "General", "BrowserHWAccel");
 
 	OBSDataAutoRelease settings = obs_data_create();
