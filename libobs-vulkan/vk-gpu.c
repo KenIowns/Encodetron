@@ -141,6 +141,7 @@ void vk_gpu_blit_convert(uint8_t *dst, uint32_t dw, uint32_t dh, uint32_t dls, e
 }
 void vk_present_to_window(void *disp_in, uint32_t win_id, uint8_t *buf, uint32_t w, uint32_t h)
 {
+        if (vk_present_wayland(disp_in, buf, w, h)) return;
 #if defined(__linux__) || defined(__FreeBSD__) || defined(__OpenBSD__) || defined(__NetBSD__) || defined(__DragonFly__)
         static void *xlib = NULL;
         static void *(*pXOpenDisplay)(const char *) = NULL;
