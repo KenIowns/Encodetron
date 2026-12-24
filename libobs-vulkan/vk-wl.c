@@ -8,10 +8,18 @@
 #include <obs-nix-platform.h>
 
 static struct wl_shm *g_shm = NULL;
+static struct wl_compositor *g_comp = NULL;
+static struct wl_subcompositor *g_subcomp = NULL;
+static struct wl_surface *g_parent = NULL;
+static struct wl_surface *g_child = NULL;
+static struct wl_subsurface *g_sub = NULL;
+
 static void reg_global(void *data, struct wl_registry *reg, uint32_t id, const char *iface, uint32_t ver)
 {
         UNUSED_PARAMETER(data); UNUSED_PARAMETER(ver);
         if (strcmp(iface, "wl_shm") == 0) g_shm = wl_registry_bind(reg, id, &wl_shm_interface, 1);
+        else if (strcmp(iface, "wl_compositor") == 0) g_comp = wl_registry_bind(reg, id, &wl_compositor_interface, 4);
+        else if (strcmp(iface, "wl_subcompositor") == 0) g_subcomp = wl_registry_bind(reg, id, &wl_subcompositor_interface, 1);
 }
 static void reg_remove(void *data, struct wl_registry *reg, uint32_t id) { UNUSED_PARAMETER(data); UNUSED_PARAMETER(reg); UNUSED_PARAMETER(id); }
 static const struct wl_registry_listener reg_listener = {reg_global, reg_remove};
@@ -22,15 +30,24 @@ bool vk_present_wayland(void *surf_ptr, uint8_t *buf, uint32_t w, uint32_t h)
 {
         if (obs_get_nix_platform() != OBS_NIX_PLATFORM_WAYLAND || !surf_ptr || !buf || w == 0 || h == 0) return false;
         struct wl_display *dpy = (struct wl_display *)obs_get_nix_platform_display();
-        struct wl_surface *surf = (struct wl_surface *)surf_ptr;
-        if (!dpy || !surf) return false;
-        if (!g_shm) {
+        struct wl_surface *parent = (struct wl_surface *)surf_ptr;
+        if (!dpy || !parent) return false;
+        if (!g_shm || !g_comp || !g_subcomp) {
                 struct wl_registry *reg = wl_display_get_registry(dpy);
                 wl_registry_add_listener(reg, &reg_listener, NULL);
                 wl_display_roundtrip(dpy);
                 wl_registry_destroy(reg);
         }
-        if (!g_shm) return false;
+        if (!g_shm || !g_comp || !g_subcomp) return false;
+        if (g_parent != parent || !g_child) {
+                if (g_sub) { wl_subsurface_destroy(g_sub); g_sub = NULL; }
+                if (g_child) { wl_surface_destroy(g_child); g_child = NULL; }
+                g_parent = parent;
+                g_child = wl_compositor_create_surface(g_comp);
+                g_sub = wl_subcompositor_get_subsurface(g_subcomp, g_child, parent);
+                wl_subsurface_set_desync(g_sub);
+                wl_subsurface_set_position(g_sub, 0, 0);
+        }
         size_t sz = (size_t)w * (size_t)h * 4;
         int fd = memfd_create("encodetron-vk-wl", MFD_CLOEXEC);
         if (fd < 0) return false;
@@ -44,16 +61,12 @@ bool vk_present_wayland(void *surf_ptr, uint8_t *buf, uint32_t w, uint32_t h)
         wl_shm_pool_destroy(pool);
         close(fd);
         wl_buffer_add_listener(wbuf, &buf_listener, NULL);
-        wl_surface_attach(surf, wbuf, 0, 0);
-        wl_surface_damage(surf, 0, 0, (int32_t)w, (int32_t)h);
-        wl_surface_commit(surf);
+        wl_surface_attach(g_child, wbuf, 0, 0);
+        wl_surface_damage(g_child, 0, 0, (int32_t)w, (int32_t)h);
+        wl_surface_commit(g_child);
         wl_display_flush(dpy);
         return true;
 }
 #else
-bool vk_present_wayland(void *surf_ptr, uint8_t *buf, uint32_t w, uint32_t h)
-{
-        UNUSED_PARAMETER(surf_ptr); UNUSED_PARAMETER(buf); UNUSED_PARAMETER(w); UNUSED_PARAMETER(h);
-        return false;
-}
+bool vk_present_wayland(void *surf_ptr, uint8_t *buf, uint32_t w, uint32_t h) { UNUSED_PARAMETER(surf_ptr); UNUSED_PARAMETER(buf); UNUSED_PARAMETER(w); UNUSED_PARAMETER(h); return false; }
 #endif
