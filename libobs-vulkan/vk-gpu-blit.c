@@ -23,7 +23,15 @@ void vk_gpu_blit_convert(uint8_t *dst, uint32_t dw, uint32_t dh, uint32_t dls, e
                          const uint8_t *src, uint32_t sw, uint32_t sh, uint32_t sls, enum gs_color_format sfmt)
 {
         if (!dst || !src || dw == 0 || dh == 0 || sw == 0 || sh == 0) return;
-        bool sbgr = (sfmt == GS_BGRA || sfmt == GS_BGRX), sf16 = (sfmt == GS_RGBA16F), has_a = (sfmt == GS_BGRA || sfmt == GS_RGBA || sfmt == GS_RGBA16F);
+        size_t total = (size_t)sls * (size_t)sh;
+        bool non_zero = false;
+        for (size_t i = 0; i < total; i += 4096) if (src[i]) { non_zero = true; break; }
+        if (!non_zero) return;
+        if (dw == sw && dh == sh && dfmt == sfmt) {
+                for (uint32_t y = 0; y < dh; y++) memcpy(dst + (size_t)y * dls, src + (size_t)y * sls, dls < sls ? dls : sls);
+                return;
+        }
+        bool sbgr = (sfmt == GS_BGRA || sfmt == GS_BGRX), sf16 = (sfmt == GS_RGBA16F);
         for (uint32_t y = 0; y < dh; y++) {
                 uint32_t sy = (uint32_t)(((uint64_t)y * sh) / dh);
                 const uint8_t *srow = src + (size_t)sy * sls; uint8_t *drow = dst + (size_t)y * dls;
@@ -31,16 +39,7 @@ void vk_gpu_blit_convert(uint8_t *dst, uint32_t dw, uint32_t dh, uint32_t dls, e
                         uint32_t sx = (uint32_t)(((uint64_t)x * sw) / dw);
                         uint8_t r, g, b, a;
                         if (sf16) { const uint16_t *p = (const uint16_t *)(srow + (size_t)sx * 8); r = f16_to_u8(p[0]); g = f16_to_u8(p[1]); b = f16_to_u8(p[2]); a = f16_to_u8(p[3]); }
-                        else { const uint8_t *p = srow + (size_t)sx * 4; r = sbgr ? p[2] : p[0]; g = p[1]; b = sbgr ? p[0] : p[2]; a = (sfmt == GS_BGRX) ? 255 : p[3]; }
-                        if (has_a && a == 0 && (dfmt == GS_RGBA16F || dfmt == GS_RGBA || dfmt == GS_BGRA)) continue;
-                        if (has_a && a < 255 && dfmt == GS_RGBA16F) {
-                                uint16_t *dp = (uint16_t *)(drow + (size_t)x * 8);
-                                uint32_t ia = 255u - a;
-                                r = (uint8_t)((r * a + f16_to_u8(dp[0]) * ia) / 255u);
-                                g = (uint8_t)((g * a + f16_to_u8(dp[1]) * ia) / 255u);
-                                b = (uint8_t)((b * a + f16_to_u8(dp[2]) * ia) / 255u);
-                                a = (uint8_t)(a + (f16_to_u8(dp[3]) * ia) / 255u);
-                        }
+                        else { const uint8_t *p = srow + (size_t)sx * 4; r = sbgr ? p[2] : p[0]; g = p[1]; b = sbgr ? p[0] : p[2]; a = p[3]; }
                         if (dfmt == GS_RGBA16F) { uint16_t *p = (uint16_t *)(drow + (size_t)x * 8); p[0] = u8_to_f16(r); p[1] = u8_to_f16(g); p[2] = u8_to_f16(b); p[3] = u8_to_f16(a); }
                         else if (dfmt == GS_R8) drow[x] = (uint8_t)((77 * r + 150 * g + 29 * b) >> 8);
                         else if (dfmt == GS_R8G8) { drow[x * 2] = (uint8_t)(((-43 * r - 85 * g + 128 * b) >> 8) + 128); drow[x * 2 + 1] = (uint8_t)(((128 * r - 107 * g - 21 * b) >> 8) + 128); }
