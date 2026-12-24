@@ -1,4 +1,7 @@
 #ifndef _WIN32
+#include <malloc.h>
+#endif
+#ifndef _WIN32
 #include <sys/mman.h>
 #endif
 /******************************************************************************
@@ -1648,8 +1651,14 @@ static void receive_video(void *param, struct video_data *frame)
 		encoder->cur_pts += step;
 #ifndef _WIN32
 		const char *vc2 = getenv("ENCODETRON_VRAM_COMPRESS");
-		if (vc2 && vc2[0] == '1' && frame->data[0] && frame->linesize[0] >= 3840)
-			madvise((void *)((uintptr_t)frame->data[0] & ~(uintptr_t)4095), (size_t)frame->linesize[0] * 1080, MADV_DONTNEED);
+		if (vc2 && vc2[0] == '1') {
+			for (int pl = 0; pl < 3; pl++) {
+				if (frame->data[pl] && frame->linesize[pl] >= 1920)
+					madvise((void *)((uintptr_t)frame->data[pl] & ~(uintptr_t)4095), (size_t)frame->linesize[pl] * 1080, MADV_DONTNEED);
+			}
+			static uint32_t trim_cnt = 0;
+			if ((++trim_cnt % 60) == 0) malloc_trim(0);
+		}
 #endif
 	}
 
