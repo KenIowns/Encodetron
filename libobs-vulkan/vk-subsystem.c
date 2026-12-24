@@ -94,7 +94,7 @@ struct gs_stage_surface { gs_device_t *device; enum gs_color_format format; uint
 struct gs_zstencil_buffer { gs_device_t *device; enum gs_zstencil_format format; uint32_t width, height; };
 struct gs_sampler_state { gs_device_t *device; struct gs_sampler_info info; };
 struct gs_shader_param { gs_device_t *device; char *name; enum gs_shader_param_type type; int texture_id; void *cur_val; size_t cur_size; void *def_val; size_t def_size; };
-struct gs_shader { gs_device_t *device; enum gs_shader_type type; DARRAY(struct gs_shader_param) params; gs_sparam_t *viewproj, *world; };
+struct gs_shader { gs_device_t *device; enum gs_shader_type type; DARRAY(struct gs_shader_param) params; gs_sparam_t *viewproj, *world; int next_tex; };
 struct gs_vertex_buffer { gs_device_t *device; struct gs_vb_data *data; uint32_t flags; };
 struct gs_index_buffer { gs_device_t *device; enum gs_index_type type; void *data; size_t num; uint32_t flags; };
 struct gs_timer { uint64_t start_ns, end_ns; };
@@ -265,10 +265,9 @@ static gs_shader_t *vk_create_shader_common(gs_device_t *device, enum gs_shader_
         struct shader_parser parser; shader_parser_init(&parser);
         if (!shader_parse(&parser, shader, file)) { if (error_string) *error_string = bstrdup("Vulkan shader parse error"); shader_parser_free(&parser); return NULL; }
         struct gs_shader *sh = bzalloc(sizeof(struct gs_shader)); sh->device = device; sh->type = type; da_init(sh->params);
-        int tex_idx = 0;
         for (size_t i = 0; i < parser.params.num; i++) {
                 struct shader_var *v = parser.params.array + i; struct gs_shader_param p = {0};
-                p.device = device; p.name = bstrdup(v->name); p.type = get_shader_param_type(v->type); if (p.type == GS_SHADER_PARAM_TEXTURE) p.texture_id = tex_idx++;
+                p.device = device; p.name = bstrdup(v->name); p.type = get_shader_param_type(v->type); if (p.type == GS_SHADER_PARAM_TEXTURE) p.texture_id = sh->next_tex++;
                 if (v->default_val.num) { p.def_size = v->default_val.num; p.def_val = bmemdup(v->default_val.array, p.def_size); p.cur_size = p.def_size; p.cur_val = bmemdup(p.def_val, p.cur_size); }
                 da_push_back(sh->params, &p);
         }
@@ -283,7 +282,19 @@ EXPORT gs_shader_t *device_pixelshader_create(gs_device_t *d, const char *s, con
 EXPORT void gs_shader_destroy(gs_shader_t *sh) { if (!sh) return; for (size_t i = 0; i < sh->params.num; i++) { bfree((sh->params.array + i)->name); bfree((sh->params.array + i)->cur_val); bfree((sh->params.array + i)->def_val); } da_free(sh->params); bfree(sh); }
 EXPORT int gs_shader_get_num_params(const gs_shader_t *sh) { return sh ? (int)sh->params.num : 0; }
 EXPORT gs_sparam_t *gs_shader_get_param_by_idx(gs_shader_t *sh, uint32_t p) { return (sh && p < sh->params.num) ? (sh->params.array + p) : NULL; }
-EXPORT gs_sparam_t *gs_shader_get_param_by_name(gs_shader_t *sh, const char *n) { if (!sh || !n) return NULL; for (size_t i = 0; i < sh->params.num; i++) if (strcmp((sh->params.array + i)->name, n) == 0) return sh->params.array + i; return NULL; }
+EXPORT gs_sparam_t *gs_shader_get_param_by_name(gs_shader_t *sh, const char *n)
+{
+        if (!sh || !n) return NULL;
+        for (size_t i = 0; i < sh->params.num; i++)
+                if (strcmp((sh->params.array + i)->name, n) == 0) return sh->params.array + i;
+        struct gs_shader_param p = {0};
+        p.device = sh->device;
+        p.name = bstrdup(n);
+        p.type = GS_SHADER_PARAM_TEXTURE;
+        p.texture_id = sh->next_tex++;
+        da_push_back(sh->params, &p);
+        return sh->params.array + (sh->params.num - 1);
+}
 EXPORT gs_sparam_t *gs_shader_get_viewproj_matrix(const gs_shader_t *sh) { return sh ? sh->viewproj : NULL; }
 EXPORT gs_sparam_t *gs_shader_get_world_matrix(const gs_shader_t *sh) { return sh ? sh->world : NULL; }
 EXPORT void gs_shader_get_param_info(const gs_sparam_t *p, struct gs_shader_param_info *info) { if (p && info) { info->name = p->name; info->type = p->type; } }
@@ -353,7 +364,7 @@ EXPORT void device_copy_texture(gs_device_t *d, gs_texture_t *dst, gs_texture_t 
 EXPORT void device_stage_texture(gs_device_t *d, gs_stagesurf_t *dst, gs_texture_t *src) { UNUSED_PARAMETER(d); if (!dst || !src || !dst->host_buf || !src->host_buf) return; memcpy(dst->host_buf, src->host_buf, dst->size < src->size ? dst->size : src->size); }
 EXPORT void device_begin_frame(gs_device_t *d) { UNUSED_PARAMETER(d); }
 EXPORT void device_begin_scene(gs_device_t *d) { UNUSED_PARAMETER(d); }
-EXPORT void device_draw(gs_device_t *d, enum gs_draw_mode m, uint32_t sv, uint32_t nv) { UNUSED_PARAMETER(m); UNUSED_PARAMETER(sv); UNUSED_PARAMETER(nv); if (d && *d->cur_textures && (*d->cur_textures)->host_buf) { if (d->cur_rt && d->cur_rt->host_buf) vk_gpu_blit_convert(d->cur_rt->host_buf, d->cur_rt->width, d->cur_rt->height, d->cur_rt->linesize, d->cur_rt->format, (*d->cur_textures)->host_buf, (*d->cur_textures)->width, (*d->cur_textures)->height, (*d->cur_textures)->linesize, (*d->cur_textures)->format); else if (d->cur_swap && d->cur_swap->fb_buf && (*d->cur_textures)->width >= 32 && (*d->cur_textures)->height >= 32) vk_gpu_blit_convert(d->cur_swap->fb_buf, d->cur_swap->info.cx, d->cur_swap->info.cy, d->cur_swap->info.cx * 4, GS_BGRA, (*d->cur_textures)->host_buf, (*d->cur_textures)->width, (*d->cur_textures)->height, (*d->cur_textures)->linesize, (*d->cur_textures)->format); } }
+EXPORT void device_draw(gs_device_t *d, enum gs_draw_mode m, uint32_t sv, uint32_t nv) { static int lg=0; if (lg++ < 8) blog(LOG_INFO, "[Vulkan-DBG] draw rt=%p swap=%p tex0=%p w=%u h=%u", (void*)d->cur_rt, (void*)d->cur_swap, (void*)*d->cur_textures, *d->cur_textures ? (*d->cur_textures)->width : 0, *d->cur_textures ? (*d->cur_textures)->height : 0); UNUSED_PARAMETER(m); UNUSED_PARAMETER(sv); UNUSED_PARAMETER(nv); if (d && *d->cur_textures && (*d->cur_textures)->host_buf) { if (d->cur_rt && d->cur_rt->host_buf) vk_gpu_blit_convert(d->cur_rt->host_buf, d->cur_rt->width, d->cur_rt->height, d->cur_rt->linesize, d->cur_rt->format, (*d->cur_textures)->host_buf, (*d->cur_textures)->width, (*d->cur_textures)->height, (*d->cur_textures)->linesize, (*d->cur_textures)->format); else if (d->cur_swap && d->cur_swap->fb_buf && (*d->cur_textures)->width >= 32 && (*d->cur_textures)->height >= 32) vk_gpu_blit_convert(d->cur_swap->fb_buf, d->cur_swap->info.cx, d->cur_swap->info.cy, d->cur_swap->info.cx * 4, GS_BGRA, (*d->cur_textures)->host_buf, (*d->cur_textures)->width, (*d->cur_textures)->height, (*d->cur_textures)->linesize, (*d->cur_textures)->format); } }
 EXPORT void device_end_scene(gs_device_t *d) { UNUSED_PARAMETER(d); }
 EXPORT void device_load_swapchain(gs_device_t *d, gs_swapchain_t *sc) { if (d) d->cur_swap = sc; }
 EXPORT void device_clear(gs_device_t *d, uint32_t cf, const struct vec4 *c, float dp, uint8_t st) { UNUSED_PARAMETER(cf); UNUSED_PARAMETER(c); UNUSED_PARAMETER(dp); UNUSED_PARAMETER(st); if (d && d->cur_rt && d->cur_rt->host_buf) memset(d->cur_rt->host_buf, 0, d->cur_rt->size); }
