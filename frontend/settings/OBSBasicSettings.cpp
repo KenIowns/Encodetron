@@ -1064,13 +1064,9 @@ ui->cpuThreadMode->addItem(QStringLiteral("All Threads (Default)"), 0);
 	ui->adapterLabel = nullptr;
 	ui->adapter = nullptr;
 #else
-	delete ui->rendererLabel;
-	delete ui->renderer;
 	delete ui->adapterLabel;
 	delete ui->adapter;
 
-	ui->rendererLabel = nullptr;
-	ui->renderer = nullptr;
 	ui->adapterLabel = nullptr;
 	ui->adapter = nullptr;
 #endif
@@ -2097,34 +2093,28 @@ void OBSBasicSettings::LoadGeneralSettings()
 
 void OBSBasicSettings::LoadRendererList()
 {
-#if defined(_WIN32) || (defined(__APPLE__) && defined(__aarch64__))
+	if (!ui->renderer) return;
 	const char *renderer = config_get_string(App()->GetAppConfig(), "Video", "Renderer");
 #ifdef _WIN32
-	ui->renderer->addItem(QString("Direct3D 11"), QString("Direct3D 11"));
-	if (opt_allow_opengl || strcmp(renderer, "OpenGL") == 0) {
-		ui->renderer->addItem(QString("OpenGL"), QString("OpenGL"));
+	if (void *m = os_dlopen(DL_D3D11)) { os_dlclose(m); ui->renderer->addItem(QString("Direct3D 11"), QString("Direct3D 11")); }
+	ui->renderer->addItem(QString("OpenGL"), QString("OpenGL"));
 	ui->renderer->addItem(QString("Vulkan (Experimental)"), QString("Vulkan"));
-	}
+#elif defined(__APPLE__)
+	ui->renderer->addItem(QString("OpenGL"), QString("OpenGL"));
+	ui->renderer->addItem(QString("Vulkan (Experimental)"), QString("Vulkan"));
+	if (void *m = os_dlopen(DL_METAL)) { os_dlclose(m); ui->renderer->addItem(QTStr("Basic.Settings.Video.Renderer.Experimental").arg("Metal"), QString("Metal")); }
 #else
 	ui->renderer->addItem(QString("OpenGL"), QString("OpenGL"));
 	ui->renderer->addItem(QString("Vulkan (Experimental)"), QString("Vulkan"));
-	ui->renderer->addItem(QTStr("Basic.Settings.Video.Renderer.Experimental").arg("Metal"), QString("Metal"));
 #endif
-	int index = ui->renderer->findData(QString(renderer));
-	if (index == -1) {
-		index = 0;
-	}
-
-	// the video adapter selection is not currently implemented, hide for now
-	// to avoid user confusion. was previously protected by
-	// if (strcmp(renderer, "OpenGL") == 0)
+	int index = ui->renderer->findData(QString::fromUtf8(renderer ? renderer : "OpenGL"));
+	if (index == -1) index = ui->renderer->findData(QString("OpenGL"));
+	if (index == -1) index = 0;
 	delete ui->adapter;
 	delete ui->adapterLabel;
 	ui->adapter = nullptr;
 	ui->adapterLabel = nullptr;
-
 	ui->renderer->setCurrentIndex(index);
-#endif
 }
 
 static string ResString(uint32_t cx, uint32_t cy)
@@ -4021,12 +4011,10 @@ void OBSBasicSettings::SaveAdvancedSettings()
 {
 	QString lastMonitoringDevice = config_get_string(main->Config(), "Audio", "MonitoringDeviceId");
 
-#if defined(_WIN32) || (defined(__APPLE__) && defined(__aarch64__))
-	if (WidgetChanged(ui->renderer)) {
+	if (ui->renderer && WidgetChanged(ui->renderer)) {
 		config_set_string(App()->GetAppConfig(), "Video", "Renderer",
 				  QT_TO_UTF8(ui->renderer->currentData().toString()));
 	}
-#endif
 
 #ifdef _WIN32
 	std::string priority = ui->processPriority->currentData().toString().toStdString();
