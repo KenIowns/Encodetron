@@ -45,7 +45,7 @@ bool vk_present_wayland(void *surf_ptr, uint8_t *buf, uint32_t w, uint32_t h)
         wl_surface_attach(surf, wbuf, 0, 0);
         wl_surface_damage(surf, 0, 0, (int32_t)w, (int32_t)h);
         wl_surface_commit(surf);
-        wl_display_flush(dpy);
+        wl_display_roundtrip(dpy);
         wl_buffer_destroy(wbuf);
         return true;
 }
