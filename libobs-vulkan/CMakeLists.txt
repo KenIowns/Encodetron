@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.28...3.30)
 add_library(libobs-vulkan SHARED)
 add_library(OBS::libobs-vulkan ALIAS libobs-vulkan)
-target_sources(libobs-vulkan PRIVATE vk-subsystem.c vk-shader.c vk-gpu.c vk-wl.c)
+target_sources(libobs-vulkan PRIVATE vk-subsystem.c vk-shader.c vk-gpu.c vk-gpu-blit.c vk-wl.c)
 if(ENABLE_WAYLAND)
   find_package(Wayland REQUIRED Client)
 endif()

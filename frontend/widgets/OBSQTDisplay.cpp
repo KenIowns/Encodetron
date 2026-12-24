@@ -49,8 +49,7 @@ static bool QTToGSWindow(QWindow *window, gs_window &gswindow)
 		break;
 #ifdef ENABLE_WAYLAND
 	case OBS_NIX_PLATFORM_WAYLAND: {
-		void *wls = QGuiApplication::platformNativeInterface() ? QGuiApplication::platformNativeInterface()->nativeResourceForWindow("surface", window) : nullptr;
-		gswindow.display = wls ? wls : (void *)window->winId();
+		gswindow.display = (void *)window->winId();
 		success = gswindow.display != nullptr;
 		break;
 	}
