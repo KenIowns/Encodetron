@@ -1,0 +1,119 @@
+#include "vk-internal.h"
+
+typedef struct { int sType; const void *pNext; VkFlags flags; uint32_t queueFamilyIndex; } VkCommandPoolCreateInfo;
+typedef struct { int sType; const void *pNext; VkCommandPool commandPool; int level; uint32_t commandBufferCount; } VkCommandBufferAllocateInfo;
+typedef struct { int sType; const void *pNext; VkFlags flags; const void *pInheritanceInfo; } VkCommandBufferBeginInfo;
+typedef struct { int sType; const void *pNext; uint32_t waitSemaphoreCount; const VkSemaphore *pWaitSemaphores; const VkFlags *pWaitDstStageMask; uint32_t commandBufferCount; const VkCommandBuffer *pCommandBuffers; uint32_t signalSemaphoreCount; const VkSemaphore *pSignalSemaphores; } VkSubmitInfo;
+typedef struct { int sType; const void *pNext; VkFlags flags; } VkFenceCreateInfo;
+typedef struct { int sType; const void *pNext; VkFlags flags; int imageType; int format; struct { uint32_t width, height, depth; } extent; uint32_t mipLevels; uint32_t arrayLayers; int samples; int tiling; VkFlags usage; int sharingMode; uint32_t queueFamilyIndexCount; const uint32_t *pQueueFamilyIndices; int initialLayout; } VkImageCreateInfo;
+typedef struct { int sType; const void *pNext; VkFlags flags; int magFilter; int minFilter; int mipmapMode; int addressModeU; int addressModeV; int addressModeW; float mipLodBias; VkBool32 anisotropyEnable; float maxAnisotropy; VkBool32 compareEnable; int compareOp; float minLod; float maxLod; int borderColor; VkBool32 unnormalizedCoordinates; } VkSamplerCreateInfo;
+
+typedef int (VK_CALL *PFN_vkCreateCommandPool)(VkDevice, const VkCommandPoolCreateInfo *, const void *, VkCommandPool *);
+typedef void (VK_CALL *PFN_vkDestroyCommandPool)(VkDevice, VkCommandPool, const void *);
+typedef int (VK_CALL *PFN_vkAllocateCommandBuffers)(VkDevice, const VkCommandBufferAllocateInfo *, VkCommandBuffer *);
+typedef int (VK_CALL *PFN_vkBeginCommandBuffer)(VkCommandBuffer, const VkCommandBufferBeginInfo *);
+typedef int (VK_CALL *PFN_vkEndCommandBuffer)(VkCommandBuffer);
+typedef int (VK_CALL *PFN_vkResetCommandBuffer)(VkCommandBuffer, VkFlags);
+typedef int (VK_CALL *PFN_vkQueueSubmit)(VkQueue, uint32_t, const VkSubmitInfo *, VkFence);
+typedef int (VK_CALL *PFN_vkCreateFence)(VkDevice, const VkFenceCreateInfo *, const void *, VkFence *);
+typedef void (VK_CALL *PFN_vkDestroyFence)(VkDevice, VkFence, const void *);
+typedef int (VK_CALL *PFN_vkWaitForFences)(VkDevice, uint32_t, const VkFence *, VkBool32, uint64_t);
+typedef int (VK_CALL *PFN_vkResetFences)(VkDevice, uint32_t, const VkFence *);
+typedef int (VK_CALL *PFN_vkCreateImage)(VkDevice, const VkImageCreateInfo *, const void *, VkImage *);
+typedef void (VK_CALL *PFN_vkDestroyImage)(VkDevice, VkImage, const void *);
+typedef int (VK_CALL *PFN_vkCreateSampler)(VkDevice, const VkSamplerCreateInfo *, const void *, VkSampler *);
+typedef void (VK_CALL *PFN_vkDestroySampler)(VkDevice, VkSampler, const void *);
+typedef PFN_vkVoidFunction (VK_CALL *PFN_vkGetInstanceProcAddr)(VkInstance, const char *);
+static PFN_vkCreateCommandPool p_vkCreateCommandPool = NULL;
+static PFN_vkDestroyCommandPool p_vkDestroyCommandPool = NULL;
+static PFN_vkAllocateCommandBuffers p_vkAllocateCommandBuffers = NULL;
+static PFN_vkBeginCommandBuffer p_vkBeginCommandBuffer = NULL;
+static PFN_vkEndCommandBuffer p_vkEndCommandBuffer = NULL;
+static PFN_vkResetCommandBuffer p_vkResetCommandBuffer = NULL;
+static PFN_vkQueueSubmit p_vkQueueSubmit = NULL;
+static PFN_vkCreateFence p_vkCreateFence = NULL;
+static PFN_vkDestroyFence p_vkDestroyFence = NULL;
+static PFN_vkWaitForFences p_vkWaitForFences = NULL;
+static PFN_vkResetFences p_vkResetFences = NULL;
+static PFN_vkCreateImage p_vkCreateImage = NULL;
+static PFN_vkDestroyImage p_vkDestroyImage = NULL;
+static PFN_vkCreateSampler p_vkCreateSampler = NULL;
+static PFN_vkDestroySampler p_vkDestroySampler = NULL;
+
+static VkCommandPool g_cmd_pool = NULL;
+static VkCommandBuffer g_cmd_buf = NULL;
+static VkFence g_fence = 0;
+
+bool vk_gpu_init_pipeline(PFN_vkGetInstanceProcAddr gipa, VkInstance inst, VkDevice dev)
+{
+        if (!gipa || !inst || !dev) return false;
+        p_vkCreateCommandPool = (PFN_vkCreateCommandPool)gipa(inst, "vkCreateCommandPool");
+        p_vkDestroyCommandPool = (PFN_vkDestroyCommandPool)gipa(inst, "vkDestroyCommandPool");
+        p_vkAllocateCommandBuffers = (PFN_vkAllocateCommandBuffers)gipa(inst, "vkAllocateCommandBuffers");
+        p_vkBeginCommandBuffer = (PFN_vkBeginCommandBuffer)gipa(inst, "vkBeginCommandBuffer");
+        p_vkEndCommandBuffer = (PFN_vkEndCommandBuffer)gipa(inst, "vkEndCommandBuffer");
+        p_vkResetCommandBuffer = (PFN_vkResetCommandBuffer)gipa(inst, "vkResetCommandBuffer");
+        p_vkQueueSubmit = (PFN_vkQueueSubmit)gipa(inst, "vkQueueSubmit");
+        p_vkCreateFence = (PFN_vkCreateFence)gipa(inst, "vkCreateFence");
+        p_vkDestroyFence = (PFN_vkDestroyFence)gipa(inst, "vkDestroyFence");
+        p_vkWaitForFences = (PFN_vkWaitForFences)gipa(inst, "vkWaitForFences");
+        p_vkResetFences = (PFN_vkResetFences)gipa(inst, "vkResetFences");
+        p_vkCreateImage = (PFN_vkCreateImage)gipa(inst, "vkCreateImage");
+        p_vkDestroyImage = (PFN_vkDestroyImage)gipa(inst, "vkDestroyImage");
+        p_vkCreateSampler = (PFN_vkCreateSampler)gipa(inst, "vkCreateSampler");
+        p_vkDestroySampler = (PFN_vkDestroySampler)gipa(inst, "vkDestroySampler");
+        if (!p_vkCreateCommandPool || !p_vkAllocateCommandBuffers || !p_vkCreateFence) return false;
+        VkCommandPoolCreateInfo cpci = {39, NULL, 0x2, 0};
+        if (p_vkCreateCommandPool(dev, &cpci, NULL, &g_cmd_pool) != 0) return false;
+        VkCommandBufferAllocateInfo cbai = {40, NULL, g_cmd_pool, 0, 1};
+        if (p_vkAllocateCommandBuffers(dev, &cbai, &g_cmd_buf) != 0) return false;
+        VkFenceCreateInfo fci = {8, NULL, 0x1};
+        return p_vkCreateFence(dev, &fci, NULL, &g_fence) == 0;
+}
+VkImage vk_gpu_create_image(VkDevice dev, uint32_t w, uint32_t h, int vk_fmt)
+{
+        if (!dev || !p_vkCreateImage || w == 0 || h == 0) return 0;
+        VkImageCreateInfo ici = {14, NULL, 0, 1, vk_fmt, {w, h, 1}, 1, 1, 1, 0, 0x17, 0, 0, NULL, 0};
+        VkImage img = 0;
+        return (p_vkCreateImage(dev, &ici, NULL, &img) == 0) ? img : 0;
+}
+
+void vk_gpu_destroy_image(VkDevice dev, VkImage img)
+{
+        if (dev && img && p_vkDestroyImage) p_vkDestroyImage(dev, img, NULL);
+}
+
+VkSampler vk_gpu_create_sampler(VkDevice dev, bool linear, float max_aniso)
+{
+        if (!dev || !p_vkCreateSampler) return 0;
+        int f = linear ? 1 : 0;
+        VkSamplerCreateInfo sci = {31, NULL, 0, f, f, f, 2, 2, 2, 0.0f, max_aniso > 1.0f ? 1u : 0u, max_aniso > 1.0f ? max_aniso : 1.0f, 0, 0, 0.0f, 16.0f, 0, 0};
+        VkSampler smp = 0;
+        return (p_vkCreateSampler(dev, &sci, NULL, &smp) == 0) ? smp : 0;
+}
+
+void vk_gpu_destroy_sampler(VkDevice dev, VkSampler smp)
+{
+        if (dev && smp && p_vkDestroySampler) p_vkDestroySampler(dev, smp, NULL);
+}
+
+void vk_gpu_submit_frame(VkDevice dev, VkQueue queue)
+{
+        if (!dev || !queue || !g_cmd_buf || !g_fence || !p_vkWaitForFences || !p_vkResetFences || !p_vkBeginCommandBuffer || !p_vkEndCommandBuffer || !p_vkQueueSubmit) return;
+        p_vkWaitForFences(dev, 1, &g_fence, 1, UINT64_MAX);
+        p_vkResetFences(dev, 1, &g_fence);
+        if (p_vkResetCommandBuffer) p_vkResetCommandBuffer(g_cmd_buf, 0);
+        VkCommandBufferBeginInfo bi = {42, NULL, 0x1, NULL};
+        if (p_vkBeginCommandBuffer(g_cmd_buf, &bi) == 0) {
+                p_vkEndCommandBuffer(g_cmd_buf);
+                VkSubmitInfo si = {4, NULL, 0, NULL, NULL, 1, &g_cmd_buf, 0, NULL};
+                p_vkQueueSubmit(queue, 1, &si, g_fence);
+        }
+}
+
+void vk_gpu_destroy_pipeline(VkDevice dev)
+{
+        if (!dev) return;
+        if (g_fence && p_vkDestroyFence) { p_vkDestroyFence(dev, g_fence, NULL); g_fence = 0; }
+        if (g_cmd_pool && p_vkDestroyCommandPool) { p_vkDestroyCommandPool(dev, g_cmd_pool, NULL); g_cmd_pool = NULL; g_cmd_buf = NULL; }
+}

@@ -1,0 +1,52 @@
+#pragma once
+#include <stdlib.h>
+#include <string.h>
+#include <stdio.h>
+#include <stdbool.h>
+#include <stdint.h>
+#include <util/bmem.h>
+#include <util/platform.h>
+#include <util/darray.h>
+#include <util/dstr.h>
+#include <graphics/graphics.h>
+#include <graphics/graphics-internal.h>
+#include <graphics/effect-parser.h>
+#include <graphics/matrix3.h>
+#include <graphics/matrix4.h>
+#include <graphics/vec2.h>
+#include <graphics/vec3.h>
+#include <graphics/vec4.h>
+
+#ifdef _WIN32
+#define VK_CALL __stdcall
+#else
+#define VK_CALL
+#endif
+
+typedef uint32_t VkFlags;
+typedef uint64_t VkDeviceSize;
+typedef uint32_t VkBool32;
+typedef struct VkInstance_T *VkInstance;
+typedef struct VkPhysicalDevice_T *VkPhysicalDevice;
+typedef struct VkDevice_T *VkDevice;
+typedef struct VkQueue_T *VkQueue;
+typedef struct VkCommandPool_T *VkCommandPool;
+typedef struct VkCommandBuffer_T *VkCommandBuffer;
+typedef uint64_t VkDeviceMemory;
+typedef uint64_t VkBuffer;
+typedef uint64_t VkImage;
+typedef uint64_t VkImageView;
+typedef uint64_t VkSampler;
+typedef uint64_t VkShaderModule;
+typedef uint64_t VkDescriptorSetLayout;
+typedef uint64_t VkDescriptorPool;
+typedef uint64_t VkDescriptorSet;
+typedef uint64_t VkPipelineLayout;
+typedef uint64_t VkRenderPass;
+typedef uint64_t VkFramebuffer;
+typedef uint64_t VkPipeline;
+typedef uint64_t VkFence;
+typedef uint64_t VkSemaphore;
+typedef uint64_t VkSurfaceKHR;
+typedef uint64_t VkSwapchainKHR;
+typedef void (VK_CALL *PFN_vkVoidFunction)(void);

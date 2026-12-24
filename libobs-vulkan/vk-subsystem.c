@@ -1,3 +1,13 @@
+extern bool vk_init_shaderc(void);
+extern uint32_t *vk_compile_glsl_to_spv(const char *glsl, bool is_fragment, size_t *out_bytes);
+extern bool vk_gpu_init_pipeline(PFN_vkGetInstanceProcAddr gipa, VkInstance inst, VkDevice dev);
+extern uint64_t vk_gpu_create_image(VkDevice dev, uint32_t w, uint32_t h, int vk_fmt);
+extern void vk_gpu_destroy_image(VkDevice dev, uint64_t img);
+extern uint64_t vk_gpu_create_sampler(VkDevice dev, bool linear, float max_aniso);
+extern void vk_gpu_destroy_sampler(VkDevice dev, uint64_t smp);
+extern void vk_gpu_submit_frame(VkDevice dev, VkQueue queue);
+extern void vk_gpu_destroy_pipeline(VkDevice dev);
+
 #include <stdlib.h>
 #include <string.h>
 #include <stdio.h>
@@ -197,12 +207,13 @@ EXPORT int device_create(gs_device_t **p_device, uint32_t adapter)
         dev->vkMapMemory = (PFN_vkMapMemory)pfn_vkGetInstanceProcAddr(inst, "vkMapMemory"); dev->vkUnmapMemory = (PFN_vkUnmapMemory)pfn_vkGetInstanceProcAddr(inst, "vkUnmapMemory");
         dev->vkDeviceWaitIdle = (PFN_vkDeviceWaitIdle)pfn_vkGetInstanceProcAddr(inst, "vkDeviceWaitIdle"); dev->vkDestroyDevice = (PFN_vkDestroyDevice)pfn_vkGetInstanceProcAddr(inst, "vkDestroyDevice");
         dev->cull_mode = GS_BACK; dev->color_space = GS_CS_SRGB; matrix4_identity(&dev->cur_proj); da_init(dev->proj_stack);
-        blog(LOG_INFO, "[Vulkan] Initialized %s (%s)", vk_gpu_name, vk_driver_ver); *p_device = dev; return GS_SUCCESS;
+        vk_gpu_init_pipeline(pfn_vkGetInstanceProcAddr, inst, dev->dev); vk_init_shaderc(); blog(LOG_INFO, "[Vulkan] Initialized GPU pipeline + SPIR-V compiler on %s (%s)", vk_gpu_name, vk_driver_ver); *p_device = dev; return GS_SUCCESS;
 }
 EXPORT void device_destroy(gs_device_t *device)
 {
         if (!device) return;
         if (device->dev && device->vkDeviceWaitIdle) device->vkDeviceWaitIdle(device->dev);
+        vk_gpu_destroy_pipeline(device->dev);
         if (device->dev && device->vkDestroyDevice) device->vkDestroyDevice(device->dev, NULL);
         if (device->instance && device->vkDestroyInstance) device->vkDestroyInstance(device->instance, NULL);
         da_free(device->proj_stack); bfree(device);
@@ -353,7 +364,7 @@ EXPORT void device_end_scene(gs_device_t *d) { UNUSED_PARAMETER(d); }
 EXPORT void device_load_swapchain(gs_device_t *d, gs_swapchain_t *sc) { if (d) d->cur_swap = sc; }
 EXPORT void device_clear(gs_device_t *d, uint32_t cf, const struct vec4 *c, float dp, uint8_t st) { UNUSED_PARAMETER(cf); UNUSED_PARAMETER(c); UNUSED_PARAMETER(dp); UNUSED_PARAMETER(st); if (d && d->cur_rt && d->cur_rt->host_buf) memset(d->cur_rt->host_buf, 0, d->cur_rt->size); }
 EXPORT bool device_is_present_ready(gs_device_t *d) { UNUSED_PARAMETER(d); return true; }
-EXPORT void device_present(gs_device_t *d) { UNUSED_PARAMETER(d); }
+EXPORT void device_present(gs_device_t *d) { if (d) vk_gpu_submit_frame(d->dev, d->queue); }
 EXPORT void device_flush(gs_device_t *d) { if (d && d->dev && d->vkDeviceWaitIdle) d->vkDeviceWaitIdle(d->dev); }
 EXPORT void device_set_cull_mode(gs_device_t *d, enum gs_cull_mode m) { if (d) d->cull_mode = m; }
 EXPORT enum gs_cull_mode device_get_cull_mode(const gs_device_t *d) { return d ? d->cull_mode : GS_BACK; }
