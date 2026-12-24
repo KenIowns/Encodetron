@@ -66,7 +66,6 @@ bool vk_present_wayland(void *surf_ptr, uint8_t *buf, uint32_t w, uint32_t h)
         wl_surface_attach(child, wbuf, 0, 0);
         wl_surface_damage(child, 0, 0, (int32_t)w, (int32_t)h);
         wl_surface_commit(child);
-        static uint32_t lw = 0, lh = 0; if (lw != w || lh != h) { lw = w; lh = h; wl_subsurface_set_position(g_slots[slot].sub, 0, 0); wl_surface_commit(parent); }
         wl_display_flush(dpy);
         return true;
 }

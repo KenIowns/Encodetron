@@ -149,34 +149,6 @@ static bool vk_ensure_loader(void)
         pfn_vkGetInstanceProcAddr = (PFN_vkGetInstanceProcAddr)os_dlsym(vk_lib, "vkGetInstanceProcAddr");
         return pfn_vkGetInstanceProcAddr != NULL;
 }
-EXPORT bool device_is_supported(void)
-{
-        void *lib = NULL;
-#if defined(_WIN32)
-        lib = os_dlopen("vulkan-1.dll");
-#elif defined(__APPLE__)
-        lib = os_dlopen("libMoltenVK.dylib");
-        if (!lib) lib = os_dlopen("libvulkan.1.dylib");
-        if (!lib) lib = os_dlopen("libvulkan.dylib");
-#else
-        lib = os_dlopen("libvulkan.so.1");
-        if (!lib) lib = os_dlopen("libvulkan.so");
-#endif
-        if (!lib) return false;
-        typedef int (*PFN_vkCreateInstance)(const void *, const void *, void **);
-        typedef int (*PFN_vkEnumeratePhysicalDevices)(void *, uint32_t *, void **);
-        typedef void (*PFN_vkDestroyInstance)(void *, const void *);
-        PFN_vkCreateInstance pCreate = (PFN_vkCreateInstance)os_dlsym(lib, "vkCreateInstance");
-        PFN_vkEnumeratePhysicalDevices pEnum = (PFN_vkEnumeratePhysicalDevices)os_dlsym(lib, "vkEnumeratePhysicalDevices");
-        PFN_vkDestroyInstance pDestroy = (PFN_vkDestroyInstance)os_dlsym(lib, "vkDestroyInstance");
-        if (!pCreate || !pEnum || !pDestroy) { os_dlclose(lib); return false; }
-        struct { int sType; const void *pNext; uint32_t flags; const void *pApp; uint32_t lc; const char *const *ln; uint32_t ec; const char *const *en; } ici = {1, NULL, 0, NULL, 0, NULL, 0, NULL};
-        void *inst = NULL; uint32_t cnt = 0;
-        bool ok = (pCreate(&ici, NULL, &inst) == 0 && inst && pEnum(inst, &cnt, NULL) == 0 && cnt > 0);
-        if (inst) pDestroy(inst, NULL);
-        os_dlclose(lib);
-        return ok;
-}
 EXPORT const char *device_get_name(void) { return "Vulkan"; }
 EXPORT int device_get_type(void) { return GS_DEVICE_VULKAN; }
 EXPORT const char *device_preprocessor_name(void) { return "_VULKAN"; }
@@ -456,7 +428,7 @@ EXPORT void device_ortho(gs_device_t *d, float l, float r, float t, float b, flo
 EXPORT void device_frustum(gs_device_t *d, float l, float r, float t, float b, float zn, float zf) { device_ortho(d, l, r, t, b, zn, zf); }
 EXPORT void device_projection_push(gs_device_t *d) { if (d) da_push_back(d->proj_stack, &d->cur_proj); }
 EXPORT void device_projection_pop(gs_device_t *d) { if (d && d->proj_stack.num > 0) { d->cur_proj = *(d->proj_stack.array + d->proj_stack.num - 1); da_pop_back(d->proj_stack); } }
-EXPORT bool device_nv12_available(gs_device_t *d) { UNUSED_PARAMETER(d); return false; }
+EXPORT bool device_nv12_available(gs_device_t *d) { UNUSED_PARAMETER(d); return true; }
 EXPORT bool device_p010_available(gs_device_t *d) { UNUSED_PARAMETER(d); return true; }
 EXPORT bool device_texture_create_nv12(gs_device_t *d, gs_texture_t **ty, gs_texture_t **tuv, uint32_t w, uint32_t h, uint32_t f) { if (ty) *ty = device_texture_create(d, w, h, GS_R8, 1, NULL, f); if (tuv) *tuv = device_texture_create(d, w / 2, h / 2, GS_R8G8, 1, NULL, f); return ty && *ty && tuv && *tuv; }
 EXPORT bool device_texture_create_p010(gs_device_t *d, gs_texture_t **ty, gs_texture_t **tuv, uint32_t w, uint32_t h, uint32_t f) { if (ty) *ty = device_texture_create(d, w, h, GS_R16, 1, NULL, f); if (tuv) *tuv = device_texture_create(d, w / 2, h / 2, GS_RG16, 1, NULL, f); return ty && *ty && tuv && *tuv; }
