@@ -527,7 +527,7 @@ static bool ReadStartupVramCompressLinux()
 	std::vector<std::string> baseDirs;
 	if (const char *xdg = getenv("XDG_CONFIG_HOME"); xdg && *xdg) baseDirs.push_back(xdg);
 	if (const char *home = getenv("HOME"); home && *home) baseDirs.push_back(std::string(home) + "/.config");
-	bool comp = false;
+	bool comp = false, isAdv = false;
 	for (const auto &b : baseDirs) for (const char *fn : {"/obs-studio/user.ini", "/obs-studio/global.ini"}) {
 		if (FILE *f = fopen((b + fn).c_str(), "r")) {
 			char ln[256];
@@ -535,7 +535,20 @@ static bool ReadStartupVramCompressLinux()
 			fclose(f);
 		}
 	}
-	return comp;
+	for (const auto &b : baseDirs) {
+		if (DIR *pd = opendir((b + "/obs-studio/basic/profiles").c_str())) {
+			while (struct dirent *pe = readdir(pd)) {
+				if (pe->d_name[0] == 46) continue;
+				if (FILE *bf = fopen((b + "/obs-studio/basic/profiles/" + pe->d_name + "/basic.ini").c_str(), "r")) {
+					char ln[256];
+					while (fgets(ln, sizeof(ln), bf)) if (strncmp(ln, "Mode=Advanced", 13) == 0) isAdv = true;
+					fclose(bf);
+				}
+			}
+			closedir(pd);
+		}
+	}
+	return comp || !isAdv;
 }
 
 void ApplyStartupCpuIsolation(int argc, char *argv[])
@@ -545,7 +558,7 @@ void ApplyStartupCpuIsolation(int argc, char *argv[])
 	bool comp = ReadStartupVramCompressLinux();
 	if (comp) setenv("ENCODETRON_VRAM_COMPRESS", "1", 1);
 	bool needCpu = (mode >= 1 && mode <= 4);
-	bool needMem = comp && (access("/dev/zram0", F_OK) == 0 || access("/sys/module/zswap", F_OK) == 0);
+	bool needMem = comp;
 	if (!needCpu && !needMem) return;
 	if (getenv("ENCODETRON_SCOPE_WRAPPED") != nullptr) {
 		unsetenv("ENCODETRON_SCOPE_WRAPPED");
