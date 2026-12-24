@@ -506,6 +506,9 @@ static void ApplyStartupVramEnvLinux()
 	}
 	bool offloadToRam = false;
 	for (const auto &b : baseDirs) for (const char *fn : {"/obs-studio/user.ini", "/obs-studio/global.ini"}) if (FILE *gf = fopen((b + fn).c_str(), "r")) { char ln[256]; while (fgets(ln, sizeof(ln), gf)) if (strncmp(ln, "EncodetronOffloadToRam=true", 27) == 0) offloadToRam = true; fclose(gf); }
+	bool gpuLa = false;
+	for (const auto &b : baseDirs) for (const char *fn : {"/obs-studio/user.ini", "/obs-studio/global.ini"}) if (FILE *gf = fopen((b + fn).c_str(), "r")) { char ln[256]; while (fgets(ln, sizeof(ln), gf)) if (strncmp(ln, "EncodetronGpuLookahead=true", 27) == 0) gpuLa = true; fclose(gf); }
+	if (!offloadToRam && gpuLa) setenv("ENCODETRON_GPU_LOOKAHEAD", "1", 1);
 	if (offloadToRam && limitMB > 0) { char vb[32]; snprintf(vb, sizeof(vb), "%u", limitMB); setenv("ENCODETRON_VRAM_LIMIT_MB", vb, 1); }
 	if (offloadToRam || (limitMB > 0 && limitMB <= 256)) {
 		setenv("QT_QUICK_BACKEND", "software", 1);

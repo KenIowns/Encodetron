@@ -1208,7 +1208,12 @@ static void *obs_x264_create(obs_data_t *settings, obs_encoder_t *encoder)
 		     obsx264->params.i_bitdepth);
 		os_set_physical_first_thread_affinity(obsx264->params.i_threads > 0 ? obsx264->params.i_threads
 										    : os_get_logical_cores());
-		obsx264->context = x264_encoder_open(&obsx264->params);
+	        const char *gpu_la = getenv("ENCODETRON_GPU_LOOKAHEAD");
+        const char *sw_gl = getenv("LIBGL_ALWAYS_SOFTWARE");
+        if (gpu_la && gpu_la[0] == 49 && !(sw_gl && sw_gl[0] == 49)) {
+                obsx264->params.b_opencl = 1;
+        }
+	obsx264->context = x264_encoder_open(&obsx264->params);
 		os_reset_thread_affinity();
 
 		if (obsx264->context == NULL)
@@ -1533,7 +1538,12 @@ static void obs_x264_video_info(void *data, struct video_scale_info *info)
 		     obsx264->params.i_csp, obsx264->params.i_bitdepth);
 		os_set_physical_first_thread_affinity(obsx264->params.i_threads > 0 ? obsx264->params.i_threads
 										    : os_get_logical_cores());
-		obsx264->context = x264_encoder_open(&obsx264->params);
+	        const char *gpu_la = getenv("ENCODETRON_GPU_LOOKAHEAD");
+        const char *sw_gl = getenv("LIBGL_ALWAYS_SOFTWARE");
+        if (gpu_la && gpu_la[0] == 49 && !(sw_gl && sw_gl[0] == 49)) {
+                obsx264->params.b_opencl = 1;
+        }
+	obsx264->context = x264_encoder_open(&obsx264->params);
 		os_reset_thread_affinity();
 		if (obsx264->context) {
 			bfree(obsx264->extra_data);

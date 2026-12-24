@@ -870,6 +870,9 @@ OBSBasicSettings::OBSBasicSettings(QWidget *parent)
 		ui->vramLimitMB->addItem(QString::number(mb) + QStringLiteral(" MB"), mb);
 	HookWidget(ui->vramLimitMB,          CBEDIT_CHANGED, ADV_RESTART);
 		HookWidget(ui->offloadToRam,         CHECK_CHANGED,  ADV_RESTART);
+	auto *gpuLaChk = new QCheckBox(QStringLiteral("Offload Lookahead Threads to GPU (OpenCL)"), this);
+	gpuLaChk->setObjectName(QStringLiteral("encodetronGpuLookahead"));
+	HookWidget(gpuLaChk, CHECK_CHANGED, ADV_CHANGED);
 	auto *vramCalcLbl = new QLabel(this);
 	vramCalcLbl->setObjectName(QStringLiteral("encodetronVramCalcLabel"));
 	vramCalcLbl->setTextFormat(Qt::RichText);
@@ -878,11 +881,16 @@ OBSBasicSettings::OBSBasicSettings(QWidget *parent)
 	if (auto *fl = qobject_cast<QFormLayout *>(ui->advancedVideoContainer->layout())) {
 		int row = -1; QFormLayout::ItemRole role;
 		fl->getWidgetPosition(ui->offloadToRam->parentWidget(), &row, &role);
-		if (row >= 0) fl->insertRow(row + 1, QString(), vramCalcLbl);
-		else fl->addRow(QString(), vramCalcLbl);
+		if (row >= 0) { fl->insertRow(row + 1, QString(), gpuLaChk); fl->insertRow(row + 2, QString(), vramCalcLbl); }
+		else { fl->addRow(QString(), gpuLaChk); fl->addRow(QString(), vramCalcLbl); }
 	} else if (auto *lay = qobject_cast<QBoxLayout *>(ui->offloadToRam->parentWidget()->layout())) lay->addWidget(vramCalcLbl);
-	auto updateVramCalc = [this, vramCalcLbl]() {
+	auto updateVramCalc = [this, vramCalcLbl, gpuLaChk]() {
 		bool isExp = (ui->outputMode->currentIndex() == 1);
+		bool ramOnly = ui->offloadToRam->isChecked();
+		gpuLaChk->setVisible(isExp);
+		gpuLaChk->setEnabled(!ramOnly);
+		if (ramOnly && gpuLaChk->isChecked()) gpuLaChk->setChecked(false);
+		qputenv("ENCODETRON_GPU_LOOKAHEAD", (!ramOnly && gpuLaChk->isChecked()) ? "1" : "0");
 		vramCalcLbl->setVisible(isExp);
 		if (!isExp) return;
 		QStringList parts = ui->outputResolution->currentText().trimmed().split(QChar('x'), Qt::SkipEmptyParts);
@@ -915,6 +923,7 @@ OBSBasicSettings::OBSBasicSettings(QWidget *parent)
 	connect(ui->colorFormat, &QComboBox::currentIndexChanged, this, updateVramCalc);
 	connect(ui->vramLimitMB, &QComboBox::currentTextChanged, this, updateVramCalc);
 	connect(ui->offloadToRam, &QCheckBox::toggled, this, updateVramCalc);
+	connect(gpuLaChk, &QCheckBox::toggled, this, [this, updateVramCalc](bool on) { qputenv("ENCODETRON_GPU_LOOKAHEAD", (!ui->offloadToRam->isChecked() && on) ? "1" : "0"); updateVramCalc(); });
 	QTimer::singleShot(0, this, updateVramCalc);
 	HookWidget(ui->disableOSXVSync,      CHECK_CHANGED,  ADV_CHANGED);
 	HookWidget(ui->resetOSXVSync,        CHECK_CHANGED,  ADV_CHANGED);
@@ -3362,6 +3371,9 @@ void OBSBasicSettings::LoadAdvancedSettings()
 	ui->label_vramLimitMB->setVisible(isNewAdvCur);
 	ui->vramLimitMB->setVisible(isNewAdvCur);
 	bool offRam = config_get_bool(App()->GetAppConfig(), "General", "EncodetronOffloadToRam");
+	bool glaSaved = config_get_bool(App()->GetAppConfig(), "General", "EncodetronGpuLookahead");
+	if (auto *gc = findChild<QCheckBox *>(QStringLiteral("encodetronGpuLookahead"))) { gc->setEnabled(!offRam); gc->setChecked(!offRam && glaSaved); }
+	qputenv("ENCODETRON_GPU_LOOKAHEAD", (!offRam && glaSaved) ? "1" : "0");
 	ui->offloadToRam->setChecked(offRam);
 	
 	ui->offloadToRam->setVisible(isNewAdvCur);
@@ -4028,6 +4040,10 @@ void OBSBasicSettings::SaveAdvancedSettings()
 	bool vramChanged = WidgetChanged(ui->vramLimitMB) || WidgetChanged(ui->offloadToRam);
 	bool saveOffRam = (ui->outputMode->currentIndex() == 1) && ui->offloadToRam->isChecked();
 	config_set_bool(App()->GetAppConfig(), "General", "EncodetronOffloadToRam", saveOffRam);
+	bool saveGla = false;
+	if (auto *gc = findChild<QCheckBox *>(QStringLiteral("encodetronGpuLookahead"))) saveGla = !saveOffRam && gc->isChecked();
+	config_set_bool(App()->GetAppConfig(), "General", "EncodetronGpuLookahead", saveGla);
+	qputenv("ENCODETRON_GPU_LOOKAHEAD", saveGla ? "1" : "0");
 	
 	bool cpuModeChanged = WidgetChanged(ui->cpuThreadMode);
 	int threadMode = ui->cpuThreadMode->currentData().toInt();
