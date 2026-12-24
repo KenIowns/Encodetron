@@ -2105,7 +2105,7 @@ void OBSBasicSettings::LoadRendererList()
 #ifdef _WIN32
 	if (void *dx11 = os_dlopen("d3d11.dll")) { os_dlclose(dx11); if (void *m = os_dlopen(DL_D3D11)) { os_dlclose(m); ui->renderer->addItem(QString("Direct3D 11"), QString("Direct3D 11")); } }
 	if (void *dx12 = os_dlopen("d3d12.dll")) { os_dlclose(dx12); if (void *m = os_dlopen("libobs-d3d12.dll")) { os_dlclose(m); ui->renderer->addItem(QString("Direct3D 12 (Experimental)"), QString("Direct3D 12")); } }
-	ui->renderer->addItem(QString("OpenGL"), QString("OpenGL"));
+	if (void *glm = os_dlopen(DL_OPENGL)) { os_dlclose(glm); ui->renderer->addItem(QString("OpenGL"), QString("OpenGL")); }
 	{ bool vk_ok = false;
 #if defined(_WIN32)
 	if (void *vl = os_dlopen("vulkan-1.dll")) { vk_ok = os_dlsym(vl, "vkCreateInstance") != nullptr; os_dlclose(vl); }
@@ -2118,7 +2118,7 @@ void OBSBasicSettings::LoadRendererList()
 #endif
 	if (vk_ok) ui->renderer->addItem(QString("Vulkan (Experimental)"), QString("Vulkan")); }
 #elif defined(__APPLE__)
-	ui->renderer->addItem(QString("OpenGL"), QString("OpenGL"));
+	if (void *glm = os_dlopen(DL_OPENGL)) { os_dlclose(glm); ui->renderer->addItem(QString("OpenGL"), QString("OpenGL")); }
 	{ bool vk_ok = false;
 #if defined(_WIN32)
 	if (void *vl = os_dlopen("vulkan-1.dll")) { vk_ok = os_dlsym(vl, "vkCreateInstance") != nullptr; os_dlclose(vl); }
@@ -2132,7 +2132,7 @@ void OBSBasicSettings::LoadRendererList()
 	if (vk_ok) ui->renderer->addItem(QString("Vulkan (Experimental)"), QString("Vulkan")); }
 	if (void *m = os_dlopen(DL_METAL)) { os_dlclose(m); ui->renderer->addItem(QTStr("Basic.Settings.Video.Renderer.Experimental").arg("Metal"), QString("Metal")); }
 #else
-	ui->renderer->addItem(QString("OpenGL"), QString("OpenGL"));
+	if (void *glm = os_dlopen(DL_OPENGL)) { os_dlclose(glm); ui->renderer->addItem(QString("OpenGL"), QString("OpenGL")); }
 	{ bool vk_ok = false;
 #if defined(_WIN32)
 	if (void *vl = os_dlopen("vulkan-1.dll")) { vk_ok = os_dlsym(vl, "vkCreateInstance") != nullptr; os_dlclose(vl); }
