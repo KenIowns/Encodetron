@@ -1,3 +1,6 @@
+#ifdef __APPLE__
+#include <mach/mach.h>
+#endif
 #include <thread>
 #include <chrono>
 #include "EncodetronRoiEditor.hpp"
@@ -1662,6 +1665,23 @@ void OBSBasic::InitRamOnlyGuard()
 			fclose(mf);
 			if (availKB > 0 && availKB < 512ULL * 1024ULL) {
 				blog(LOG_WARNING, "[Encodetron] RAM-Only Low-Memory Guard (< 512 MB available: %lu MB) - stopping active output cleanly", (unsigned long)(availKB / 1024ULL));
+				if (outputHandler->RecordingActive()) StopRecording();
+				if (outputHandler->StreamingActive()) StopStreaming();
+			}
+		}
+#elif defined(_WIN32)
+		MEMORYSTATUSEX ms; ms.dwLength = sizeof(ms);
+		if (GlobalMemoryStatusEx(&ms) && ms.ullAvailPhys > 0 && ms.ullAvailPhys < 512ULL * 1048576ULL) {
+			if (outputHandler->RecordingActive()) StopRecording();
+			if (outputHandler->StreamingActive()) StopStreaming();
+		}
+#elif defined(__APPLE__)
+		mach_port_t host = mach_host_self();
+		vm_size_t page_size = 4096; host_page_size(host, &page_size);
+		vm_statistics64_data_t vm_stat; mach_msg_type_number_t count = HOST_VM_INFO64_COUNT;
+		if (host_statistics64(host, HOST_VM_INFO64, (host_info64_t)&vm_stat, &count) == KERN_SUCCESS) {
+			uint64_t availBytes = (uint64_t)(vm_stat.free_count + vm_stat.inactive_count) * (uint64_t)page_size;
+			if (availBytes > 0 && availBytes < 512ULL * 1048576ULL) {
 				if (outputHandler->RecordingActive()) StopRecording();
 				if (outputHandler->StreamingActive()) StopStreaming();
 			}

@@ -1,3 +1,8 @@
+#ifdef _WIN32
+#include <windows.h>
+#elif defined(__APPLE__)
+#include <sys/mman.h>
+#endif
 #ifndef _WIN32
 #include <malloc.h>
 #endif
@@ -1658,6 +1663,20 @@ static void receive_video(void *param, struct video_data *frame)
 			}
 			static uint32_t trim_cnt = 0;
 			if ((++trim_cnt % 60) == 0) malloc_trim(0);
+		}
+#elif defined(__APPLE__)
+		const char *vc2 = getenv("ENCODETRON_VRAM_COMPRESS");
+		if (vc2 && vc2[0] == '1') {
+			for (int pl = 0; pl < 3; pl++) {
+				if (frame->data[pl] && frame->linesize[pl] >= 1920)
+					madvise((void *)((uintptr_t)frame->data[pl] & ~(uintptr_t)4095), (size_t)frame->linesize[pl] * 1080, MADV_FREE_REUSABLE);
+			}
+		}
+#elif defined(_WIN32)
+		const char *vc2 = getenv("ENCODETRON_VRAM_COMPRESS");
+		if (vc2 && vc2[0] == '1') {
+			static uint32_t win_trim = 0;
+			if ((++win_trim % 60) == 0) SetProcessWorkingSetSize(GetCurrentProcess(), (SIZE_T)-1, (SIZE_T)-1);
 		}
 #endif
 	}
