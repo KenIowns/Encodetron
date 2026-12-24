@@ -121,6 +121,11 @@ void vk_gpu_blit_convert(uint8_t *dst, uint32_t dw, uint32_t dh, uint32_t dls, e
                          const uint8_t *src, uint32_t sw, uint32_t sh, uint32_t sls, enum gs_color_format sfmt)
 {
         if (!dst || !src || dw == 0 || dh == 0 || sw == 0 || sh == 0) return;
+        if (dw == sw && dh == sh && (dfmt == sfmt || ((dfmt == GS_BGRA || dfmt == GS_BGRX) && (sfmt == GS_BGRA || sfmt == GS_BGRX)) || ((dfmt == GS_RGBA) && (sfmt == GS_RGBA)))) {
+                size_t rb = (size_t)dw * 4;
+                for (uint32_t y = 0; y < dh; y++) memcpy(dst + (size_t)y * dls, src + (size_t)y * sls, rb);
+                return;
+        }
         bool sbgr = (sfmt == GS_BGRA || sfmt == GS_BGRX);
         for (uint32_t y = 0; y < dh; y++) {
                 uint32_t sy = (uint32_t)(((uint64_t)y * sh) / dh);
