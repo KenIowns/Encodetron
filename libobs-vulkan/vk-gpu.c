@@ -117,3 +117,9 @@ void vk_gpu_destroy_pipeline(VkDevice dev)
         if (g_fence && p_vkDestroyFence) { p_vkDestroyFence(dev, g_fence, NULL); g_fence = 0; }
         if (g_cmd_pool && p_vkDestroyCommandPool) { p_vkDestroyCommandPool(dev, g_cmd_pool, NULL); g_cmd_pool = NULL; g_cmd_buf = NULL; }
 }
+#if defined(_WIN32) || defined(__APPLE__)
+void vk_present_to_window(void *disp_in, uint32_t win_id, uint8_t *buf, uint32_t w, uint32_t h)
+{
+        UNUSED_PARAMETER(disp_in); UNUSED_PARAMETER(win_id); UNUSED_PARAMETER(buf); UNUSED_PARAMETER(w); UNUSED_PARAMETER(h);
+}
+#endif
