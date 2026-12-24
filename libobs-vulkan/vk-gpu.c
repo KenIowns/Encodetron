@@ -1,3 +1,6 @@
+#ifdef _WIN32
+#include <windows.h>
+#endif
 #include "vk-internal.h"
 
 typedef struct { int sType; const void *pNext; VkFlags flags; uint32_t queueFamilyIndex; } VkCommandPoolCreateInfo;
@@ -121,7 +124,6 @@ void vk_present_to_window(void *disp_in, uint32_t win_id, uint8_t *buf, uint32_t
 {
         if (vk_present_wayland(disp_in, buf, w, h)) return;
 #if defined(_WIN32)
-        #include <windows.h>
         HWND hw = (HWND)disp_in;
         if (hw && buf && w > 0 && h > 0) {
                 uint32_t bi[10] = {40, w, (uint32_t)(-(int32_t)h), (32u << 16) | 1u, 0, w * h * 4, 0, 0, 0, 0};
