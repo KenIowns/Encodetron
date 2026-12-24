@@ -1,7 +1,6 @@
 #define _GNU_SOURCE
 #include "vk-internal.h"
 #if defined(__linux__) || defined(__FreeBSD__) || defined(__OpenBSD__) || defined(__NetBSD__) || defined(__DragonFly__)
-
 #include <unistd.h>
 #include <fcntl.h>
 #include <sys/mman.h>
@@ -16,6 +15,8 @@ static void reg_global(void *data, struct wl_registry *reg, uint32_t id, const c
 }
 static void reg_remove(void *data, struct wl_registry *reg, uint32_t id) { UNUSED_PARAMETER(data); UNUSED_PARAMETER(reg); UNUSED_PARAMETER(id); }
 static const struct wl_registry_listener reg_listener = {reg_global, reg_remove};
+static void buf_release(void *data, struct wl_buffer *wbuf) { UNUSED_PARAMETER(data); wl_buffer_destroy(wbuf); }
+static const struct wl_buffer_listener buf_listener = {buf_release};
 
 bool vk_present_wayland(void *surf_ptr, uint8_t *buf, uint32_t w, uint32_t h)
 {
@@ -42,11 +43,11 @@ bool vk_present_wayland(void *surf_ptr, uint8_t *buf, uint32_t w, uint32_t h)
         struct wl_buffer *wbuf = wl_shm_pool_create_buffer(pool, 0, (int32_t)w, (int32_t)h, (int32_t)(w * 4), WL_SHM_FORMAT_XRGB8888);
         wl_shm_pool_destroy(pool);
         close(fd);
+        wl_buffer_add_listener(wbuf, &buf_listener, NULL);
         wl_surface_attach(surf, wbuf, 0, 0);
         wl_surface_damage(surf, 0, 0, (int32_t)w, (int32_t)h);
         wl_surface_commit(surf);
-        wl_display_roundtrip(dpy);
-        wl_buffer_destroy(wbuf);
+        wl_display_flush(dpy);
         return true;
 }
 #else
