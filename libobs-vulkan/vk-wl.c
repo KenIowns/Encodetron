@@ -24,17 +24,6 @@ static const struct wl_registry_listener reg_listener = {reg_global, reg_remove}
 static void buf_release(void *data, struct wl_buffer *wbuf) { UNUSED_PARAMETER(data); wl_buffer_destroy(wbuf); }
 static const struct wl_buffer_listener buf_listener = {buf_release};
 
-void vk_destroy_wayland_surface(void *surf_ptr)
-{
-        if (!surf_ptr) return;
-        for (int i = 0; i < 8; i++) {
-                if (g_slots[i].parent == (struct wl_surface *)surf_ptr) {
-                        if (g_slots[i].sub) wl_subsurface_destroy(g_slots[i].sub);
-                        if (g_slots[i].child) wl_surface_destroy(g_slots[i].child);
-                        g_slots[i].parent = NULL; g_slots[i].child = NULL; g_slots[i].sub = NULL;
-                }
-        }
-}
 bool vk_present_wayland(void *surf_ptr, uint8_t *buf, uint32_t w, uint32_t h)
 {
         if (obs_get_nix_platform() != OBS_NIX_PLATFORM_WAYLAND || !surf_ptr || !buf || w == 0 || h == 0) return false;
@@ -81,6 +70,5 @@ bool vk_present_wayland(void *surf_ptr, uint8_t *buf, uint32_t w, uint32_t h)
         return true;
 }
 #else
-void vk_destroy_wayland_surface(void *surf_ptr) { UNUSED_PARAMETER(surf_ptr); }
 bool vk_present_wayland(void *surf_ptr, uint8_t *buf, uint32_t w, uint32_t h) { UNUSED_PARAMETER(surf_ptr); UNUSED_PARAMETER(buf); UNUSED_PARAMETER(w); UNUSED_PARAMETER(h); return false; }
 #endif
