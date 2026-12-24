@@ -110,3 +110,9 @@ else()
 
   return()
 endif()
+
+option(ENABLE_WIN9X "Target Windows 98 SE (KernelEx) and Windows XP PE subsystem" ON)
+if(ENABLE_WIN9X AND CMAKE_VS_PLATFORM_NAME STREQUAL "Win32")
+  add_compile_definitions(_WIN32_WINNT=0x0501 WINVER=0x0501)
+  add_link_options(/SUBSYSTEM:WINDOWS,5.01)
+endif()
