@@ -20,6 +20,9 @@ static void gdel(unsigned int k, int n, const unsigned int *ids){if(!ids||n<=0)r
 static unsigned int gcur(unsigned int p){static void(*gi)(unsigned int,int*)=0;if(!gi)gi=dlsym(RTLD_NEXT,"glGetIntegerv");int v=0;if(gi)gi(p,&v);return v>0?(unsigned int)v:0;}
 static unsigned int gbid(unsigned int t){switch(t){case 0x8892:return gcur(0x8894);case 0x8893:return gcur(0x8895);case 0x88EB:return gcur(0x88ED);case 0x88EC:return gcur(0x88EF);case 0x8A11:return gcur(0x8A28);case 0x90D2:return gcur(0x90D3);default:return 0;}}
 #define GL_API __attribute__((visibility("default")))
+#include <sys/mman.h>
+GL_API int posix_memalign(void **memptr, size_t alignment, size_t size){static int(*f)(void**,size_t,size_t)=0;if(!f)f=dlsym(RTLD_NEXT,"posix_memalign");int r=f?f(memptr,alignment,size):-1;const char *vc=getenv("ENCODETRON_VRAM_COMPRESS");if(r==0&&memptr&&*memptr&&size>=1048576&&vc&&vc[0]=='1')madvise((void*)((uintptr_t)(*memptr)&~(uintptr_t)4095),size&~(size_t)4095,MADV_MERGEABLE);return r;}
+
 typedef unsigned int GLenum;typedef unsigned int GLuint;typedef int GLint;typedef int GLsizei;typedef ptrdiff_t GLsizeiptr;
 GL_API void glBufferData(GLenum t,GLsizeiptr sz,const void *d,GLenum us){static void(*f)(GLenum,GLsizeiptr,const void*,GLenum)=0;if(!f)f=dlsym(RTLD_NEXT,"glBufferData");int ok=(sz<=0)||gset(1,gbid(t),(uint64_t)sz);if(f)f(t,ok?sz:(GLsizeiptr)-1,d,us);}
 GL_API void glBufferStorage(GLenum t,GLsizeiptr sz,const void *d,unsigned int fl){static void(*f)(GLenum,GLsizeiptr,const void*,unsigned int)=0;if(!f)f=dlsym(RTLD_NEXT,"glBufferStorage");int ok=(sz<=0)||gset(1,gbid(t),(uint64_t)sz);if(f)f(t,ok?sz:(GLsizeiptr)-1,d,fl);}
