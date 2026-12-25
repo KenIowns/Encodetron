@@ -1184,6 +1184,17 @@ void gs_viewport_pop(void)
 	da_pop_back(thread_graphics->viewport_stack);
 }
 
+volatile uint64_t g_vfr_last_src_ns = 0, g_vfr_src_period_ns = 0;
+static inline void vfr_note_src_frame(gs_texture_t *tex)
+{
+	if (!tex || gs_texture_get_width(tex) < 64 || gs_texture_get_height(tex) < 64) return;
+	uint64_t now = os_gettime_ns(), prev = g_vfr_last_src_ns;
+	if (prev > 0 && now > prev) {
+		uint64_t dt = now - prev;
+		if (dt < 500000000ULL) g_vfr_src_period_ns = g_vfr_src_period_ns ? ((g_vfr_src_period_ns * 3ULL + dt) / 4ULL) : dt;
+	}
+	g_vfr_last_src_ns = now;
+}
 void gs_texture_set_image(gs_texture_t *tex, const uint8_t *data, uint32_t linesize, bool flip)
 {
 	uint8_t *ptr;
@@ -2517,6 +2528,7 @@ bool gs_texture_map(gs_texture_t *tex, uint8_t **ptr, uint32_t *linesize)
 
 void gs_texture_unmap(gs_texture_t *tex)
 {
+	vfr_note_src_frame(tex);
 	graphics_t *graphics = thread_graphics;
 
 	if (!gs_valid_p("gs_texture_unmap", tex))

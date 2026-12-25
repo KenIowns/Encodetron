@@ -1,3 +1,5 @@
+#include <stdint.h>
+extern volatile uint64_t g_vfr_last_src_ns, g_vfr_src_period_ns;
 /******************************************************************************
     Copyright (C) 2023 by Lain Bailey <lain@obsproject.com>
 
@@ -1250,17 +1252,19 @@ bool obs_graphics_thread_loop(struct obs_graphics_context *context)
 		if (min_fps > 1000ULL) min_fps = 1000ULL;
 		uint64_t max_interval = 1000000000ULL / min_fps;
 		if (max_interval < context->interval) max_interval = context->interval;
-		static uint64_t dyn_interval = 0;
-		if (dyn_interval < context->interval || dyn_interval > max_interval) dyn_interval = context->interval;
-		if (frame_time_ns > (context->interval * 65ULL) / 100ULL) {
-			uint64_t target = frame_time_ns * 2ULL;
-			dyn_interval = (target > dyn_interval) ? target : (dyn_interval + context->interval / 2ULL);
-			if (dyn_interval > max_interval) dyn_interval = max_interval;
-		} else if (dyn_interval > context->interval) {
-			uint64_t step = context->interval / 2ULL;
-			dyn_interval = (dyn_interval > context->interval + step) ? (dyn_interval - step) : context->interval;
+		uint64_t target = context->interval;
+		uint64_t load_iv = (frame_time_ns * 125ULL) / 100ULL;
+		if (load_iv > target) target = load_iv;
+		uint64_t last_s = g_vfr_last_src_ns, per_s = g_vfr_src_period_ns;
+		if (last_s > 0) {
+			uint64_t now_v = os_gettime_ns();
+			uint64_t age = (now_v > last_s) ? (now_v - last_s) : 0ULL;
+			if (per_s > target && per_s < 500000000ULL) target = per_s;
+			if (age > 150000000ULL && age > target) target = age;
 		}
-		eff_interval = dyn_interval;
+		if (target < context->interval) target = context->interval;
+		if (target > max_interval) target = max_interval;
+		eff_interval = target;
 	}
 	video_sleep(&obs->video, &obs->video.video_time, eff_interval);
 
