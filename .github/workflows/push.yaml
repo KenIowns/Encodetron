@@ -176,9 +176,9 @@ jobs:
         with:
           submodules: recursive
 
-      - name: Build 32-Bit Linux (i686) in official i386/ubuntu:24.04 container
+      - name: Build 32-Bit Linux (i686) in official i386/debian:bookworm container
         run: |
-          docker run --rm --platform linux/386 -v "$PWD:/src" -w /src i386/ubuntu:24.04 bash -ec "
+          docker run --rm --platform linux/386 -v "$PWD:/src" -w /src i386/debian:bookworm bash -ec "
             export DEBIAN_FRONTEND=noninteractive
             apt-get update
             apt-get install -y build-essential pkg-config cmake ninja-build extra-cmake-modules libsimde-dev uthash-dev               zlib1g-dev libjansson-dev libcurl4-openssl-dev libmbedtls-dev libx264-dev               libavcodec-dev libavformat-dev libavutil-dev libswscale-dev libswresample-dev               libavdevice-dev libavfilter-dev libgl-dev libx11-dev libwayland-dev uuid-dev               libpulse-dev libasound2-dev libudev-dev libdbus-1-dev libxcomposite-dev libxrandr-dev               libxinerama-dev libxss-dev libxcb1-dev libxcb-randr0-dev libxcb-shm0-dev               libxcb-xfixes0-dev libx11-xcb-dev libxi-dev libpci-dev libfontconfig-dev libfreetype-dev
@@ -207,11 +207,11 @@ jobs:
       - name: Set up QEMU for ARMv7
         uses: docker/setup-qemu-action@v3
         with:
-          platforms: arm/v7
+          platforms: all
 
-      - name: Build 32-Bit Linux (ARMv7) in official arm32v7/ubuntu:24.04 container
+      - name: Build 32-Bit Linux (ARMv7) in official arm32v7/debian:bookworm container
         run: |
-          docker run --rm --platform linux/arm/v7 -v "$PWD:/src" -w /src arm32v7/ubuntu:24.04 bash -ec "
+          docker run --rm --platform linux/arm/v7 -v "$PWD:/src" -w /src arm32v7/debian:bookworm bash -ec "
             export DEBIAN_FRONTEND=noninteractive
             apt-get update
             apt-get install -y build-essential pkg-config cmake ninja-build extra-cmake-modules libsimde-dev uthash-dev               zlib1g-dev libjansson-dev libcurl4-openssl-dev libmbedtls-dev libx264-dev               libavcodec-dev libavformat-dev libavutil-dev libswscale-dev libswresample-dev               libavdevice-dev libavfilter-dev libgl-dev libx11-dev libwayland-dev uuid-dev               libpulse-dev libasound2-dev libudev-dev libdbus-1-dev libxcomposite-dev libxrandr-dev               libxinerama-dev libxss-dev libxcb1-dev libxcb-randr0-dev libxcb-shm0-dev               libxcb-xfixes0-dev libx11-xcb-dev libxi-dev libpci-dev libfontconfig-dev libfreetype-dev
