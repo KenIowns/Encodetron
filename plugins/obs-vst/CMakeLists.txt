@@ -9,7 +9,9 @@ endif()
 add_library(obs-vst MODULE)
 add_library(OBS::vst ALIAS obs-vst)
 
-find_package(Qt6 REQUIRED Widgets)
+if(ENABLE_UI)
+  find_package(Qt6 REQUIRED Widgets)
+endif()
 
 target_sources(
   obs-vst

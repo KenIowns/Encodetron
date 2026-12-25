@@ -176,28 +176,17 @@ jobs:
         with:
           submodules: recursive
 
-      - name: Install i386 cross-toolchain & 32-bit libraries
+      - name: Build 32-Bit Linux (i686) in official i386/ubuntu:24.04 container
         run: |
-          sudo dpkg --add-architecture i386
-          sudo apt-get update
-          sudo apt-get install -y gcc-i686-linux-gnu g++-i686-linux-gnu pkg-config cmake ninja-build extra-cmake-modules libsimde-dev uthash-dev \
-            zlib1g-dev:i386 libjansson-dev:i386 libcurl4-openssl-dev:i386 libmbedtls-dev:i386 \
-            libx264-dev:i386 libavcodec-dev:i386 libavformat-dev:i386 libavutil-dev:i386 \
-            libswscale-dev:i386 libswresample-dev:i386 libavdevice-dev:i386 libavfilter-dev:i386 libgl-dev:i386 libx11-dev:i386 libwayland-dev:i386 uuid-dev:i386 libpulse-dev:i386 libasound2-dev:i386 libxcomposite-dev:i386 libxrandr-dev:i386 libxinerama-dev:i386 libxss-dev:i386 libxcb1-dev:i386 libxcb-randr0-dev:i386 libxcb-shm0-dev:i386 libxcb-xfixes0-dev:i386 libx11-xcb-dev:i386 libxi-dev:i386 libpci-dev:i386 libfontconfig-dev:i386 libfreetype-dev:i386
-
-      - name: Configure & Build 32-Bit Linux (i686)
-        run: |
-          PKG_CONFIG_LIBDIR=/usr/lib/i386-linux-gnu/pkgconfig:/usr/share/pkgconfig \
-          cmake -S . -B build_i686 -G Ninja \
-            -DCMAKE_TOOLCHAIN_FILE=cmake/linux/toolchain-i686-gcc.cmake -DCMAKE_LIBRARY_ARCHITECTURE=i386-linux-gnu -DCMAKE_PREFIX_PATH=/usr/lib/i386-linux-gnu \
-            -DCMAKE_BUILD_TYPE=RelWithDebInfo \
-            -DENABLE_UI=OFF -DENABLE_SCRIPTING=OFF -DENABLE_BROWSER=OFF \
-            -DENABLE_WEBSOCKET=OFF -DENABLE_VLC=OFF -DENABLE_VST=OFF \
-            -DENABLE_NEW_MPEGTS_OUTPUT=OFF -DENABLE_WEBRTC=OFF -DENABLE_AJA=OFF \
-            -DENABLE_DECKLINK=OFF -DENABLE_QSV11=OFF -DENABLE_UNIT_TESTS=OFF
-          cmake --build build_i686 --parallel
-          cmake --install build_i686 --prefix Encodetron_i686_Linux32
-          tar -czf Encodetron_i686_Linux32.tar.gz Encodetron_i686_Linux32
+          docker run --rm --platform linux/386 -v "$PWD:/src" -w /src i386/ubuntu:24.04 bash -ec "
+            export DEBIAN_FRONTEND=noninteractive
+            apt-get update
+            apt-get install -y build-essential pkg-config cmake ninja-build extra-cmake-modules libsimde-dev uthash-dev               zlib1g-dev libjansson-dev libcurl4-openssl-dev libmbedtls-dev libx264-dev               libavcodec-dev libavformat-dev libavutil-dev libswscale-dev libswresample-dev               libavdevice-dev libavfilter-dev libgl-dev libx11-dev libwayland-dev uuid-dev               libpulse-dev libasound2-dev libudev-dev libdbus-1-dev libxcomposite-dev libxrandr-dev               libxinerama-dev libxss-dev libxcb1-dev libxcb-randr0-dev libxcb-shm0-dev               libxcb-xfixes0-dev libx11-xcb-dev libxi-dev libpci-dev libfontconfig-dev libfreetype-dev
+            cmake -S . -B build_i686 -G Ninja               -DCMAKE_BUILD_TYPE=RelWithDebInfo               -DENABLE_UI=OFF -DENABLE_SCRIPTING=OFF -DENABLE_BROWSER=OFF               -DENABLE_WEBSOCKET=OFF -DENABLE_VLC=OFF -DENABLE_VST=OFF               -DENABLE_NEW_MPEGTS_OUTPUT=OFF -DENABLE_WEBRTC=OFF -DENABLE_AJA=OFF               -DENABLE_DECKLINK=OFF -DENABLE_QSV11=OFF -DENABLE_UNIT_TESTS=OFF
+            cmake --build build_i686 --parallel
+            cmake --install build_i686 --prefix Encodetron_i686_Linux32
+            tar -czf Encodetron_i686_Linux32.tar.gz Encodetron_i686_Linux32
+          "
 
       - name: Attach Encodetron_i686_Linux32.tar.gz to Release 1.0
         env:
@@ -215,19 +204,22 @@ jobs:
         with:
           submodules: recursive
 
-      - name: Build 32-Bit Linux (ARMv7) in native armhf container
-        uses: uraimo/run-on-arch-action@v2
+      - name: Set up QEMU for ARMv7
+        uses: docker/setup-qemu-action@v3
         with:
-          arch: armv7
-          distro: ubuntu24.04
-          install: |
+          platforms: arm/v7
+
+      - name: Build 32-Bit Linux (ARMv7) in official arm32v7/ubuntu:24.04 container
+        run: |
+          docker run --rm --platform linux/arm/v7 -v "$PWD:/src" -w /src arm32v7/ubuntu:24.04 bash -ec "
+            export DEBIAN_FRONTEND=noninteractive
             apt-get update
-            apt-get install -y build-essential pkg-config cmake ninja-build extra-cmake-modules libsimde-dev uthash-dev               zlib1g-dev libjansson-dev libcurl4-openssl-dev libmbedtls-dev libx264-dev               libavcodec-dev libavformat-dev libavutil-dev libswscale-dev libswresample-dev               libavdevice-dev libavfilter-dev libgl-dev libx11-dev libwayland-dev uuid-dev               libpulse-dev libasound2-dev libxcomposite-dev libxrandr-dev libxinerama-dev               libxss-dev libxcb1-dev libxcb-randr0-dev libxcb-shm0-dev libxcb-xfixes0-dev               libx11-xcb-dev libxi-dev libpci-dev libfontconfig-dev libfreetype-dev
-          run: |
+            apt-get install -y build-essential pkg-config cmake ninja-build extra-cmake-modules libsimde-dev uthash-dev               zlib1g-dev libjansson-dev libcurl4-openssl-dev libmbedtls-dev libx264-dev               libavcodec-dev libavformat-dev libavutil-dev libswscale-dev libswresample-dev               libavdevice-dev libavfilter-dev libgl-dev libx11-dev libwayland-dev uuid-dev               libpulse-dev libasound2-dev libudev-dev libdbus-1-dev libxcomposite-dev libxrandr-dev               libxinerama-dev libxss-dev libxcb1-dev libxcb-randr0-dev libxcb-shm0-dev               libxcb-xfixes0-dev libx11-xcb-dev libxi-dev libpci-dev libfontconfig-dev libfreetype-dev
             cmake -S . -B build_armv7 -G Ninja               -DCMAKE_BUILD_TYPE=RelWithDebInfo               -DENABLE_UI=OFF -DENABLE_SCRIPTING=OFF -DENABLE_BROWSER=OFF               -DENABLE_WEBSOCKET=OFF -DENABLE_VLC=OFF -DENABLE_VST=OFF               -DENABLE_NEW_MPEGTS_OUTPUT=OFF -DENABLE_WEBRTC=OFF -DENABLE_AJA=OFF               -DENABLE_DECKLINK=OFF -DENABLE_QSV11=OFF -DENABLE_UNIT_TESTS=OFF
             cmake --build build_armv7 --parallel
             cmake --install build_armv7 --prefix Encodetron_armv7l_Linux32
             tar -czf Encodetron_armv7l_Linux32.tar.gz Encodetron_armv7l_Linux32
+          "
 
       - name: Attach Encodetron_armv7l_Linux32.tar.gz to Release 1.0
         env:

@@ -9,7 +9,9 @@ if(OS_LINUX OR OS_FREEBSD OR OS_OPENBSD)
   mark_as_advanced(X11)
 endif()
 
-find_package(Qt6 REQUIRED Widgets)
+if(ENABLE_UI)
+  find_package(Qt6 REQUIRED Widgets)
+endif()
 
 add_library(decklink-captions MODULE)
 add_library(OBS::decklink-captions ALIAS decklink-captions)

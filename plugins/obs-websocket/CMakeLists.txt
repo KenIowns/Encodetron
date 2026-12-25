@@ -12,7 +12,9 @@ if(NOT ENABLE_WEBSOCKET)
 endif()
 
 # Find Qt
-find_package(Qt6 REQUIRED Core Widgets Svg Network)
+if(ENABLE_UI)
+  find_package(Qt6 REQUIRED Core Widgets Svg Network)
+endif()
 
 # Find nlohmann JSON
 find_package(nlohmann_json 3.11 REQUIRED)

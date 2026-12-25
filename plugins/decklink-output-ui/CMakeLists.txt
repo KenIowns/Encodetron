@@ -4,7 +4,9 @@ if(NOT ENABLE_DECKLINK)
   return()
 endif()
 
-find_package(Qt6 REQUIRED Widgets)
+if(ENABLE_UI)
+  find_package(Qt6 REQUIRED Widgets)
+endif()
 
 if(OS_LINUX OR OS_FREEBSD OR OS_OPENBSD)
   find_package(X11 REQUIRED)
