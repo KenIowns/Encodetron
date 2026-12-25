@@ -290,6 +290,8 @@ static inline gs_effect_t *get_scale_effect(struct obs_core_video_mix *mix, uint
 
 static const char *render_output_texture_name = "render_output_texture";
 static volatile uint32_t g_vfr_changed = 0, g_vfr_valid = 0;
+static volatile int g_vfr_mode = 0, g_vfr_min_fps = 5;
+EXPORT void encodetron_set_vfr(int mode, int min_fps) { g_vfr_mode = mode; g_vfr_min_fps = (min_fps >= 1 && min_fps <= 1000) ? min_fps : 5; }
 static void encodetron_vfr_sample(gs_texture_t *tex)
 {
 	static uint64_t last_samples[256] = {0};
@@ -1259,9 +1261,9 @@ bool obs_graphics_thread_loop(struct obs_graphics_context *context)
 
 	uint64_t eff_interval = context->interval;
 	const char *vfr_env = getenv("ENCODETRON_VFR");
-	if (vfr_env && vfr_env[0] == '1') {
-		const char *mf_env = getenv("ENCODETRON_VFR_MIN_FPS");
-		uint64_t min_fps = (mf_env && *mf_env) ? strtoull(mf_env, NULL, 10) : 5ULL;
+	bool vfr_on = (g_vfr_mode == 1) || (vfr_env && vfr_env[0] == '1');
+	if (vfr_on) {
+		uint64_t min_fps = (g_vfr_mode == 1 && g_vfr_min_fps >= 1) ? (uint64_t)g_vfr_min_fps : 5ULL;
 		if (min_fps < 1ULL) min_fps = 1ULL;
 		if (min_fps > 1000ULL) min_fps = 1000ULL;
 		uint64_t max_interval = 1000000000ULL / min_fps;

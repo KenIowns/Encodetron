@@ -1,3 +1,4 @@
+extern "C" void encodetron_set_vfr(int mode, int min_fps);
 #include <QFileDialog>
 #include <QProcess>
 #include <QGroupBox>
@@ -2420,7 +2421,7 @@ void OBSBasicSettings::LoadFPSData()
 	if (auto *vm = findChild<QComboBox *>(QStringLiteral("encodetronVfrMode"))) vm->setCurrentIndex(savedVfr == 1 ? 1 : 0);
 	if (auto *vs = findChild<QSpinBox *>(QStringLiteral("encodetronVfrMinSpin"))) vs->setValue(savedMin);
 	qputenv("ENCODETRON_VFR", (ui->outputMode->currentIndex() == 1 && savedVfr == 1) ? "1" : "0");
-	qputenv("ENCODETRON_VFR_MIN_FPS", QByteArray::number(savedMin));
+	qputenv("ENCODETRON_VFR_MIN_FPS", QByteArray::number(savedMin)); encodetron_set_vfr((ui->outputMode->currentIndex() == 1 && savedVfr == 1) ? 1 : 0, savedMin);
 
 	uint32_t fpsType = config_get_uint(main->Config(), "Video", "FPSType");
 	if (fpsType > 2) {
@@ -4043,7 +4044,7 @@ void OBSBasicSettings::SaveVideoSettings()
 	config_set_int(main->Config(), "Video", "EncodetronFrameRateMode", vfrIdx);
 	config_set_int(main->Config(), "Video", "EncodetronVFRMinFPS", vfrMin);
 	qputenv("ENCODETRON_VFR", vfrIdx == 1 ? "1" : "0");
-	qputenv("ENCODETRON_VFR_MIN_FPS", QByteArray::number(vfrMin));
+	qputenv("ENCODETRON_VFR_MIN_FPS", QByteArray::number(vfrMin)); encodetron_set_vfr(vfrIdx, vfrMin);
 }
 
 void OBSBasicSettings::SaveAdvancedSettings()

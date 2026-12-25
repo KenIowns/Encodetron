@@ -1,3 +1,4 @@
+extern "C" void encodetron_set_vfr(int mode, int min_fps);
 #if defined(__FreeBSD__) || defined(__OpenBSD__) || defined(__NetBSD__) || defined(__DragonFly__)
 #include <sys/types.h>
 #include <sys/sysctl.h>
@@ -813,9 +814,9 @@ void OBSBasic::InitBasicConfigDefaults2()
 
 bool OBSBasic::InitBasicConfig()
 {
-	auto syncProfileVfr = [this]() { if (!activeConfiguration) return; int m = (int)config_get_int(activeConfiguration, "Video", "EncodetronFrameRateMode"); int mn = (int)config_get_int(activeConfiguration, "Video", "EncodetronVFRMinFPS"); if (mn < 1 || mn > 1000) mn = 5; qputenv("ENCODETRON_VFR", m == 1 ? "1" : "0"); qputenv("ENCODETRON_VFR_MIN_FPS", QByteArray::number(mn)); };
+	auto syncProfileVfr = [this]() { if (!activeConfiguration) return; int m = (int)config_get_int(activeConfiguration, "Video", "EncodetronFrameRateMode"); int mn = (int)config_get_int(activeConfiguration, "Video", "EncodetronVFRMinFPS"); if (mn < 1 || mn > 1000) mn = 5; qputenv("ENCODETRON_VFR", m == 1 ? "1" : "0"); qputenv("ENCODETRON_VFR_MIN_FPS", QByteArray::number(mn)); encodetron_set_vfr(m, mn); };
 	ProfileScope("OBSBasic::InitBasicConfig");
-	QTimer::singleShot(0, this, [this]() { if (!activeConfiguration) return; int m = (int)config_get_int(activeConfiguration, "Video", "EncodetronFrameRateMode"); int mn = (int)config_get_int(activeConfiguration, "Video", "EncodetronVFRMinFPS"); if (mn < 1 || mn > 1000) mn = 5; qputenv("ENCODETRON_VFR", m == 1 ? "1" : "0"); qputenv("ENCODETRON_VFR_MIN_FPS", QByteArray::number(mn)); });
+	QTimer::singleShot(0, this, [this]() { if (!activeConfiguration) return; int m = (int)config_get_int(activeConfiguration, "Video", "EncodetronFrameRateMode"); int mn = (int)config_get_int(activeConfiguration, "Video", "EncodetronVFRMinFPS"); if (mn < 1 || mn > 1000) mn = 5; qputenv("ENCODETRON_VFR", m == 1 ? "1" : "0"); qputenv("ENCODETRON_VFR_MIN_FPS", QByteArray::number(mn)); encodetron_set_vfr(m, mn); });
 
 	RefreshProfiles(true);
 
