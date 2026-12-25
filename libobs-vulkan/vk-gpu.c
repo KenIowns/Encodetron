@@ -1,3 +1,6 @@
+#ifdef _WIN32
+#include <windows.h>
+#endif
 #include "vk-internal.h"
 
 typedef struct { int sType; const void *pNext; VkFlags flags; uint32_t queueFamilyIndex; } VkCommandPoolCreateInfo;
@@ -117,9 +120,47 @@ void vk_gpu_destroy_pipeline(VkDevice dev)
         if (g_fence && p_vkDestroyFence) { p_vkDestroyFence(dev, g_fence, NULL); g_fence = 0; }
         if (g_cmd_pool && p_vkDestroyCommandPool) { p_vkDestroyCommandPool(dev, g_cmd_pool, NULL); g_cmd_pool = NULL; g_cmd_buf = NULL; }
 }
-#if defined(_WIN32) || defined(__APPLE__)
 void vk_present_to_window(void *disp_in, uint32_t win_id, uint8_t *buf, uint32_t w, uint32_t h)
 {
+        if (vk_present_wayland(disp_in, buf, w, h)) return;
+#if defined(_WIN32)
+        HWND hw = (HWND)disp_in;
+        if (hw && buf && w > 0 && h > 0) {
+                uint32_t bi[10] = {40, w, (uint32_t)(-(int32_t)h), (32u << 16) | 1u, 0, w * h * 4, 0, 0, 0, 0};
+                HDC dc = GetDC(hw);
+                if (dc) { StretchDIBits(dc, 0, 0, (int)w, (int)h, 0, 0, (int)w, (int)h, buf, (const BITMAPINFO *)bi, DIB_RGB_COLORS, SRCCOPY); ReleaseDC(hw, dc); }
+        }
+        UNUSED_PARAMETER(win_id);
+#elif !defined(__APPLE__)
+        static void *xlib = NULL;
+        static void *(*pXOpenDisplay)(const char *) = NULL;
+        static void *(*pXDefaultGC)(void *, int) = NULL;
+        static int (*pXDefaultScreen)(void *) = NULL;
+        static void *(*pXDefaultVisual)(void *, int) = NULL;
+        static void *(*pXCreateImage)(void *, void *, unsigned int, int, int, char *, unsigned int, unsigned int, int, int) = NULL;
+        static int (*pXPutImage)(void *, unsigned long, void *, void *, int, int, int, int, unsigned int, unsigned int) = NULL;
+        static int (*pXFlush)(void *) = NULL;
+        static void *dpy = NULL;
+        if (!xlib) {
+                xlib = os_dlopen("libX11.so.6");
+                if (xlib) {
+                        pXOpenDisplay = (void *(*)(const char *))os_dlsym(xlib, "XOpenDisplay");
+                        pXDefaultGC = (void *(*)(void *, int))os_dlsym(xlib, "XDefaultGC");
+                        pXDefaultScreen = (int (*)(void *))os_dlsym(xlib, "XDefaultScreen");
+                        pXDefaultVisual = (void *(*)(void *, int))os_dlsym(xlib, "XDefaultVisual");
+                        pXCreateImage = (void *(*)(void *, void *, unsigned int, int, int, char *, unsigned int, unsigned int, int, int))os_dlsym(xlib, "XCreateImage");
+                        pXPutImage = (int (*)(void *, unsigned long, void *, void *, int, int, int, int, unsigned int, unsigned int))os_dlsym(xlib, "XPutImage");
+                        pXFlush = (int (*)(void *))os_dlsym(xlib, "XFlush");
+                }
+        }
+        if (!dpy && pXOpenDisplay) dpy = disp_in ? disp_in : pXOpenDisplay(NULL);
+        if (dpy && win_id && buf && w > 0 && h > 0 && pXCreateImage && pXPutImage && pXDefaultScreen && pXDefaultVisual && pXDefaultGC) {
+                int scr = pXDefaultScreen(dpy);
+                void *img = pXCreateImage(dpy, pXDefaultVisual(dpy, scr), 24, 2, 0, (char *)buf, w, h, 32, (int)(w * 4));
+                if (img) { pXPutImage(dpy, (unsigned long)win_id, pXDefaultGC(dpy, scr), img, 0, 0, 0, 0, w, h); *((void **)img) = NULL; free(img); }
+                if (pXFlush) pXFlush(dpy);
+        }
+#else
         UNUSED_PARAMETER(disp_in); UNUSED_PARAMETER(win_id); UNUSED_PARAMETER(buf); UNUSED_PARAMETER(w); UNUSED_PARAMETER(h);
-}
 #endif
+}
