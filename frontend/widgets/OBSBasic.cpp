@@ -908,6 +908,11 @@ void OBSBasic::OBSInit()
 	if (!InitBasicConfig()) {
 		throw "Failed to load basic.ini";
 	}
+	int bootVfr = (int)config_get_int(Config(), "Video", "EncodetronFrameRateMode");
+	int bootVfrMin = (int)config_get_int(Config(), "Video", "EncodetronVFRMinFPS");
+	if (bootVfrMin < 1 || bootVfrMin > 1000) bootVfrMin = 5;
+	qputenv("ENCODETRON_VFR", bootVfr == 1 ? "1" : "0");
+	qputenv("ENCODETRON_VFR_MIN_FPS", QByteArray::number(bootVfrMin));
 	if (!ResetAudio()) {
 		throw "Failed to initialize audio";
 	}

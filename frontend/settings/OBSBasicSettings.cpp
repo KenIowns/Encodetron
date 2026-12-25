@@ -846,7 +846,7 @@ OBSBasicSettings::OBSBasicSettings(QWidget *parent)
 	auto syncVfrUi = [this, vfrLbl, vfrMode, vfrMinLbl, vfrMinSpin]() {
 		bool exp = (ui->outputMode->currentIndex() == 1);
 		bool isVfr = exp && (vfrMode->currentIndex() == 1);
-		vfrLbl->setVisible(exp); vfrMode->setVisible(exp); vfrMinLbl->setVisible(isVfr); vfrMinSpin->setVisible(isVfr); qputenv("ENCODETRON_VFR", isVfr ? "1" : "0");
+		vfrLbl->setVisible(exp); vfrMode->setVisible(exp); vfrMinLbl->setVisible(isVfr); vfrMinSpin->setVisible(isVfr);
 	};
 	HookWidget(vfrMode, COMBO_CHANGED, VIDEO_CHANGED);
 	HookWidget(vfrMinSpin, SCROLL_CHANGED, VIDEO_CHANGED);
