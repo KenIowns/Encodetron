@@ -813,7 +813,9 @@ void OBSBasic::InitBasicConfigDefaults2()
 
 bool OBSBasic::InitBasicConfig()
 {
+	auto syncProfileVfr = [this]() { if (!activeConfiguration) return; int m = (int)config_get_int(activeConfiguration, "Video", "EncodetronFrameRateMode"); int mn = (int)config_get_int(activeConfiguration, "Video", "EncodetronVFRMinFPS"); if (mn < 1 || mn > 1000) mn = 5; qputenv("ENCODETRON_VFR", m == 1 ? "1" : "0"); qputenv("ENCODETRON_VFR_MIN_FPS", QByteArray::number(mn)); };
 	ProfileScope("OBSBasic::InitBasicConfig");
+	QTimer::singleShot(0, this, [this]() { if (!activeConfiguration) return; int m = (int)config_get_int(activeConfiguration, "Video", "EncodetronFrameRateMode"); int mn = (int)config_get_int(activeConfiguration, "Video", "EncodetronVFRMinFPS"); if (mn < 1 || mn > 1000) mn = 5; qputenv("ENCODETRON_VFR", m == 1 ? "1" : "0"); qputenv("ENCODETRON_VFR_MIN_FPS", QByteArray::number(mn)); });
 
 	RefreshProfiles(true);
 
@@ -908,11 +910,6 @@ void OBSBasic::OBSInit()
 	if (!InitBasicConfig()) {
 		throw "Failed to load basic.ini";
 	}
-	int bootVfr = (int)config_get_int(Config(), "Video", "EncodetronFrameRateMode");
-	int bootVfrMin = (int)config_get_int(Config(), "Video", "EncodetronVFRMinFPS");
-	if (bootVfrMin < 1 || bootVfrMin > 1000) bootVfrMin = 5;
-	qputenv("ENCODETRON_VFR", bootVfr == 1 ? "1" : "0");
-	qputenv("ENCODETRON_VFR_MIN_FPS", QByteArray::number(bootVfrMin));
 	if (!ResetAudio()) {
 		throw "Failed to initialize audio";
 	}
