@@ -1251,7 +1251,7 @@ bool obs_graphics_thread_loop(struct obs_graphics_context *context)
 		if (dyn_interval < context->interval || dyn_interval > max_interval) dyn_interval = context->interval;
 		uint64_t cur_hash = 0;
 		int dt = gs_get_device_type();
-		gs_texture_t *mt = obs_get_main_texture();
+		gs_texture_t *mt = (obs->video.mixes.num > 0) ? obs->video.mixes.array[0]->render_texture : NULL;
 		uint8_t *fb_ptr = (dt == GS_DEVICE_VULKAN || dt == GS_DEVICE_DIRECT3D_12 || dt == GS_DEVICE_DIRECT3D_9) ? (uint8_t *)gs_texture_get_obj(mt) : NULL;
 		uint32_t rw = gs_texture_get_width(mt), rh = gs_texture_get_height(mt);
 		if (fb_ptr && rw > 0 && rh > 0) {
@@ -1270,6 +1270,9 @@ bool obs_graphics_thread_loop(struct obs_graphics_context *context)
 			if (dyn_interval > max_interval) dyn_interval = max_interval;
 		} else if (scene_changed) {
 			dyn_interval = context->interval;
+		} else if (cur_hash == 0 && dyn_interval > context->interval && frame_time_ns < (dyn_interval * 85ULL) / 100ULL) {
+			uint64_t step = context->interval / 2ULL;
+			dyn_interval = (dyn_interval > context->interval + step) ? (dyn_interval - step) : context->interval;
 		} else if (cur_hash != 0 && dyn_interval < max_interval) {
 			uint64_t step = context->interval;
 			dyn_interval = (dyn_interval + step < max_interval) ? (dyn_interval + step) : max_interval;
