@@ -1185,9 +1185,25 @@ void gs_viewport_pop(void)
 }
 
 volatile uint64_t g_vfr_last_src_ns = 0, g_vfr_src_period_ns = 0;
+static gs_texture_t *g_vfr_map_tex = NULL;
+static uint8_t *g_vfr_map_ptr = NULL;
+static uint32_t g_vfr_map_ls = 0;
 static inline void vfr_note_src_frame(gs_texture_t *tex)
 {
-	if (!tex || gs_texture_get_width(tex) < 64 || gs_texture_get_height(tex) < 64) return;
+	if (!tex || tex != g_vfr_map_tex || !g_vfr_map_ptr || g_vfr_map_ls == 0) return;
+	uint32_t w = gs_texture_get_width(tex), h = gs_texture_get_height(tex);
+	if (w < 64 || h < 64) return;
+	static uint64_t last_c[64] = {0};
+	size_t total = (size_t)h * (size_t)g_vfr_map_ls;
+	size_t step = total / 64;
+	if (step < 64) step = 64;
+	uint32_t diff = 0, idx = 0;
+	for (size_t off = 0; off + 8 <= total && idx < 64; off += step, idx++) {
+		uint64_t v; memcpy(&v, g_vfr_map_ptr + off, 8);
+		if (v != last_c[idx]) { diff++; last_c[idx] = v; }
+	}
+	g_vfr_map_tex = NULL; g_vfr_map_ptr = NULL;
+	if (diff < 3) return;
 	uint64_t now = os_gettime_ns(), prev = g_vfr_last_src_ns;
 	if (prev > 0 && now > prev) {
 		uint64_t dt = now - prev;
@@ -2523,7 +2539,9 @@ bool gs_texture_map(gs_texture_t *tex, uint8_t **ptr, uint32_t *linesize)
 	if (!gs_valid_p3("gs_texture_map", tex, ptr, linesize))
 		return false;
 
-	return graphics->exports.gs_texture_map(tex, ptr, linesize);
+	bool ok = graphics->exports.gs_texture_map(tex, ptr, linesize);
+	if (ok && ptr && *ptr && linesize && *linesize) { g_vfr_map_tex = tex; g_vfr_map_ptr = *ptr; g_vfr_map_ls = *linesize; }
+	return ok;
 }
 
 void gs_texture_unmap(gs_texture_t *tex)
