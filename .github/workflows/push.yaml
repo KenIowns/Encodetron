@@ -119,7 +119,7 @@ jobs:
         shell: pwsh
         run: |
           $vcpkg = if (Test-Path "C:\vcpkg\vcpkg.exe") { "C:\vcpkg" } else { git clone --depth 1 https://github.com C:\vcpkg; & C:\vcpkg\bootstrap-vcpkg.bat -disableMetrics; "C:\vcpkg" }
-          & "$vcpkg\vcpkg.exe" install --triplet x86-windows simde zlib jansson curl mbedtls x264 "ffmpeg[x264]"
+          & "$vcpkg\vcpkg.exe" install --triplet x86-windows simde uthash zlib jansson curl mbedtls x264 "ffmpeg[x264]"
 
       - name: Configure & Build 32-Bit Win32 Encodetron Core + Direct3D 9 / OpenGL
         shell: pwsh
@@ -180,10 +180,10 @@ jobs:
         run: |
           sudo dpkg --add-architecture i386
           sudo apt-get update
-          sudo apt-get install -y gcc-i686-linux-gnu g++-i686-linux-gnu pkg-config cmake ninja-build extra-cmake-modules libsimde-dev \
+          sudo apt-get install -y gcc-i686-linux-gnu g++-i686-linux-gnu pkg-config cmake ninja-build extra-cmake-modules libsimde-dev uthash-dev \
             zlib1g-dev:i386 libjansson-dev:i386 libcurl4-openssl-dev:i386 libmbedtls-dev:i386 \
             libx264-dev:i386 libavcodec-dev:i386 libavformat-dev:i386 libavutil-dev:i386 \
-            libswscale-dev:i386 libswresample-dev:i386 libgl-dev:i386 libx11-dev:i386 libwayland-dev:i386
+            libswscale-dev:i386 libswresample-dev:i386 libavdevice-dev:i386 libavfilter-dev:i386 libgl-dev:i386 libx11-dev:i386 libwayland-dev:i386
 
       - name: Configure & Build 32-Bit Linux (i686)
         run: |
@@ -221,10 +221,10 @@ jobs:
           sudo python3 -c "p=\"/etc/apt/sources.list.d/ubuntu.sources\"; open(p,\"w\").write(open(p).read().replace(\"Types: deb\",\"Types: deb\nArchitectures: amd64\"))" || true
           echo "deb [arch=armhf] http://https://ubuntu.com noble main universe" | sudo tee /etc/apt/sources.list.d/armhf.list
           sudo apt-get update
-          sudo apt-get install -y gcc-arm-linux-gnueabihf g++-arm-linux-gnueabihf pkg-config cmake ninja-build extra-cmake-modules libsimde-dev \
+          sudo apt-get install -y gcc-arm-linux-gnueabihf g++-arm-linux-gnueabihf pkg-config cmake ninja-build extra-cmake-modules libsimde-dev uthash-dev \
             zlib1g-dev:armhf libjansson-dev:armhf libcurl4-openssl-dev:armhf libmbedtls-dev:armhf \
             libx264-dev:armhf libavcodec-dev:armhf libavformat-dev:armhf libavutil-dev:armhf \
-            libswscale-dev:armhf libswresample-dev:armhf libgl-dev:armhf libx11-dev:armhf libwayland-dev:armhf
+            libswscale-dev:armhf libswresample-dev:armhf libavdevice-dev:armhf libavfilter-dev:armhf libgl-dev:armhf libx11-dev:armhf libwayland-dev:armhf
 
       - name: Configure & Build 32-Bit Linux (ARMv7)
         run: |
