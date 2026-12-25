@@ -1247,35 +1247,38 @@ bool obs_graphics_thread_loop(struct obs_graphics_context *context)
 		if (min_fps > 1000ULL) min_fps = 1000ULL;
 		uint64_t max_interval = 1000000000ULL / min_fps;
 		if (max_interval < context->interval) max_interval = context->interval;
-		static uint64_t dyn_interval = 0, last_hash = 0;
+		static uint64_t dyn_interval = 0, last_samples[256] = {0};
+		static uint32_t idle_frames = 0;
 		if (dyn_interval < context->interval || dyn_interval > max_interval) dyn_interval = context->interval;
-		uint64_t cur_hash = 0;
 		int dt = gs_get_device_type();
 		gs_texture_t *mt = (obs->video.mixes.num > 0) ? obs->video.mixes.array[0]->render_texture : NULL;
 		uint8_t *fb_ptr = (dt == GS_DEVICE_VULKAN || dt == GS_DEVICE_DIRECT3D_12 || dt == GS_DEVICE_DIRECT3D_9) ? (uint8_t *)gs_texture_get_obj(mt) : NULL;
 		uint32_t rw = gs_texture_get_width(mt), rh = gs_texture_get_height(mt);
+		uint32_t changed_blocks = 0, valid_blocks = 0;
 		if (fb_ptr && rw > 0 && rh > 0) {
 			size_t bytes = (size_t)rw * (size_t)rh * 4;
 			size_t stride = bytes / 256;
 			if (stride < 64) stride = 64;
-			for (size_t i = 0; i + 8 <= bytes; i += stride) {
+			for (size_t i = 0; i + 8 <= bytes && valid_blocks < 256; i += stride, valid_blocks++) {
 				uint64_t v; memcpy(&v, fb_ptr + i, 8);
-				cur_hash = (cur_hash ^ v) * 1099511628211ULL;
+				if (v != last_samples[valid_blocks]) { changed_blocks++; last_samples[valid_blocks] = v; }
 			}
 		}
-		bool scene_changed = (cur_hash != 0 && cur_hash != last_hash);
-		last_hash = cur_hash;
 		if (frame_time_ns > (dyn_interval * 120ULL) / 100ULL) {
 			dyn_interval = (frame_time_ns * 110ULL) / 100ULL;
 			if (dyn_interval > max_interval) dyn_interval = max_interval;
-		} else if (scene_changed) {
+			idle_frames = 0;
+		} else if (valid_blocks > 0 && changed_blocks >= 4) {
 			dyn_interval = context->interval;
-		} else if (cur_hash == 0 && dyn_interval > context->interval && frame_time_ns < (dyn_interval * 85ULL) / 100ULL) {
+			idle_frames = 0;
+		} else if (valid_blocks > 0) {
+			if (++idle_frames >= 15 && dyn_interval < max_interval) {
+				uint64_t step = context->interval;
+				dyn_interval = (dyn_interval + step < max_interval) ? (dyn_interval + step) : max_interval;
+			}
+		} else if (dyn_interval > context->interval && frame_time_ns < (dyn_interval * 85ULL) / 100ULL) {
 			uint64_t step = context->interval / 2ULL;
 			dyn_interval = (dyn_interval > context->interval + step) ? (dyn_interval - step) : context->interval;
-		} else if (cur_hash != 0 && dyn_interval < max_interval) {
-			uint64_t step = context->interval;
-			dyn_interval = (dyn_interval + step < max_interval) ? (dyn_interval + step) : max_interval;
 		}
 		eff_interval = dyn_interval;
 	}
