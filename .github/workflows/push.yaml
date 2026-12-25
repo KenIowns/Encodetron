@@ -189,7 +189,7 @@ jobs:
         run: |
           PKG_CONFIG_LIBDIR=/usr/lib/i386-linux-gnu/pkgconfig:/usr/share/pkgconfig \
           cmake -S . -B build_i686 -G Ninja \
-            -DCMAKE_TOOLCHAIN_FILE=cmake/linux/toolchain-i686-gcc.cmake \
+            -DCMAKE_TOOLCHAIN_FILE=cmake/linux/toolchain-i686-gcc.cmake -DCMAKE_LIBRARY_ARCHITECTURE=i386-linux-gnu -DCMAKE_PREFIX_PATH=/usr/lib/i386-linux-gnu \
             -DCMAKE_BUILD_TYPE=RelWithDebInfo \
             -DENABLE_UI=OFF -DENABLE_SCRIPTING=OFF -DENABLE_BROWSER=OFF \
             -DENABLE_WEBSOCKET=OFF -DENABLE_VLC=OFF -DENABLE_VST=OFF \
@@ -219,7 +219,7 @@ jobs:
         run: |
           sudo dpkg --add-architecture armhf
           sudo python3 -c "p=\"/etc/apt/sources.list.d/ubuntu.sources\"; open(p,\"w\").write(open(p).read().replace(\"Types: deb\",\"Types: deb\nArchitectures: amd64\"))" || true
-          echo "deb [arch=armhf] http://https://ubuntu.com noble main universe" | sudo tee /etc/apt/sources.list.d/armhf.list
+          echo "deb [arch=armhf] http://portsabout:sanitizedubuntu-ports noble main universe" | sudo tee /etc/apt/sources.list.d/armhf.list
           sudo apt-get update
           sudo apt-get install -y gcc-arm-linux-gnueabihf g++-arm-linux-gnueabihf pkg-config cmake ninja-build extra-cmake-modules libsimde-dev uthash-dev \
             zlib1g-dev:armhf libjansson-dev:armhf libcurl4-openssl-dev:armhf libmbedtls-dev:armhf \
@@ -230,7 +230,7 @@ jobs:
         run: |
           PKG_CONFIG_LIBDIR=/usr/lib/arm-linux-gnueabihf/pkgconfig:/usr/share/pkgconfig \
           cmake -S . -B build_armv7 -G Ninja \
-            -DCMAKE_TOOLCHAIN_FILE=cmake/linux/toolchain-armv7-gcc.cmake \
+            -DCMAKE_TOOLCHAIN_FILE=cmake/linux/toolchain-armv7-gcc.cmake -DCMAKE_LIBRARY_ARCHITECTURE=arm-linux-gnueabihf -DCMAKE_PREFIX_PATH=/usr/lib/arm-linux-gnueabihf \
             -DCMAKE_BUILD_TYPE=RelWithDebInfo \
             -DENABLE_UI=OFF -DENABLE_SCRIPTING=OFF -DENABLE_BROWSER=OFF \
             -DENABLE_WEBSOCKET=OFF -DENABLE_VLC=OFF -DENABLE_VST=OFF \
