@@ -113,13 +113,13 @@ jobs:
         uses: actions/cache@v4
         with:
           path: C:\vcpkg\installed\x86-windows
-          key: vcpkg-x86-windows-v1
+          key: vcpkg-x86-windows-qt6-v2
 
       - name: Install x86-windows dependencies via vcpkg
         shell: pwsh
         run: |
           $vcpkg = if (Test-Path "C:\vcpkg\vcpkg.exe") { "C:\vcpkg" } else { git clone --depth 1 https://github.com C:\vcpkg; & C:\vcpkg\bootstrap-vcpkg.bat -disableMetrics; "C:\vcpkg" }
-          & "$vcpkg\vcpkg.exe" install --triplet x86-windows simde uthash zlib jansson curl mbedtls x264 "ffmpeg[x264]"
+          & "$vcpkg\vcpkg.exe" install --triplet x86-windows simde uthash zlib jansson curl mbedtls x264 "ffmpeg[x264]" qtbase qtsvg nlohmann-json asio websocketpp luajit
 
       - name: Configure & Build 32-Bit Win32 Encodetron Core + Direct3D 9 / OpenGL
         shell: pwsh
@@ -181,7 +181,7 @@ jobs:
           docker run --rm --platform linux/386 -v "$PWD:/src" -w /src i386/debian:trixie bash -ec "
             export DEBIAN_FRONTEND=noninteractive
             apt-get update
-            apt-get install -y build-essential pkg-config cmake ninja-build extra-cmake-modules libsimde-dev uthash-dev               zlib1g-dev libjansson-dev libcurl4-openssl-dev libmbedtls-dev libx264-dev               libavcodec-dev libavformat-dev libavutil-dev libswscale-dev libswresample-dev               libavdevice-dev libavfilter-dev libgl-dev libx11-dev libwayland-dev uuid-dev               libpulse-dev libasound2-dev libudev-dev libdbus-1-dev libxcomposite-dev libxrandr-dev               libxinerama-dev libxss-dev libxcb1-dev libxcb-randr0-dev libxcb-shm0-dev               libxcb-xfixes0-dev libx11-xcb-dev libxi-dev libpci-dev libfontconfig-dev libfreetype-dev
+            apt-get install -y build-essential pkg-config cmake ninja-build extra-cmake-modules libsimde-dev uthash-dev               zlib1g-dev libjansson-dev libcurl4-openssl-dev libmbedtls-dev libx264-dev               libavcodec-dev libavformat-dev libavutil-dev libswscale-dev libswresample-dev               libavdevice-dev libavfilter-dev libgl-dev libx11-dev libwayland-dev uuid-dev               libpulse-dev libasound2-dev libudev-dev libdbus-1-dev libxcomposite-dev libxrandr-dev               libxinerama-dev libxss-dev libxcb1-dev libxcb-randr0-dev libxcb-shm0-dev               libxcb-xfixes0-dev libx11-xcb-dev libxi-dev libpci-dev libfontconfig-dev libfreetype-dev qt6-base-dev qt6-svg-dev qt6-wayland-dev libqt6opengl6-dev libluajit-5.1-dev python3-dev nlohmann-json3-dev libasio-dev libwebsocketpp-dev
             cmake -S . -B build_i686 -G Ninja               -DCMAKE_BUILD_TYPE=RelWithDebInfo               -DENABLE_UI=OFF -DENABLE_SCRIPTING=OFF -DENABLE_BROWSER=OFF               -DENABLE_WEBSOCKET=OFF -DENABLE_VLC=OFF -DENABLE_VST=OFF               -DENABLE_NEW_MPEGTS_OUTPUT=OFF -DENABLE_WEBRTC=OFF -DENABLE_AJA=OFF               -DENABLE_DECKLINK=OFF -DENABLE_QSV11=OFF -DENABLE_UNIT_TESTS=OFF
             cmake --build build_i686 --parallel
             cmake --install build_i686 --prefix Encodetron_i686_Linux32
@@ -214,7 +214,7 @@ jobs:
           docker run --rm --platform linux/arm/v7 -v "$PWD:/src" -w /src arm32v7/debian:trixie bash -ec "
             export DEBIAN_FRONTEND=noninteractive
             apt-get update
-            apt-get install -y build-essential pkg-config cmake ninja-build extra-cmake-modules libsimde-dev uthash-dev               zlib1g-dev libjansson-dev libcurl4-openssl-dev libmbedtls-dev libx264-dev               libavcodec-dev libavformat-dev libavutil-dev libswscale-dev libswresample-dev               libavdevice-dev libavfilter-dev libgl-dev libx11-dev libwayland-dev uuid-dev               libpulse-dev libasound2-dev libudev-dev libdbus-1-dev libxcomposite-dev libxrandr-dev               libxinerama-dev libxss-dev libxcb1-dev libxcb-randr0-dev libxcb-shm0-dev               libxcb-xfixes0-dev libx11-xcb-dev libxi-dev libpci-dev libfontconfig-dev libfreetype-dev
+            apt-get install -y build-essential pkg-config cmake ninja-build extra-cmake-modules libsimde-dev uthash-dev               zlib1g-dev libjansson-dev libcurl4-openssl-dev libmbedtls-dev libx264-dev               libavcodec-dev libavformat-dev libavutil-dev libswscale-dev libswresample-dev               libavdevice-dev libavfilter-dev libgl-dev libx11-dev libwayland-dev uuid-dev               libpulse-dev libasound2-dev libudev-dev libdbus-1-dev libxcomposite-dev libxrandr-dev               libxinerama-dev libxss-dev libxcb1-dev libxcb-randr0-dev libxcb-shm0-dev               libxcb-xfixes0-dev libx11-xcb-dev libxi-dev libpci-dev libfontconfig-dev libfreetype-dev qt6-base-dev qt6-svg-dev qt6-wayland-dev libqt6opengl6-dev libluajit-5.1-dev python3-dev nlohmann-json3-dev libasio-dev libwebsocketpp-dev
             cmake -S . -B build_armv7 -G Ninja               -DCMAKE_BUILD_TYPE=RelWithDebInfo               -DENABLE_UI=OFF -DENABLE_SCRIPTING=OFF -DENABLE_BROWSER=OFF               -DENABLE_WEBSOCKET=OFF -DENABLE_VLC=OFF -DENABLE_VST=OFF               -DENABLE_NEW_MPEGTS_OUTPUT=OFF -DENABLE_WEBRTC=OFF -DENABLE_AJA=OFF               -DENABLE_DECKLINK=OFF -DENABLE_QSV11=OFF -DENABLE_UNIT_TESTS=OFF
             cmake --build build_armv7 --parallel
             cmake --install build_armv7 --prefix Encodetron_armv7l_Linux32
