@@ -43,6 +43,9 @@ void vk_gpu_blit_convert(uint8_t *dst, uint32_t dw, uint32_t dh, uint32_t dls, e
                         if (sf16) {
                                 const uint16_t *sp16 = (const uint16_t *)(srow + (size_t)sx * 8);
                                 r = f16_to_u8(*sp16); g = f16_to_u8(*(sp16 + 1)); b = f16_to_u8(*(sp16 + 2)); a = f16_to_u8(*(sp16 + 3));
+                        } else if (sfmt == GS_R8 || sfmt == GS_A8) {
+                                uint8_t yv = *(srow + sx);
+                                r = yv; g = yv; b = yv; a = 255;
                         } else {
                                 const uint8_t *sp = srow + (size_t)sx * 4;
                                 r = sbgr ? *(sp + 2) : *sp; g = *(sp + 1); b = sbgr ? *sp : *(sp + 2); a = *(sp + 3);
