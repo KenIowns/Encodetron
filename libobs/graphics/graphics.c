@@ -2518,6 +2518,7 @@ bool gs_texture_map(gs_texture_t *tex, uint8_t **ptr, uint32_t *linesize)
 
 void gs_texture_unmap(gs_texture_t *tex)
 {
+	if (tex && gs_texture_get_width(tex) >= 64 && gs_texture_get_height(tex) >= 64) g_vfr_tex_updates++;
 	graphics_t *graphics = thread_graphics;
 
 	if (!gs_valid_p("gs_texture_unmap", tex))
