@@ -100,7 +100,7 @@ jobs:
 
 
   build-windows-win32:
-    name: Windows 32-Bit (x86 / Win9x-XP-Win11) 🪟
+    name: Windows 32-Bit (x86 / Win9x-XP-Win11 Full Stack) 🪟
     runs-on: windows-latest
     permissions:
       contents: write
@@ -108,66 +108,31 @@ jobs:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
         with:
           submodules: recursive
-
-      - name: Cache x86-windows vcpkg packages
-        uses: actions/cache@v4
+      - uses: actions/cache@v4
         with:
           path: C:\vcpkg\installed\x86-windows
-          key: vcpkg-x86-windows-qt6-v2
-
-      - name: Install x86-windows dependencies via vcpkg
+          key: vcpkg-x86-windows-full-v3
+      - name: Install x86-windows full stack
         shell: pwsh
         run: |
-          $vcpkg = if (Test-Path "C:\vcpkg\vcpkg.exe") { "C:\vcpkg" } else { git clone --depth 1 https://github.com C:\vcpkg; & C:\vcpkg\bootstrap-vcpkg.bat -disableMetrics; "C:\vcpkg" }
-          & "$vcpkg\vcpkg.exe" install --triplet x86-windows simde uthash zlib jansson curl mbedtls x264 "ffmpeg[x264]" qtbase qtsvg nlohmann-json asio websocketpp luajit
-
-      - name: Configure & Build 32-Bit Win32 Encodetron Core + Direct3D 9 / OpenGL
+          $v = if (Test-Path "C:\vcpkg\vcpkg.exe") { "C:\vcpkg" } else { git clone --depth 1 https://github.com C:\vcpkg; & C:\vcpkg\bootstrap-vcpkg.bat -disableMetrics; "C:\vcpkg" }
+          & "$v\vcpkg.exe" install --triplet x86-windows simde uthash zlib jansson curl mbedtls x264 x265 svt-av1 "ffmpeg[x264,x265,opus,vorbis,mp3lame,vpx,dav1d]" qtbase qtsvg nlohmann-json asio websocketpp luajit libdatachannel
+      - name: Build Win32 Encodetron
         shell: pwsh
         run: |
-          cmake -S . -B build_win32 -A Win32 `
-            -DCMAKE_TOOLCHAIN_FILE="C:\vcpkg\scripts\buildsystems\vcpkg.cmake" `
-            -DVCPKG_TARGET_TRIPLET=x86-windows `
-            -DENABLE_WIN9X=ON `
-            -DENABLE_UI=OFF `
-            -DENABLE_SCRIPTING=OFF `
-            -DENABLE_BROWSER=OFF `
-            -DENABLE_WEBSOCKET=OFF `
-            -DENABLE_VLC=OFF `
-            -DENABLE_VST=OFF `
-            -DENABLE_NEW_MPEGTS_OUTPUT=OFF `
-            -DENABLE_WEBRTC=OFF `
-            -DENABLE_AJA=OFF `
-            -DENABLE_DECKLINK=OFF `
-            -DENABLE_QSV11=OFF `
-            -DENABLE_NVENC=OFF `
-            -DENABLE_UNIT_TESTS=OFF `
-            -DOBS_PRODUCE_PDB=OFF
+          cmake -S . -B build_win32 -A Win32 -DCMAKE_TOOLCHAIN_FILE="C:\vcpkg\scripts\buildsystems\vcpkg.cmake" -DVCPKG_TARGET_TRIPLET=x86-windows -DENABLE_WIN9X=ON -DENABLE_UI=ON -DENABLE_SCRIPTING=ON -DENABLE_BROWSER=OFF -DENABLE_WEBSOCKET=ON -DENABLE_VLC=OFF -DENABLE_VST=ON -DENABLE_NEW_MPEGTS_OUTPUT=OFF -DENABLE_WEBRTC=ON -DENABLE_AJA=OFF -DENABLE_DECKLINK=OFF -DENABLE_QSV11=OFF -DENABLE_NVENC=OFF -DENABLE_UNIT_TESTS=OFF -DOBS_PRODUCE_PDB=OFF
           cmake --build build_win32 --config RelWithDebInfo --parallel
-
-      - name: Package Encodetron_x86_Win32.zip
-        shell: pwsh
-        run: |
           cmake --install build_win32 --config RelWithDebInfo --prefix Encodetron_x86_Win32
           Copy-Item packaging\windows-win9x\Install-Encodetron-Win98.bat Encodetron_x86_Win32\
-          New-Item -ItemType Directory -Force -Path Encodetron_x86_Win32\config\obs-studio | Out-Null
-          Set-Content -Path Encodetron_x86_Win32\config\obs-studio\global.ini -Value "[Video]`r`nRenderer=Direct3D 9`r`n[General]`r`nLanguage=de-DE"
           Compress-Archive -Path Encodetron_x86_Win32\* -DestinationPath Encodetron_x86_Win32.zip -Force
-
-      - name: Upload 32-Bit Windows Artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: Encodetron_x86_Win32
-          path: Encodetron_x86_Win32.zip
-
-      - name: Attach Encodetron_x86_Win32.zip to Release 1.0
+      - name: Upload Win32 to Release 1.0
         env:
           GH_TOKEN: ${{ github.token }}
         shell: pwsh
-        run: |
-          gh release upload 1.0 Encodetron_x86_Win32.zip --clobber
+        run: gh release upload 1.0 Encodetron_x86_Win32.zip --clobber
 
   build-linux-i686:
-    name: Linux 32-Bit (x86 / i686) 🐧
+    name: Linux 32-Bit (x86 / i686 Full Stack) 🐧
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -175,32 +140,25 @@ jobs:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
         with:
           submodules: recursive
-
-      - name: Build 32-Bit Linux (i686) in official i386/debian:trixie container
+      - name: Build Full 32-Bit Stack
         run: |
           docker run --rm --platform linux/386 -v "$PWD:/src" -w /src i386/debian:trixie bash -ec "
-            export DEBIAN_FRONTEND=noninteractive
-            apt-get update
-            apt-get install -y build-essential pkg-config cmake ninja-build extra-cmake-modules libsimde-dev uthash-dev               zlib1g-dev libjansson-dev libcurl4-openssl-dev libmbedtls-dev libx264-dev               libavcodec-dev libavformat-dev libavutil-dev libswscale-dev libswresample-dev               libavdevice-dev libavfilter-dev libgl-dev libx11-dev libwayland-dev uuid-dev               libpulse-dev libasound2-dev libudev-dev libdbus-1-dev libxcomposite-dev libxrandr-dev               libxinerama-dev libxss-dev libxcb1-dev libxcb-randr0-dev libxcb-shm0-dev               libxcb-xfixes0-dev libx11-xcb-dev libxi-dev libpci-dev libfontconfig-dev libfreetype-dev qt6-base-dev qt6-svg-dev qt6-wayland-dev libqt6opengl6-dev libluajit-5.1-dev python3-dev nlohmann-json3-dev libasio-dev libwebsocketpp-dev
-            apt-get install -y curl xz-utils nasm yasm
-            curl -fL https://ffmpeg.org -o /tmp/ffmpeg.tar.xz
-            tar -xf /tmp/ffmpeg.tar.xz -C /tmp
-            (cd /tmp/ffmpeg-8.0.1 && ./configure --prefix=/usr/local --enable-shared --disable-static --enable-gpl --enable-libx264 --disable-doc --disable-programs && make -j$(nproc) && make install && ldconfig)
-            export PKG_CONFIG_PATH=/usr/local/lib/pkgconfig:$PKG_CONFIG_PATH
-            cmake -S . -B build_i686 -G Ninja               -DCMAKE_BUILD_TYPE=RelWithDebInfo               -DENABLE_UI=OFF -DENABLE_SCRIPTING=OFF -DENABLE_BROWSER=OFF               -DENABLE_WEBSOCKET=OFF -DENABLE_VLC=OFF -DENABLE_VST=OFF               -DENABLE_NEW_MPEGTS_OUTPUT=OFF -DENABLE_WEBRTC=OFF -DENABLE_AJA=OFF               -DENABLE_DECKLINK=OFF -DENABLE_QSV11=OFF -DENABLE_UNIT_TESTS=OFF
-            cmake --build build_i686 --parallel
-            cmake --install build_i686 --prefix Encodetron_i686_Linux32
-            tar -czf Encodetron_i686_Linux32.tar.gz Encodetron_i686_Linux32
+            export DEBIAN_FRONTEND=noninteractive && apt-get update && apt-get install -y build-essential pkg-config cmake ninja-build extra-cmake-modules curl xz-utils nasm yasm git libsimde-dev uthash-dev zlib1g-dev libjansson-dev libcurl4-openssl-dev libmbedtls-dev libx264-dev libx265-dev libsvtav1enc-dev libopus-dev libvorbis-dev libmp3lame-dev libvpx-dev libdav1d-dev libgl-dev libvulkan-dev libx11-dev libwayland-dev uuid-dev libpipewire-0.3-dev libpulse-dev libasound2-dev libjack-jackd2-dev libsndio-dev libv4l-dev libudev-dev libdbus-1-dev libxcomposite-dev libxrandr-dev libxinerama-dev libxss-dev libxcb1-dev libxcb-randr0-dev libxcb-shm0-dev libxcb-xfixes0-dev libx11-xcb-dev libxi-dev libpci-dev libfontconfig-dev libfreetype-dev qt6-base-dev qt6-svg-dev qt6-wayland-dev libqt6opengl6-dev libluajit-5.1-dev python3-dev nlohmann-json3-dev libasio-dev libwebsocketpp-dev libvlc-dev libdatachannel-dev
+            curl -fL https://ffmpeg.org/releases/ffmpeg-8.0.1.tar.xz -o /tmp/ff.tar.xz && tar -xf /tmp/ff.tar.xz -C /tmp
+            (cd /tmp/ffmpeg-8.0.1 && ./configure --prefix=/usr/local --enable-shared --disable-static --enable-gpl --enable-libx264 --enable-libx265 --enable-libsvtav1 --enable-libopus --enable-libvorbis --enable-libmp3lame --enable-libvpx --enable-libdav1d --disable-doc --disable-programs && make -j\$(nproc) && make install && ldconfig)
+            curl -fL https://github.com/fraunhoferhhi/vvenc/archive/refs/tags/v1.13.1.tar.gz -o /tmp/vv.tar.gz && tar -xf /tmp/vv.tar.gz -C /tmp
+            cmake -S /tmp/vvenc-1.13.1 -B /tmp/vvb -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr/local -DBUILD_SHARED_LIBS=ON -DVVENC_ENABLE_LINK_TIME_OPT=OFF && cmake --build /tmp/vvb --parallel && cmake --install /tmp/vvb && ldconfig
+            export PKG_CONFIG_PATH=/usr/local/lib/pkgconfig:\$PKG_CONFIG_PATH
+            cmake -S . -B build_i686 -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_PREFIX_PATH=/usr/local -DENABLE_UI=ON -DENABLE_SCRIPTING=ON -DENABLE_BROWSER=OFF -DENABLE_WEBSOCKET=ON -DENABLE_VLC=ON -DENABLE_VST=ON -DENABLE_NEW_MPEGTS_OUTPUT=OFF -DENABLE_WEBRTC=ON -DENABLE_AJA=OFF -DENABLE_DECKLINK=OFF -DENABLE_QSV11=OFF -DENABLE_UNIT_TESTS=OFF
+            cmake --build build_i686 --parallel && cmake --install build_i686 --prefix Encodetron_i686_Linux32 && tar -czf Encodetron_i686_Linux32.tar.gz Encodetron_i686_Linux32
           "
-
-      - name: Attach Encodetron_i686_Linux32.tar.gz to Release 1.0
+      - name: Upload Encodetron_i686_Linux32.tar.gz to Release 1.0
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          gh release upload 1.0 Encodetron_i686_Linux32.tar.gz --clobber
+        run: gh release upload 1.0 Encodetron_i686_Linux32.tar.gz --clobber
 
   build-linux-armv7:
-    name: Linux 32-Bit (ARMv7 / armhf) 🍓
+    name: Linux 32-Bit (ARMv7 / armhf Full Stack) 🍓
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -208,31 +166,22 @@ jobs:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
         with:
           submodules: recursive
-
-      - name: Set up QEMU for ARMv7
-        uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-qemu-action@v3
         with:
           platforms: all
-
-      - name: Build 32-Bit Linux (ARMv7) in official arm32v7/debian:trixie container
+      - name: Build Full 32-Bit Stack
         run: |
           docker run --rm --platform linux/arm/v7 -v "$PWD:/src" -w /src arm32v7/debian:trixie bash -ec "
-            export DEBIAN_FRONTEND=noninteractive
-            apt-get update
-            apt-get install -y build-essential pkg-config cmake ninja-build extra-cmake-modules libsimde-dev uthash-dev               zlib1g-dev libjansson-dev libcurl4-openssl-dev libmbedtls-dev libx264-dev               libavcodec-dev libavformat-dev libavutil-dev libswscale-dev libswresample-dev               libavdevice-dev libavfilter-dev libgl-dev libx11-dev libwayland-dev uuid-dev               libpulse-dev libasound2-dev libudev-dev libdbus-1-dev libxcomposite-dev libxrandr-dev               libxinerama-dev libxss-dev libxcb1-dev libxcb-randr0-dev libxcb-shm0-dev               libxcb-xfixes0-dev libx11-xcb-dev libxi-dev libpci-dev libfontconfig-dev libfreetype-dev qt6-base-dev qt6-svg-dev qt6-wayland-dev libqt6opengl6-dev libluajit-5.1-dev python3-dev nlohmann-json3-dev libasio-dev libwebsocketpp-dev
-            apt-get install -y curl xz-utils nasm yasm
-            curl -fL https://ffmpeg.org -o /tmp/ffmpeg.tar.xz
-            tar -xf /tmp/ffmpeg.tar.xz -C /tmp
-            (cd /tmp/ffmpeg-8.0.1 && ./configure --prefix=/usr/local --enable-shared --disable-static --enable-gpl --enable-libx264 --disable-doc --disable-programs && make -j$(nproc) && make install && ldconfig)
-            export PKG_CONFIG_PATH=/usr/local/lib/pkgconfig:$PKG_CONFIG_PATH
-            cmake -S . -B build_armv7 -G Ninja               -DCMAKE_BUILD_TYPE=RelWithDebInfo               -DENABLE_UI=OFF -DENABLE_SCRIPTING=OFF -DENABLE_BROWSER=OFF               -DENABLE_WEBSOCKET=OFF -DENABLE_VLC=OFF -DENABLE_VST=OFF               -DENABLE_NEW_MPEGTS_OUTPUT=OFF -DENABLE_WEBRTC=OFF -DENABLE_AJA=OFF               -DENABLE_DECKLINK=OFF -DENABLE_QSV11=OFF -DENABLE_UNIT_TESTS=OFF
-            cmake --build build_armv7 --parallel
-            cmake --install build_armv7 --prefix Encodetron_armv7l_Linux32
-            tar -czf Encodetron_armv7l_Linux32.tar.gz Encodetron_armv7l_Linux32
+            export DEBIAN_FRONTEND=noninteractive && apt-get update && apt-get install -y build-essential pkg-config cmake ninja-build extra-cmake-modules curl xz-utils nasm yasm git libsimde-dev uthash-dev zlib1g-dev libjansson-dev libcurl4-openssl-dev libmbedtls-dev libx264-dev libx265-dev libsvtav1enc-dev libopus-dev libvorbis-dev libmp3lame-dev libvpx-dev libdav1d-dev libgl-dev libvulkan-dev libx11-dev libwayland-dev uuid-dev libpipewire-0.3-dev libpulse-dev libasound2-dev libjack-jackd2-dev libsndio-dev libv4l-dev libudev-dev libdbus-1-dev libxcomposite-dev libxrandr-dev libxinerama-dev libxss-dev libxcb1-dev libxcb-randr0-dev libxcb-shm0-dev libxcb-xfixes0-dev libx11-xcb-dev libxi-dev libpci-dev libfontconfig-dev libfreetype-dev qt6-base-dev qt6-svg-dev qt6-wayland-dev libqt6opengl6-dev libluajit-5.1-dev python3-dev nlohmann-json3-dev libasio-dev libwebsocketpp-dev libvlc-dev libdatachannel-dev
+            curl -fL https://ffmpeg.org/releases/ffmpeg-8.0.1.tar.xz -o /tmp/ff.tar.xz && tar -xf /tmp/ff.tar.xz -C /tmp
+            (cd /tmp/ffmpeg-8.0.1 && ./configure --prefix=/usr/local --enable-shared --disable-static --enable-gpl --enable-libx264 --enable-libx265 --enable-libsvtav1 --enable-libopus --enable-libvorbis --enable-libmp3lame --enable-libvpx --enable-libdav1d --disable-doc --disable-programs && make -j\$(nproc) && make install && ldconfig)
+            curl -fL https://github.com/fraunhoferhhi/vvenc/archive/refs/tags/v1.13.1.tar.gz -o /tmp/vv.tar.gz && tar -xf /tmp/vv.tar.gz -C /tmp
+            cmake -S /tmp/vvenc-1.13.1 -B /tmp/vvb -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr/local -DBUILD_SHARED_LIBS=ON -DVVENC_ENABLE_LINK_TIME_OPT=OFF && cmake --build /tmp/vvb --parallel && cmake --install /tmp/vvb && ldconfig
+            export PKG_CONFIG_PATH=/usr/local/lib/pkgconfig:\$PKG_CONFIG_PATH
+            cmake -S . -B build_armv7 -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_PREFIX_PATH=/usr/local -DENABLE_UI=ON -DENABLE_SCRIPTING=ON -DENABLE_BROWSER=OFF -DENABLE_WEBSOCKET=ON -DENABLE_VLC=ON -DENABLE_VST=ON -DENABLE_NEW_MPEGTS_OUTPUT=OFF -DENABLE_WEBRTC=ON -DENABLE_AJA=OFF -DENABLE_DECKLINK=OFF -DENABLE_QSV11=OFF -DENABLE_UNIT_TESTS=OFF
+            cmake --build build_armv7 --parallel && cmake --install build_armv7 --prefix Encodetron_armv7l_Linux32 && tar -czf Encodetron_armv7l_Linux32.tar.gz Encodetron_armv7l_Linux32
           "
-
-      - name: Attach Encodetron_armv7l_Linux32.tar.gz to Release 1.0
+      - name: Upload Encodetron_armv7l_Linux32.tar.gz to Release 1.0
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          gh release upload 1.0 Encodetron_armv7l_Linux32.tar.gz --clobber
+        run: gh release upload 1.0 Encodetron_armv7l_Linux32.tar.gz --clobber
