@@ -1274,7 +1274,7 @@ bool obs_graphics_thread_loop(struct obs_graphics_context *context)
 			dyn_interval = (frame_time_ns * 110ULL) / 100ULL;
 			if (dyn_interval > max_interval) dyn_interval = max_interval;
 			idle_frames = 0;
-		} else if (valid_blocks > 0 && changed_blocks >= 4) {
+		} else if (valid_blocks > 0 && changed_blocks >= 25) {
 			dyn_interval = context->interval;
 			idle_frames = 0;
 		} else if (valid_blocks > 0) {
