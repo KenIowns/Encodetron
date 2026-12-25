@@ -1193,21 +1193,25 @@ static inline void vfr_note_src_frame(gs_texture_t *tex)
 	if (!tex || tex != g_vfr_map_tex || !g_vfr_map_ptr || g_vfr_map_ls == 0) return;
 	uint32_t w = gs_texture_get_width(tex), h = gs_texture_get_height(tex);
 	if (w < 64 || h < 64) return;
-	static uint64_t last_c[64] = {0};
+	static uint32_t last_px[256] = {0};
 	size_t total = (size_t)h * (size_t)g_vfr_map_ls;
-	size_t step = total / 64;
+	size_t step = total / 256;
 	if (step < 64) step = 64;
 	uint32_t diff = 0, idx = 0;
-	for (size_t off = 0; off + 8 <= total && idx < 64; off += step, idx++) {
-		uint64_t v; memcpy(&v, g_vfr_map_ptr + off, 8);
-		if (v != last_c[idx]) { diff++; last_c[idx] = v; }
+	for (size_t off = 0; off + 4 <= total && idx < 256; off += step, idx++) {
+		uint32_t p; memcpy(&p, g_vfr_map_ptr + off, 4);
+		uint32_t prev_p = last_px[idx];
+		int dr = (int)(p & 0xff) - (int)(prev_p & 0xff); if (dr < 0) dr = -dr;
+		int dg = (int)((p >> 8) & 0xff) - (int)((prev_p >> 8) & 0xff); if (dg < 0) dg = -dg;
+		int db = (int)((p >> 16) & 0xff) - (int)((prev_p >> 16) & 0xff); if (db < 0) db = -db;
+		if (dr + dg + db > 12) { diff++; last_px[idx] = p; }
 	}
 	g_vfr_map_tex = NULL; g_vfr_map_ptr = NULL;
-	if (diff < 3) return;
+	if (diff < 12) return;
 	uint64_t now = os_gettime_ns(), prev = g_vfr_last_src_ns;
 	if (prev > 0 && now > prev) {
 		uint64_t dt = now - prev;
-		if (dt < 500000000ULL) g_vfr_src_period_ns = g_vfr_src_period_ns ? ((g_vfr_src_period_ns * 3ULL + dt) / 4ULL) : dt;
+		if (dt < 1000000000ULL) g_vfr_src_period_ns = g_vfr_src_period_ns ? ((g_vfr_src_period_ns * 3ULL + dt) / 4ULL) : dt;
 	}
 	g_vfr_last_src_ns = now;
 }
