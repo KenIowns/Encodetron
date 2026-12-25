@@ -289,10 +289,29 @@ static inline gs_effect_t *get_scale_effect(struct obs_core_video_mix *mix, uint
 }
 
 static const char *render_output_texture_name = "render_output_texture";
+static volatile uint32_t g_vfr_changed = 0, g_vfr_valid = 0;
+static void encodetron_vfr_sample(gs_texture_t *tex)
+{
+	static uint64_t last_samples[256] = {0};
+	int dt = gs_get_device_type();
+	uint8_t *fb_ptr = (tex && (dt == GS_DEVICE_VULKAN || dt == GS_DEVICE_DIRECT3D_12 || dt == GS_DEVICE_DIRECT3D_9)) ? (uint8_t *)gs_texture_get_obj(tex) : NULL;
+	uint32_t rw = gs_texture_get_width(tex), rh = gs_texture_get_height(tex);
+	if (!fb_ptr || rw == 0 || rh == 0) { g_vfr_valid = 0; return; }
+	size_t bytes = (size_t)rw * (size_t)rh * 4;
+	size_t stride = bytes / 256;
+	if (stride < 64) stride = 64;
+	uint32_t ch = 0, vb = 0;
+	for (size_t i = 0; i + 8 <= bytes && vb < 256; i += stride, vb++) {
+		uint64_t v; memcpy(&v, fb_ptr + i, 8);
+		if (v != last_samples[vb]) { ch++; last_samples[vb] = v; }
+	}
+	g_vfr_changed = ch; g_vfr_valid = vb;
+}
 static inline gs_texture_t *render_output_texture(struct obs_core_video_mix *mix)
 {
 	struct obs_video_info *const ovi = &mix->ovi;
 	gs_texture_t *texture = mix->render_texture;
+	encodetron_vfr_sample(texture);
 	gs_texture_t *target = mix->output_texture;
 	const uint32_t width = gs_texture_get_width(target);
 	const uint32_t height = gs_texture_get_height(target);
@@ -1247,23 +1266,10 @@ bool obs_graphics_thread_loop(struct obs_graphics_context *context)
 		if (min_fps > 1000ULL) min_fps = 1000ULL;
 		uint64_t max_interval = 1000000000ULL / min_fps;
 		if (max_interval < context->interval) max_interval = context->interval;
-		static uint64_t dyn_interval = 0, last_samples[256] = {0};
+		static uint64_t dyn_interval = 0;
 		static uint32_t idle_frames = 0;
 		if (dyn_interval < context->interval || dyn_interval > max_interval) dyn_interval = context->interval;
-		int dt = gs_get_device_type();
-		gs_texture_t *mt = (obs->video.mixes.num > 0) ? obs->video.mixes.array[0]->render_texture : NULL;
-		uint8_t *fb_ptr = (dt == GS_DEVICE_VULKAN || dt == GS_DEVICE_DIRECT3D_12 || dt == GS_DEVICE_DIRECT3D_9) ? (uint8_t *)gs_texture_get_obj(mt) : NULL;
-		uint32_t rw = gs_texture_get_width(mt), rh = gs_texture_get_height(mt);
-		uint32_t changed_blocks = 0, valid_blocks = 0;
-		if (fb_ptr && rw > 0 && rh > 0) {
-			size_t bytes = (size_t)rw * (size_t)rh * 4;
-			size_t stride = bytes / 256;
-			if (stride < 64) stride = 64;
-			for (size_t i = 0; i + 8 <= bytes && valid_blocks < 256; i += stride, valid_blocks++) {
-				uint64_t v; memcpy(&v, fb_ptr + i, 8);
-				if (v != last_samples[valid_blocks]) { changed_blocks++; last_samples[valid_blocks] = v; }
-			}
-		}
+		uint32_t changed_blocks = g_vfr_changed, valid_blocks = g_vfr_valid;
 		if (frame_time_ns > (dyn_interval * 120ULL) / 100ULL) {
 			dyn_interval = (frame_time_ns * 110ULL) / 100ULL;
 			if (dyn_interval > max_interval) dyn_interval = max_interval;
