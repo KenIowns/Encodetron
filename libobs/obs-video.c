@@ -1,3 +1,4 @@
+extern volatile unsigned int g_vfr_tex_updates;
 /******************************************************************************
     Copyright (C) 2023 by Lain Bailey <lain@obsproject.com>
 
@@ -291,6 +292,7 @@ static inline gs_effect_t *get_scale_effect(struct obs_core_video_mix *mix, uint
 static const char *render_output_texture_name = "render_output_texture";
 static volatile uint32_t g_vfr_mode = 0, g_vfr_min_fps = 5;
 EXPORT void encodetron_set_vfr(int mode, int min_fps) { g_vfr_mode = mode; g_vfr_min_fps = (min_fps >= 1 && min_fps <= 1000) ? min_fps : 5; }
+EXPORT int encodetron_get_vfr_mode(void) { return (int)g_vfr_mode; }
 static inline gs_texture_t *render_output_texture(struct obs_core_video_mix *mix)
 {
 	struct obs_video_info *const ovi = &mix->ovi;
@@ -1250,13 +1252,21 @@ bool obs_graphics_thread_loop(struct obs_graphics_context *context)
 		uint64_t max_interval = 1000000000ULL / min_fps;
 		if (max_interval < context->interval) max_interval = context->interval;
 		static uint64_t dyn_interval = 0;
+		static uint32_t last_tex_upd = 0, idle_ticks = 0;
 		if (dyn_interval < context->interval || dyn_interval > max_interval) dyn_interval = context->interval;
+		uint32_t cur_upd = g_vfr_tex_updates;
+		bool has_new_frame = (cur_upd != last_tex_upd);
+		last_tex_upd = cur_upd;
 		if (frame_time_ns > (dyn_interval * 115ULL) / 100ULL) {
 			dyn_interval = (frame_time_ns * 110ULL) / 100ULL;
 			if (dyn_interval > max_interval) dyn_interval = max_interval;
-		} else if (dyn_interval > context->interval && frame_time_ns < (dyn_interval * 90ULL) / 100ULL) {
-			uint64_t step = context->interval / 2ULL;
-			dyn_interval = (dyn_interval > context->interval + step) ? (dyn_interval - step) : context->interval;
+			idle_ticks = 0;
+		} else if (has_new_frame) {
+			dyn_interval = context->interval;
+			idle_ticks = 0;
+		} else if (++idle_ticks >= 10 && dyn_interval < max_interval) {
+			uint64_t step = context->interval;
+			dyn_interval = (dyn_interval + step < max_interval) ? (dyn_interval + step) : max_interval;
 		}
 		eff_interval = dyn_interval;
 	}

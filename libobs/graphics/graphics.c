@@ -1,3 +1,4 @@
+volatile unsigned int g_vfr_tex_updates = 0;
 /******************************************************************************
     Copyright (C) 2023 by Lain Bailey <lain@obsproject.com>
 

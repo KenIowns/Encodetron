@@ -1,3 +1,4 @@
+extern int encodetron_get_vfr_mode(void);
 #ifdef _WIN32
 #include <windows.h>
 #elif defined(__APPLE__)
@@ -1645,8 +1646,10 @@ static void receive_video(void *param, struct video_data *frame)
 		encoder->start_ts = frame->timestamp;
 
 	enc_frame.frames = 1;
-	const char *vfr_e = (encoder->context.name && strstr(encoder->context.name, "stream")) ? NULL : getenv("ENCODETRON_VFR");
-	if (((vfr_e && vfr_e[0] == '1') || (vc_skip && vc_skip[0] == '1')) && encoder->timebase_den > 0 && frame->timestamp > encoder->start_ts) {
+	bool is_stream = encoder->context.name && strstr(encoder->context.name, "stream") != NULL;
+	const char *vfr_e = is_stream ? NULL : getenv("ENCODETRON_VFR");
+	bool vfr_active = !is_stream && (encodetron_get_vfr_mode() == 1 || (vfr_e && vfr_e[0] == '1'));
+	if ((vfr_active || (vc_skip && vc_skip[0] == '1')) && encoder->timebase_den > 0 && frame->timestamp > encoder->start_ts) {
 		uint64_t elapsed_ns = frame->timestamp - encoder->start_ts;
 		int64_t real_pts = (int64_t)util_mul_div64(elapsed_ns, encoder->timebase_den, 1000000000ULL);
 		if (step > 1) real_pts = (real_pts / step) * step;
