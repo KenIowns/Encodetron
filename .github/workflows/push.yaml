@@ -116,7 +116,7 @@ jobs:
         shell: pwsh
         run: |
           $v = if (Test-Path "C:\vcpkg\vcpkg.exe") { "C:\vcpkg" } else { git clone --depth 1 https://github.com C:\vcpkg; & C:\vcpkg\bootstrap-vcpkg.bat -disableMetrics; "C:\vcpkg" }
-          & "$v\vcpkg.exe" install --triplet x86-windows simde uthash zlib jansson curl mbedtls x264 x265 svt-av1 "ffmpeg[x264,x265,opus,vorbis,mp3lame,vpx,dav1d]" qtbase qtsvg nlohmann-json asio luajit libdatachannel
+          & "$v\vcpkg.exe" install --allow-unsupported --triplet x86-windows simde uthash zlib jansson curl mbedtls x264 x265 svt-av1 "ffmpeg[x264,x265,opus,vorbis,mp3lame,vpx,dav1d]" qtbase qtsvg nlohmann-json asio luajit libdatachannel
       - name: Build Win32 Encodetron
         shell: pwsh
         run: |
