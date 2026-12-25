@@ -98,3 +98,64 @@ jobs:
         with:
           disableLinkExtensions: ${{ github.ref_type == 'tag' }}
 
+
+  build-windows-win32:
+    name: Windows 32-Bit (x86 / Win9x-XP-Win11) 🪟
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          submodules: recursive
+
+      - name: Install x86-windows dependencies via vcpkg
+        shell: pwsh
+        run: |
+          & "$env:VCPKG_ROOT\vcpkg.exe" install --triplet x86-windows zlib jansson curl mbedtls x264 ffmpeg
+
+      - name: Configure & Build 32-Bit Win32 Encodetron Core + Direct3D 9 / OpenGL
+        shell: pwsh
+        run: |
+          $vcpkg = "$env:VCPKG_ROOT\installed\x86-windows"
+          cmake -S . -B build_win32 -G "Visual Studio 17 2022" -A Win32 `
+            -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_ROOT\scripts\buildsystems\vcpkg.cmake" `
+            -DVCPKG_TARGET_TRIPLET=x86-windows `
+            -DENABLE_WIN9X=ON `
+            -DENABLE_UI=OFF `
+            -DENABLE_SCRIPTING=OFF `
+            -DENABLE_BROWSER=OFF `
+            -DENABLE_WEBSOCKET=OFF `
+            -DENABLE_VLC=OFF `
+            -DENABLE_VST=OFF `
+            -DENABLE_NEW_MPEGTS_OUTPUT=OFF `
+            -DENABLE_WEBRTC=OFF `
+            -DENABLE_AJA=OFF `
+            -DENABLE_DECKLINK=OFF `
+            -DENABLE_QSV11=OFF `
+            -DENABLE_NVENC=OFF `
+            -DENABLE_UNIT_TESTS=OFF `
+            -DOBS_PRODUCE_PDB=OFF
+          cmake --build build_win32 --config RelWithDebInfo --parallel
+
+      - name: Build 32-Bit Win32 Launcher & Package Encodetron_x86_Win32.zip
+        shell: pwsh
+        run: |
+          cmake --install build_win32 --config RelWithDebInfo --prefix Encodetron_x86_Win32
+          Copy-Item packaging\windows-win9x\Install-Encodetron-Win98.bat Encodetron_x86_Win32\
+          New-Item -ItemType Directory -Force -Path Encodetron_x86_Win32\config\obs-studio | Out-Null
+          Set-Content -Path Encodetron_x86_Win32\config\obs-studio\global.ini -Value "[Video]`r`nRenderer=Direct3D 9`r`n[General]`r`nLanguage=de-DE"
+          Compress-Archive -Path Encodetron_x86_Win32\* -DestinationPath Encodetron_x86_Win32.zip -Force
+
+      - name: Upload 32-Bit Windows Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Encodetron_x86_Win32
+          path: Encodetron_x86_Win32.zip
+
+      - name: Attach Encodetron_x86_Win32.zip to Release 1.0
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          gh release upload 1.0 Encodetron_x86_Win32.zip --clobber
