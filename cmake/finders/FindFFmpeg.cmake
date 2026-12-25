@@ -1,4 +1,4 @@
-if(CMAKE_CROSSCOMPILING AND FFmpeg_FIND_VERSION VERSION_GREATER "6.1")
+if((CMAKE_CROSSCOMPILING OR WIN32) AND FFmpeg_FIND_VERSION VERSION_GREATER "6.1")
   set(FFmpeg_FIND_VERSION "6.0")
 endif()
 #[=======================================================================[.rst
