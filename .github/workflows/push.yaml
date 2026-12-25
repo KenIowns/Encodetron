@@ -183,7 +183,7 @@ jobs:
           sudo apt-get install -y gcc-i686-linux-gnu g++-i686-linux-gnu pkg-config cmake ninja-build extra-cmake-modules libsimde-dev uthash-dev \
             zlib1g-dev:i386 libjansson-dev:i386 libcurl4-openssl-dev:i386 libmbedtls-dev:i386 \
             libx264-dev:i386 libavcodec-dev:i386 libavformat-dev:i386 libavutil-dev:i386 \
-            libswscale-dev:i386 libswresample-dev:i386 libavdevice-dev:i386 libavfilter-dev:i386 libgl-dev:i386 libx11-dev:i386 libwayland-dev:i386
+            libswscale-dev:i386 libswresample-dev:i386 libavdevice-dev:i386 libavfilter-dev:i386 libgl-dev:i386 libx11-dev:i386 libwayland-dev:i386 uuid-dev:i386 libpulse-dev:i386 libasound2-dev:i386 libudev-dev:i386 libdbus-1-dev:i386 libxcomposite-dev:i386 libxrandr-dev:i386 libxinerama-dev:i386 libxss-dev:i386 libxcb1-dev:i386 libxcb-randr0-dev:i386 libxcb-shm0-dev:i386 libxcb-xfixes0-dev:i386 libx11-xcb-dev:i386 libxi-dev:i386 libpci-dev:i386 libfontconfig-dev:i386 libfreetype-dev:i386
 
       - name: Configure & Build 32-Bit Linux (i686)
         run: |
@@ -219,12 +219,12 @@ jobs:
         run: |
           sudo dpkg --add-architecture armhf
           sudo python3 -c "p=\"/etc/apt/sources.list.d/ubuntu.sources\"; open(p,\"w\").write(open(p).read().replace(\"Types: deb\",\"Types: deb\nArchitectures: amd64\"))" || true
-          echo "deb [arch=armhf] http://portsabout:sanitizedubuntu-ports noble main universe" | sudo tee /etc/apt/sources.list.d/armhf.list
+          printf "deb [arch=armhf signed-by=/usr/share/keyrings/ubuntu-archive-keyring.gpg] http://portsabout:sanitizedubuntu-ports noble main universe\ndeb [arch=armhf signed-by=/usr/share/keyrings/ubuntu-archive-keyring.gpg] http://portsabout:sanitizedubuntu-ports noble-updates main universe\n" | sudo tee /etc/apt/sources.list.d/armhf.list
           sudo apt-get update
           sudo apt-get install -y gcc-arm-linux-gnueabihf g++-arm-linux-gnueabihf pkg-config cmake ninja-build extra-cmake-modules libsimde-dev uthash-dev \
             zlib1g-dev:armhf libjansson-dev:armhf libcurl4-openssl-dev:armhf libmbedtls-dev:armhf \
             libx264-dev:armhf libavcodec-dev:armhf libavformat-dev:armhf libavutil-dev:armhf \
-            libswscale-dev:armhf libswresample-dev:armhf libavdevice-dev:armhf libavfilter-dev:armhf libgl-dev:armhf libx11-dev:armhf libwayland-dev:armhf
+            libswscale-dev:armhf libswresample-dev:armhf libavdevice-dev:armhf libavfilter-dev:armhf libgl-dev:armhf libx11-dev:armhf libwayland-dev:armhf uuid-dev:armhf libpulse-dev:armhf libasound2-dev:armhf libudev-dev:armhf libdbus-1-dev:armhf libxcomposite-dev:armhf libxrandr-dev:armhf libxinerama-dev:armhf libxss-dev:armhf libxcb1-dev:armhf libxcb-randr0-dev:armhf libxcb-shm0-dev:armhf libxcb-xfixes0-dev:armhf libx11-xcb-dev:armhf libxi-dev:armhf libpci-dev:armhf libfontconfig-dev:armhf libfreetype-dev:armhf
 
       - name: Configure & Build 32-Bit Linux (ARMv7)
         run: |
