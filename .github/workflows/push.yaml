@@ -119,7 +119,7 @@ jobs:
         shell: pwsh
         run: |
           $vcpkg = if (Test-Path "C:\vcpkg\vcpkg.exe") { "C:\vcpkg" } else { git clone --depth 1 https://github.com C:\vcpkg; & C:\vcpkg\bootstrap-vcpkg.bat -disableMetrics; "C:\vcpkg" }
-          & "$vcpkg\vcpkg.exe" install --triplet x86-windows zlib jansson curl mbedtls x264 "ffmpeg[core,avcodec,avformat,avutil,swresample,swscale,x264]"
+          & "$vcpkg\vcpkg.exe" install --triplet x86-windows zlib jansson curl mbedtls x264 "ffmpeg[x264]"
 
       - name: Configure & Build 32-Bit Win32 Encodetron Core + Direct3D 9 / OpenGL
         shell: pwsh
