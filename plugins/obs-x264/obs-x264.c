@@ -1215,9 +1215,13 @@ static void *obs_x264_create(obs_data_t *settings, obs_encoder_t *encoder)
         if (gpu_la && gpu_la[0] == 49 && !(sw_gl && sw_gl[0] == 49) && obsx264->params.i_bitdepth == 8) {
                 obsx264->params.b_opencl = 1;
         }
-        if (obsx264->params.b_opencl && (uint64_t)obsx264->params.i_width * (uint64_t)obsx264->params.i_height > 3840ULL * 2160ULL) {
+        if (obsx264->params.b_opencl && (uint64_t)obsx264->params.i_width * (uint64_t)obsx264->params.i_height >= 3840ULL * 2160ULL) {
 		warn("Disabling x264 OpenCL lookahead above 4K (%dx%d) to prevent CL_MEM_OBJECT_ALLOCATION_FAILURE", obsx264->params.i_width, obsx264->params.i_height);
 		obsx264->params.b_opencl = 0;
+	}
+	if (obs_encoder_get_name(encoder) && strstr(obs_encoder_get_name(encoder), "stream")) {
+		if (obsx264->params.rc.i_lookahead > 30) obsx264->params.rc.i_lookahead = 30;
+		if (obsx264->params.i_sync_lookahead > 16) obsx264->params.i_sync_lookahead = 16;
 	}
 	obsx264->context = x264_encoder_open(&obsx264->params);
         if (!obsx264->context && obsx264->params.b_opencl) {
