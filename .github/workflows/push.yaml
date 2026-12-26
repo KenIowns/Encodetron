@@ -116,7 +116,7 @@ jobs:
         shell: pwsh
         run: |
           $v = if (Test-Path "C:\vcpkg\vcpkg.exe") { "C:\vcpkg" } else { git clone --depth 1 https://github.com C:\vcpkg; & C:\vcpkg\bootstrap-vcpkg.bat -disableMetrics; "C:\vcpkg" }
-          & "$v\vcpkg.exe" install --clean-after-build --triplet x86-windows simde uthash zlib jansson curl mbedtls x264 x265 "ffmpeg[x264,x265,opus,vorbis,mp3lame,vpx,dav1d]" qtbase qtsvg nlohmann-json asio luajit libdatachannel
+          & "$v\vcpkg.exe" install --clean-after-build --triplet x86-windows simde uthash zlib jansson curl mbedtls x264 x265 "ffmpeg[x264,x265,opus,vorbis,mp3lame,vpx]" qtbase qtsvg nlohmann-json asio luajit libdatachannel
       - name: Build SVT-AV1 (32-bit Win32, no AVX-512)
         shell: pwsh
         run: |
@@ -156,7 +156,7 @@ jobs:
             (cd /tmp/ffmpeg-8.0.1 && ./configure --prefix=/usr/local --enable-shared --disable-static --enable-gpl --enable-libx264 --enable-libx265 --enable-libsvtav1 --enable-libopus --enable-libvorbis --enable-libmp3lame --enable-libvpx --enable-libdav1d --disable-doc --disable-programs && make -j\$(nproc) && make install && ldconfig)
             git clone --depth 1 --branch v0.22.6 --recurse-submodules https://github.com/paullouisageneau/libdatachannel.git /tmp/dc && cmake -S /tmp/dc -B /tmp/dcb -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr/local -DUSE_GNUTLS=0 -DUSE_NICE=0 -DNO_EXAMPLES=1 -DNO_TESTS=1 && cmake --build /tmp/dcb --parallel && cmake --install /tmp/dcb && ldconfig
             export PKG_CONFIG_PATH=/usr/local/lib/pkgconfig:\${PKG_CONFIG_PATH:-}
-            cmake -S . -B build_i686 -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_PREFIX_PATH=/usr/local -DENABLE_UI=ON -DENABLE_SCRIPTING=ON -DENABLE_BROWSER=OFF -DENABLE_WEBSOCKET=ON -DENABLE_VLC=ON -DENABLE_VST=ON -DENABLE_NEW_MPEGTS_OUTPUT=OFF -DENABLE_WEBRTC=ON -DENABLE_AJA=OFF -DENABLE_DECKLINK=OFF -DENABLE_QSV11=OFF -DENABLE_UNIT_TESTS=OFF
+            cmake -S . -B build_i686 -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_PREFIX_PATH=/usr/local -DCMAKE_C_FLAGS="-Wno-error=format" -DCMAKE_CXX_FLAGS="-Wno-error=format" -DENABLE_UI=ON -DENABLE_SCRIPTING=ON -DENABLE_BROWSER=OFF -DENABLE_WEBSOCKET=ON -DENABLE_VLC=ON -DENABLE_VST=ON -DENABLE_NEW_MPEGTS_OUTPUT=OFF -DENABLE_WEBRTC=ON -DENABLE_AJA=OFF -DENABLE_DECKLINK=OFF -DENABLE_QSV11=OFF -DENABLE_UNIT_TESTS=OFF
             cmake --build build_i686 --parallel && cmake --install build_i686 --prefix Encodetron_i686_Linux32 && tar -czf Encodetron_i686_Linux32.tar.gz Encodetron_i686_Linux32
           "
       - name: Upload Encodetron_i686_Linux32.tar.gz to Release 1.0
@@ -184,7 +184,7 @@ jobs:
             (cd /tmp/ffmpeg-8.0.1 && ./configure --prefix=/usr/local --enable-shared --disable-static --enable-gpl --enable-libx264 --enable-libx265 --enable-libsvtav1 --enable-libopus --enable-libvorbis --enable-libmp3lame --enable-libvpx --enable-libdav1d --disable-doc --disable-programs && make -j\$(nproc) && make install && ldconfig)
             git clone --depth 1 --branch v0.22.6 --recurse-submodules https://github.com/paullouisageneau/libdatachannel.git /tmp/dc && cmake -S /tmp/dc -B /tmp/dcb -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr/local -DUSE_GNUTLS=0 -DUSE_NICE=0 -DNO_EXAMPLES=1 -DNO_TESTS=1 && cmake --build /tmp/dcb --parallel && cmake --install /tmp/dcb && ldconfig
             export PKG_CONFIG_PATH=/usr/local/lib/pkgconfig:\${PKG_CONFIG_PATH:-}
-            cmake -S . -B build_armv7 -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_PREFIX_PATH=/usr/local -DENABLE_UI=ON -DENABLE_SCRIPTING=ON -DENABLE_BROWSER=OFF -DENABLE_WEBSOCKET=ON -DENABLE_VLC=ON -DENABLE_VST=ON -DENABLE_NEW_MPEGTS_OUTPUT=OFF -DENABLE_WEBRTC=ON -DENABLE_AJA=OFF -DENABLE_DECKLINK=OFF -DENABLE_QSV11=OFF -DENABLE_UNIT_TESTS=OFF
+            cmake -S . -B build_armv7 -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_PREFIX_PATH=/usr/local -DCMAKE_C_FLAGS="-Wno-error=format" -DCMAKE_CXX_FLAGS="-Wno-error=format" -DENABLE_UI=ON -DENABLE_SCRIPTING=ON -DENABLE_BROWSER=OFF -DENABLE_WEBSOCKET=ON -DENABLE_VLC=ON -DENABLE_VST=ON -DENABLE_NEW_MPEGTS_OUTPUT=OFF -DENABLE_WEBRTC=ON -DENABLE_AJA=OFF -DENABLE_DECKLINK=OFF -DENABLE_QSV11=OFF -DENABLE_UNIT_TESTS=OFF
             cmake --build build_armv7 --parallel && cmake --install build_armv7 --prefix Encodetron_armv7l_Linux32 && tar -czf Encodetron_armv7l_Linux32.tar.gz Encodetron_armv7l_Linux32
           "
       - name: Upload Encodetron_armv7l_Linux32.tar.gz to Release 1.0
