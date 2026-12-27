@@ -1,6 +1,6 @@
 #include "d3d12-internal.h"
 
-struct gs_texture { gs_device_t *device; enum gs_texture_type type; enum gs_color_format format; uint32_t width, height, depth, levels, linesize; uint8_t *host_buf; size_t size; bool is_rt; };
+struct gs_texture { gs_device_t *device; enum gs_texture_type type; enum gs_color_format format; uint32_t width, height, depth, levels, linesize; uint8_t *host_buf; size_t size; bool is_rt; uint32_t shared_h; bool nt_shared; void *gdi_dc, *gdi_bmp; };
 struct gs_vertex_buffer { gs_device_t *device; struct gs_vb_data *data; size_t num; };
 struct gs_index_buffer { gs_device_t *device; enum gs_index_type type; void *indices; size_t num; };
 struct gs_sampler_state { gs_device_t *device; struct gs_sampler_info info; };
@@ -9,7 +9,7 @@ struct gs_shader { gs_device_t *device; enum gs_shader_type type; DARRAY(struct 
 struct gs_zstencil_buffer { gs_device_t *device; uint32_t width, height; enum gs_zstencil_format format; };
 struct gs_stage_surface { gs_device_t *device; uint32_t width, height, linesize; enum gs_color_format format; uint8_t *host_buf; size_t size; };
 struct gs_swap_chain { gs_device_t *device; struct gs_init_data info; uint8_t *fb_buf; size_t fb_size; };
-struct gs_device { void *d3d12_dev, *d3d12_queue; gs_texture_t *cur_rt, *cur_textures[GS_MAX_TEXTURES]; gs_zstencil_t *cur_zs; gs_swapchain_t *cur_swap; gs_vertbuffer_t *cur_vb; gs_indexbuffer_t *cur_ib; gs_shader_t *cur_vs, *cur_ps; struct gs_rect viewport; struct matrix4 proj, view, world; struct vec4 clear_color; uint32_t width, height; };
+struct gs_device { void *d3d12_dev, *d3d12_queue; bool blend_enabled; float ol, or_, ob, ot; gs_texture_t *cur_rt, *cur_textures[GS_MAX_TEXTURES]; gs_zstencil_t *cur_zs; gs_swapchain_t *cur_swap; gs_vertbuffer_t *cur_vb; gs_indexbuffer_t *cur_ib; gs_shader_t *cur_vs, *cur_ps; struct gs_rect viewport; struct matrix4 proj, view, world; struct vec4 clear_color; uint32_t width, height; };
 
 static char d12_gpu_name[256] = "Direct3D 12";
 static inline uint32_t d12_bpp(enum gs_color_format f) { return f == GS_RGBA16F ? 8 : (f == GS_R16 || f == GS_RG16 || f == GS_R8G8 ? 2 : (f == GS_R8 || f == GS_A8 ? 1 : 4)); }
@@ -26,7 +26,7 @@ EXPORT int device_create(gs_device_t **p_dev, uint32_t adapter)
         matrix4_identity(&d->proj); matrix4_identity(&d->view); matrix4_identity(&d->world);
         blog(LOG_INFO, "[Direct3D 12] Initialized %s", d12_gpu_name); *p_dev = d; return GS_SUCCESS;
 }
-EXPORT void device_destroy(gs_device_t *d) { if (d) { d3d12_shutdown_runtime(); bfree(d); } }
+EXPORT void device_destroy(gs_device_t *d) { if (d) { if (d->d3d12_queue) { void **v = *(void ***)d->d3d12_queue; ((unsigned long (__stdcall *)(void *))v[2])(d->d3d12_queue); } if (d->d3d12_dev) { void **v = *(void ***)d->d3d12_dev; ((unsigned long (__stdcall *)(void *))v[2])(d->d3d12_dev); } d3d12_shutdown_runtime(); bfree(d); } }
 EXPORT void device_enter_context(gs_device_t *d) { UNUSED_PARAMETER(d); }
 EXPORT void device_leave_context(gs_device_t *d) { UNUSED_PARAMETER(d); }
 EXPORT void *device_get_device_obj(gs_device_t *d) { return d ? d->d3d12_dev : NULL; }
@@ -43,7 +43,7 @@ EXPORT gs_texture_t *device_texture_create(gs_device_t *d, uint32_t w, uint32_t 
         if (t->size > 0) { t->host_buf = bzalloc(t->size); if (data && *data) memcpy(t->host_buf, *data, t->size); }
         return t;
 }
-EXPORT void gs_texture_destroy(gs_texture_t *t) { if (t) bfree(t->host_buf); bfree(t); }
+EXPORT void gs_texture_destroy(gs_texture_t *t) { if (t) { if (t->gdi_dc) { if (t->gdi_bmp) DeleteObject(t->gdi_bmp); DeleteDC(t->gdi_dc); } else { bfree(t->host_buf); } bfree(t); } }
 EXPORT uint32_t gs_texture_get_width(const gs_texture_t *t) { return t ? t->width : 0; }
 EXPORT uint32_t gs_texture_get_height(const gs_texture_t *t) { return t ? t->height : 0; }
 EXPORT enum gs_color_format gs_texture_get_color_format(const gs_texture_t *t) { return t ? t->format : GS_UNKNOWN; }
@@ -151,7 +151,7 @@ EXPORT uint32_t device_get_height(const gs_device_t *d) { return d ? d->height :
 EXPORT void device_set_viewport(gs_device_t *d, int x, int y, int cx, int cy) { if (d) { d->viewport.x = x; d->viewport.y = y; d->viewport.cx = cx; d->viewport.cy = cy; } }
 EXPORT void device_get_viewport(const gs_device_t *d, struct gs_rect *r) { if (d && r) *r = d->viewport; }
 EXPORT void device_set_scissor_rect(gs_device_t *d, const struct gs_rect *r) { UNUSED_PARAMETER(d); UNUSED_PARAMETER(r); }
-EXPORT void device_ortho(gs_device_t *d, float l, float r, float b, float t, float zn, float zf) { if (d) UNUSED_PARAMETER(d); UNUSED_PARAMETER(l); UNUSED_PARAMETER(r); UNUSED_PARAMETER(b); UNUSED_PARAMETER(t); UNUSED_PARAMETER(zn); UNUSED_PARAMETER(zf); }
+EXPORT void device_ortho(gs_device_t *d, float l, float r, float b, float t, float zn, float zf) { UNUSED_PARAMETER(zn); UNUSED_PARAMETER(zf); if (d) { d->ol = l; d->or_ = r; d->ob = b; d->ot = t; } }
 EXPORT void device_frustum(gs_device_t *d, float l, float r, float b, float t, float zn, float zf) { if (d) UNUSED_PARAMETER(d); UNUSED_PARAMETER(l); UNUSED_PARAMETER(r); UNUSED_PARAMETER(b); UNUSED_PARAMETER(t); UNUSED_PARAMETER(zn); UNUSED_PARAMETER(zf); }
 EXPORT void device_projection_push(gs_device_t *d) { UNUSED_PARAMETER(d); }
 EXPORT void device_projection_pop(gs_device_t *d) { UNUSED_PARAMETER(d); }
@@ -159,12 +159,29 @@ EXPORT void device_draw(gs_device_t *d, enum gs_draw_mode m, uint32_t sv, uint32
 {
         UNUSED_PARAMETER(m); UNUSED_PARAMETER(sv); UNUSED_PARAMETER(nv);
         if (!d) return;
-        gs_texture_t *tx = NULL;
-        for (int u = 0; u < GS_MAX_TEXTURES; u++) if (d->cur_textures[u] && d->cur_textures[u]->host_buf) { tx = d->cur_textures[u]; break; }
-        if (tx) {
-                if (d->cur_rt && d->cur_rt->host_buf) d3d12_gpu_blit_convert(d->cur_rt->host_buf, d->cur_rt->width, d->cur_rt->height, d->cur_rt->linesize, d->cur_rt->format, tx->host_buf, tx->width, tx->height, tx->linesize, tx->format);
-                else if (d->cur_swap && d->cur_swap->fb_buf && tx->width >= 32 && tx->height >= 32) d3d12_gpu_blit_convert(d->cur_swap->fb_buf, d->cur_swap->info.cx, d->cur_swap->info.cy, d->cur_swap->info.cx * 4, GS_BGRA, tx->host_buf, tx->width, tx->height, tx->linesize, tx->format);
+        gs_texture_t *tx = d->cur_textures[0], *uv = d->cur_textures[1];
+        if (!tx) for (int u = 0; u < GS_MAX_TEXTURES; u++) if (d->cur_textures[u] && d->cur_textures[u]->host_buf) { tx = d->cur_textures[u]; break; }
+        if (!tx || !tx->host_buf) return;
+        uint8_t *dst = d->cur_rt ? d->cur_rt->host_buf : (d->cur_swap ? d->cur_swap->fb_buf : NULL);
+        uint32_t dw = d->cur_rt ? d->cur_rt->width : (d->cur_swap ? d->cur_swap->info.cx : 0);
+        uint32_t dh = d->cur_rt ? d->cur_rt->height : (d->cur_swap ? d->cur_swap->info.cy : 0);
+        uint32_t dls = d->cur_rt ? d->cur_rt->linesize : dw * 4;
+        enum gs_color_format dfmt = d->cur_rt ? d->cur_rt->format : GS_BGRA;
+        if (!dst || dw == 0 || dh == 0) return;
+        int dx = d->viewport.cx > 0 ? d->viewport.x : 0, dy = d->viewport.cy > 0 ? d->viewport.y : 0;
+        int dwidth = d->viewport.cx > 0 ? d->viewport.cx : (int)dw, dheight = d->viewport.cy > 0 ? d->viewport.cy : (int)dh;
+        if (d->cur_vb && d->cur_vb->data && d->cur_vb->data->points && d->cur_vb->num >= 2) {
+                float minx = 1e9f, miny = 1e9f, maxx = -1e9f, maxy = -1e9f;
+                for (size_t i = 0; i < d->cur_vb->num; i++) {
+                        struct vec3 p = d->cur_vb->data->points[i];
+                        if (p.x < minx) minx = p.x; if (p.x > maxx) maxx = p.x;
+                        if (p.y < miny) miny = p.y; if (p.y > maxy) maxy = p.y;
+                }
+                if (maxx > minx && maxy > miny) { if (d->or_ > d->ol && d->ob > d->ot && maxx <= (d->or_ - d->ol) * 4.0f && maxy <= (d->ob - d->ot) * 4.0f) { float sx = (float)dwidth / (d->or_ - d->ol), sy = (float)dheight / (d->ob - d->ot); dx += (int)((minx - d->ol) * sx); dy += (int)((miny - d->ot) * sy); dwidth = (int)((maxx - minx) * sx + 0.5f); dheight = (int)((maxy - miny) * sy + 0.5f); } else if (maxx <= (float)dw * 4.0f && maxy <= (float)dh * 4.0f && minx >= -(float)dw) {
+                        dx += (int)minx; dy += (int)miny; dwidth = (int)(maxx - minx + 0.5f); dheight = (int)(maxy - miny + 0.5f); } }
         }
+        bool has_uv = uv && uv->host_buf && ((tx->format == GS_R8 && uv->format == GS_R8G8) || (tx->format == GS_R16 && uv->format == GS_RG16));
+        d3d12_gpu_blit_rect(dst, dw, dh, dls, dfmt, dx, dy, dwidth, dheight, d->blend_enabled, tx->host_buf, tx->width, tx->height, tx->linesize, tx->format, has_uv ? uv->host_buf : NULL, has_uv ? uv->width : 0, has_uv ? uv->height : 0, has_uv ? uv->linesize : 0);
 }
 EXPORT void device_clear(gs_device_t *d, uint32_t cf, const struct vec4 *c, float dp, uint8_t st) { UNUSED_PARAMETER(cf); UNUSED_PARAMETER(dp); UNUSED_PARAMETER(st); if (d && c) d->clear_color = *c; if (d && d->cur_rt && d->cur_rt->host_buf) memset(d->cur_rt->host_buf, 0, d->cur_rt->size); }
 EXPORT void device_flush(gs_device_t *d) { UNUSED_PARAMETER(d); }
@@ -181,7 +198,7 @@ EXPORT void device_present(gs_device_t *d)
 }
 EXPORT void device_set_cull_mode(gs_device_t *d, enum gs_cull_mode m) { UNUSED_PARAMETER(d); UNUSED_PARAMETER(m); }
 EXPORT enum gs_cull_mode device_get_cull_mode(const gs_device_t *d) { UNUSED_PARAMETER(d); return GS_BACK; }
-EXPORT void device_enable_blending(gs_device_t *d, bool e) { UNUSED_PARAMETER(d); UNUSED_PARAMETER(e); }
+EXPORT void device_enable_blending(gs_device_t *d, bool e) { if (d) d->blend_enabled = e; }
 EXPORT void device_enable_depth_test(gs_device_t *d, bool e) { UNUSED_PARAMETER(d); UNUSED_PARAMETER(e); }
 EXPORT void device_enable_stencil_test(gs_device_t *d, bool e) { UNUSED_PARAMETER(d); UNUSED_PARAMETER(e); }
 EXPORT void device_enable_stencil_write(gs_device_t *d, bool e) { UNUSED_PARAMETER(d); UNUSED_PARAMETER(e); }
@@ -206,22 +223,48 @@ EXPORT gs_texture_t *device_texture_open_shared(gs_device_t *d, uint32_t h) { UN
 EXPORT bool gs_texture_rebind_iosurface(gs_texture_t *t, void *io) { UNUSED_PARAMETER(t); UNUSED_PARAMETER(io); return false; }
 EXPORT bool device_shared_texture_available(void) { return false; }
 #elif defined(_WIN32)
+struct gs_duplicator { gs_device_t *device; void *dxgi_dup; gs_texture_t *tex; };
 EXPORT bool device_gdi_texture_available(void) { return true; }
-EXPORT bool device_shared_texture_available(void) { return false; }
-EXPORT bool device_get_duplicator_monitor_info(gs_device_t *d, int m, struct gs_monitor_info *i) { UNUSED_PARAMETER(d); UNUSED_PARAMETER(m); UNUSED_PARAMETER(i); return false; }
-EXPORT int device_duplicator_get_monitor_index(gs_device_t *d, void *m) { UNUSED_PARAMETER(d); UNUSED_PARAMETER(m); return -1; }
-EXPORT gs_duplicator_t *device_duplicator_create(gs_device_t *d, int m) { UNUSED_PARAMETER(d); UNUSED_PARAMETER(m); return NULL; }
-EXPORT void gs_duplicator_destroy(gs_duplicator_t *dup) { UNUSED_PARAMETER(dup); }
-EXPORT bool gs_duplicator_update_frame(gs_duplicator_t *dup) { UNUSED_PARAMETER(dup); return false; }
+EXPORT bool device_shared_texture_available(void) { return true; }
+EXPORT bool device_get_duplicator_monitor_info(gs_device_t *d, int m, struct gs_monitor_info *i) { UNUSED_PARAMETER(d); return d3d12_dxgi_enum_monitor(m, i); }
+EXPORT int device_duplicator_get_monitor_index(gs_device_t *d, void *m) { UNUSED_PARAMETER(d); UNUSED_PARAMETER(m); return 0; }
+EXPORT gs_duplicator_t *device_duplicator_create(gs_device_t *d, int m)
+{
+        uint32_t w = 0, h = 0; void *dup = d3d12_dxgi_dup_create(m, &w, &h);
+        if (!dup || w == 0 || h == 0) return NULL;
+        struct gs_duplicator *r = bzalloc(sizeof(*r)); r->device = d; r->dxgi_dup = dup;
+        r->tex = device_texture_create(d, w, h, GS_BGRA, 1, NULL, GS_DYNAMIC); return r;
+}
+EXPORT void gs_duplicator_destroy(gs_duplicator_t *dup) { if (dup) { d3d12_dxgi_dup_destroy(dup->dxgi_dup); gs_texture_destroy(dup->tex); bfree(dup); } }
+EXPORT bool gs_duplicator_update_frame(gs_duplicator_t *dup) { return (dup && dup->tex) ? d3d12_dxgi_dup_acquire(dup->dxgi_dup, dup->tex->host_buf, dup->tex->width, dup->tex->height, dup->tex->linesize) : false; }
+EXPORT gs_texture_t *gs_duplicator_get_texture(gs_duplicator_t *dup) { return dup ? dup->tex : NULL; }
 EXPORT gs_texture_t *device_texture_create_gdi(gs_device_t *d, uint32_t w, uint32_t h) { return device_texture_create(d, w, h, GS_BGRA, 1, NULL, GS_DYNAMIC); }
-EXPORT void *gs_texture_get_dc(gs_texture_t *t) { UNUSED_PARAMETER(t); return NULL; }
-EXPORT void gs_texture_release_dc(gs_texture_t *t) { UNUSED_PARAMETER(t); }
-EXPORT gs_texture_t *device_texture_open_shared(gs_device_t *d, uint32_t h) { UNUSED_PARAMETER(d); UNUSED_PARAMETER(h); return NULL; }
-EXPORT gs_texture_t *device_texture_open_nt_shared(gs_device_t *d, uint32_t h) { UNUSED_PARAMETER(d); UNUSED_PARAMETER(h); return NULL; }
-EXPORT uint32_t device_texture_get_shared_handle(gs_texture_t *t) { UNUSED_PARAMETER(t); return 0; }
-EXPORT gs_texture_t *device_texture_wrap_nt_shared(gs_device_t *d, uint32_t h) { UNUSED_PARAMETER(d); UNUSED_PARAMETER(h); return NULL; }
-EXPORT int device_texture_acquire_sync(gs_texture_t *t, uint64_t k, uint32_t ms) { UNUSED_PARAMETER(t); UNUSED_PARAMETER(k); UNUSED_PARAMETER(ms); return -1; }
-EXPORT int device_texture_release_sync(gs_texture_t *t, uint64_t k) { UNUSED_PARAMETER(t); UNUSED_PARAMETER(k); return -1; }
+EXPORT void *gs_texture_get_dc(gs_texture_t *t)
+{
+        if (!t || t->width == 0 || t->height == 0) return NULL;
+        if (!t->gdi_dc) {
+                HDC hdc = CreateCompatibleDC(NULL);
+                uint32_t bi[10] = {40, t->width, (uint32_t)(-(int32_t)t->height), (32u << 16) | 1u, 0, t->width * t->height * 4, 0, 0, 0, 0};
+                void *bits = NULL; HBITMAP bmp = CreateDIBSection(hdc, (const BITMAPINFO *)bi, DIB_RGB_COLORS, &bits, NULL, 0);
+                if (bmp && bits) { SelectObject(hdc, bmp); t->gdi_dc = hdc; t->gdi_bmp = bmp; bfree(t->host_buf); t->host_buf = bits; }
+                else { if (bmp) DeleteObject(bmp); if (hdc) DeleteDC(hdc); }
+        }
+        return t->gdi_dc;
+}
+EXPORT void gs_texture_release_dc(gs_texture_t *t) { if (t && t->gdi_dc) GdiFlush(); }
+static gs_texture_t *d12_open_shared(gs_device_t *d, uint32_t h, bool nt)
+{
+        uint8_t *buf = NULL; uint32_t w = 0, ht = 0, ls = 0;
+        if (!d3d12_dxgi_read_shared(h, nt, &buf, &w, &ht, &ls) || !buf) return NULL;
+        gs_texture_t *t = bzalloc(sizeof(gs_texture_t)); t->device = d; t->type = GS_TEXTURE_2D; t->format = GS_BGRA;
+        t->width = w; t->height = ht; t->depth = 1; t->levels = 1; t->linesize = ls; t->size = (size_t)ls * ht; t->host_buf = buf; t->shared_h = h; t->nt_shared = nt; return t;
+}
+EXPORT gs_texture_t *device_texture_open_shared(gs_device_t *d, uint32_t h) { return d12_open_shared(d, h, false); }
+EXPORT gs_texture_t *device_texture_open_nt_shared(gs_device_t *d, uint32_t h) { return d12_open_shared(d, h, true); }
+EXPORT uint32_t device_texture_get_shared_handle(gs_texture_t *t) { return t ? t->shared_h : 0; }
+EXPORT gs_texture_t *device_texture_wrap_nt_shared(gs_device_t *d, uint32_t h) { return d12_open_shared(d, h, true); }
+EXPORT int device_texture_acquire_sync(gs_texture_t *t, uint64_t k, uint32_t ms) { UNUSED_PARAMETER(k); UNUSED_PARAMETER(ms); if (t && t->shared_h && t->host_buf) d3d12_dxgi_read_shared(t->shared_h, t->nt_shared, &t->host_buf, &t->width, &t->height, &t->linesize); return 0; }
+EXPORT int device_texture_release_sync(gs_texture_t *t, uint64_t k) { UNUSED_PARAMETER(t); UNUSED_PARAMETER(k); return 0; }
 EXPORT gs_stagesurf_t *device_stagesurface_create_nv12(gs_device_t *d, uint32_t w, uint32_t h) { return device_stagesurface_create(d, w, h + h / 2, GS_R8); }
 EXPORT gs_stagesurf_t *device_stagesurface_create_p010(gs_device_t *d, uint32_t w, uint32_t h) { return device_stagesurface_create(d, w, h + h / 2, GS_R16); }
 EXPORT void device_register_loss_callbacks(gs_device_t *d, const struct gs_device_loss *c) { UNUSED_PARAMETER(d); UNUSED_PARAMETER(c); }
@@ -238,3 +281,27 @@ EXPORT void gs_sync_destroy(gs_sync_t *s) { UNUSED_PARAMETER(s); }
 EXPORT bool gs_sync_signal_syncobj_timeline_point(int s, uint64_t pt) { UNUSED_PARAMETER(s); UNUSED_PARAMETER(pt); return false; }
 EXPORT bool gs_sync_wait(gs_sync_t *s) { UNUSED_PARAMETER(s); return false; }
 #endif
+
+EXPORT enum gs_color_space device_get_color_space(const gs_device_t *d) { UNUSED_PARAMETER(d); return GS_CS_SRGB; }
+EXPORT void device_update_color_space(gs_device_t *d) { UNUSED_PARAMETER(d); }
+EXPORT gs_timer_t *device_timer_create(gs_device_t *d) { UNUSED_PARAMETER(d); return bzalloc(sizeof(uint64_t)); }
+EXPORT gs_timer_range_t *device_timer_range_create(gs_device_t *d) { UNUSED_PARAMETER(d); return bzalloc(sizeof(uint64_t)); }
+EXPORT enum gs_texture_type device_get_texture_type(const gs_texture_t *t) { return t ? t->type : GS_TEXTURE_2D; }
+EXPORT void device_load_default_samplerstate(gs_device_t *d, bool b, int u) { UNUSED_PARAMETER(d); UNUSED_PARAMETER(b); UNUSED_PARAMETER(u); }
+EXPORT void device_enable_framebuffer_srgb(gs_device_t *d, bool e) { UNUSED_PARAMETER(d); UNUSED_PARAMETER(e); }
+EXPORT bool device_framebuffer_srgb_enabled(gs_device_t *d) { UNUSED_PARAMETER(d); return false; }
+EXPORT void device_begin_frame(gs_device_t *d) { UNUSED_PARAMETER(d); }
+EXPORT void device_begin_scene(gs_device_t *d) { UNUSED_PARAMETER(d); }
+EXPORT void device_end_scene(gs_device_t *d) { UNUSED_PARAMETER(d); }
+EXPORT bool device_is_present_ready(gs_device_t *d) { UNUSED_PARAMETER(d); return true; }
+EXPORT void gs_cubetexture_destroy(gs_texture_t *t) { gs_texture_destroy(t); }
+EXPORT void gs_voltexture_destroy(gs_texture_t *t) { gs_texture_destroy(t); }
+EXPORT void *gs_indexbuffer_get_data(const gs_indexbuffer_t *ib) { return ib ? ib->indices : NULL; }
+EXPORT void gs_timer_destroy(gs_timer_t *t) { bfree(t); }
+EXPORT void gs_timer_begin(gs_timer_t *t) { if (t) *(uint64_t *)t = os_gettime_ns(); }
+EXPORT void gs_timer_end(gs_timer_t *t) { if (t) *(uint64_t *)t = os_gettime_ns() - *(uint64_t *)t; }
+EXPORT bool gs_timer_get_data(gs_timer_t *t, uint64_t *ns) { if (ns) *ns = t ? *(uint64_t *)t : 0; return true; }
+EXPORT void gs_timer_range_destroy(gs_timer_range_t *r) { bfree(r); }
+EXPORT void gs_timer_range_begin(gs_timer_range_t *r) { if (r) *(uint64_t *)r = os_gettime_ns(); }
+EXPORT void gs_timer_range_end(gs_timer_range_t *r) { if (r) *(uint64_t *)r = os_gettime_ns() - *(uint64_t *)r; }
+EXPORT bool gs_timer_range_get_data(gs_timer_range_t *r, bool *disjoint, uint64_t *freq) { (void)r; if (disjoint) *disjoint = false; if (freq) *freq = 1000000000ULL; return true; }

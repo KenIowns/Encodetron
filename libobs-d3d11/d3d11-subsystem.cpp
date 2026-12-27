@@ -635,12 +635,49 @@ void gs_device::InitDevice(uint32_t adapterIdx)
                 if (GetEnvironmentVariableA("ENCODETRON_VRAM_LIMIT_MB", vbuf, sizeof(vbuf)) > 0)
                         vramLimitMB = (uint32_t)strtoul(vbuf, nullptr, 10);
         }
+        #ifdef GS_USE_D3D9
+        static HMODULE hD3D9 = LoadLibraryW(L"d3d9.dll");
+        if (hD3D9) {
+                typedef HRESULT (WINAPI *PFN_D3D9Ex)(UINT, void**);
+                auto pD3D9Ex = (PFN_D3D9Ex)GetProcAddress(hD3D9, "Direct3DCreate9Ex");
+                IUnknown *d3d9Obj = nullptr;
+                if (pD3D9Ex && SUCCEEDED(pD3D9Ex(32, (void**)&d3d9Obj)) && d3d9Obj) {
+                        blog(LOG_INFO, "D3D9Ex runtime initialized successfully");
+                        d3d9Obj->Release();
+                }
+        }
+#endif
         hr = E_FAIL;
         if (vramLimitMB > 0 && vramLimitMB <= 192) {
                 hr = D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_WARP, NULL, createFlags, featureLevels,
                                        sizeof(featureLevels) / sizeof(D3D_FEATURE_LEVEL), D3D11_SDK_VERSION, device.Assign(),
                                        &levelUsed, context.Assign());
         }
+#ifdef GS_USE_D3D12
+        static HMODULE hD3D12 = LoadLibraryW(L"d3d12.dll");
+        static HMODULE hD3D11 = LoadLibraryW(L"d3d11.dll");
+        static IUnknown *s_d12Dev = nullptr, *s_d12Queue = nullptr;
+        if (FAILED(hr) && hD3D12 && hD3D11) {
+                typedef HRESULT (WINAPI *PFN_D12Create)(IUnknown*, D3D_FEATURE_LEVEL, REFIID, void**);
+                typedef HRESULT (WINAPI *PFN_11On12)(IUnknown*, UINT, const D3D_FEATURE_LEVEL*, UINT, IUnknown* const*, UINT, UINT, ID3D11Device**, ID3D11DeviceContext**, D3D_FEATURE_LEVEL*);
+                auto pD12 = (PFN_D12Create)GetProcAddress(hD3D12, "D3D12CreateDevice");
+                auto p11On12 = (PFN_11On12)GetProcAddress(hD3D11, "D3D11On12CreateDevice");
+                static const GUID iid_d12 = {0x189819f1,0x1db6,0x4b57,{0xbe,0x54,0x18,0x21,0x33,0x9b,0x85,0xf7}};
+                static const GUID iid_q = {0x0ec870a6,0x5d7e,0x4c22,{0x8c,0xfc,0x5b,0xaa,0xe0,0x76,0x16,0xed}};
+                if (pD12 && p11On12) {
+                        if (s_d12Queue) { s_d12Queue->Release(); s_d12Queue = nullptr; }
+                        if (s_d12Dev) { s_d12Dev->Release(); s_d12Dev = nullptr; }
+                        if (SUCCEEDED(pD12(adapter, D3D_FEATURE_LEVEL_12_0, iid_d12, (void**)&s_d12Dev)) && s_d12Dev) {
+                                struct { int Type; int Priority; int Flags; UINT NodeMask; } qd = {0, 0, 0, 0};
+                                void **vt = *(void***)s_d12Dev;
+                                if (SUCCEEDED(((HRESULT (WINAPI*)(void*, const void*, REFIID, void**))vt[8])(s_d12Dev, &qd, iid_q, (void**)&s_d12Queue)) && s_d12Queue) {
+                                        hr = p11On12(s_d12Dev, createFlags, featureLevels, sizeof(featureLevels)/sizeof(D3D_FEATURE_LEVEL), &s_d12Queue, 1, 0, device.Assign(), context.Assign(), &levelUsed);
+                                        if (SUCCEEDED(hr)) blog(LOG_INFO, "D3D12 (D3D11On12) initialized on native ID3D12Device + ID3D12CommandQueue");
+                                }
+                        }
+                }
+        }
+#endif
         if (FAILED(hr)) {
                 hr = D3D11CreateDevice(adapter, D3D_DRIVER_TYPE_UNKNOWN, NULL, createFlags, featureLevels,
                                        sizeof(featureLevels) / sizeof(D3D_FEATURE_LEVEL), D3D11_SDK_VERSION, device.Assign(),
@@ -956,7 +993,13 @@ gs_device::~gs_device()
 
 const char *device_get_name(void)
 {
-	return "Direct3D 11";
+	#ifdef GS_USE_D3D12
+        return "Direct3D 12";
+#elif defined(GS_USE_D3D9)
+        return "Direct3D 9";
+#else
+        return "Direct3D 11";
+#endif
 }
 
 int device_get_type(void)
